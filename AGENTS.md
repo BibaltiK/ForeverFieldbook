@@ -42,13 +42,19 @@ Do not use `+` as a separator; keep `-` between `<wow-forever-version>` and
 `<addon-version>` so tag names, archive filenames, and packager parsing stay
 consistent.
 
-## Pre-Push Versioning
-Before running `git push`, ask the user which version level to bump (**Major**, **Minor**, or **Patch**):
-- **Patch:** Increment patch only.
-- **Minor:** Increment minor and reset patch to `0`.
-- **Major:** Increment major and reset minor and patch to `0`.
+## Push & Changelog Workflow
 
-Update `CHANGELOG.md` accordingly and commit these changes before pushing.
+### Before `git push`
+1. Remove ` - Unreleased` from the current version heading in `CHANGELOG.md` (e.g., `## v1.60.1-0.1.0 - Unreleased` → `## v1.60.1-0.1.0`).
+2. Commit the change, then push.
+
+### After `git push`
+1. Ask the user which version level to bump for the next cycle (**Major**, **Minor**, or **Patch**).
+2. Update the `MAJOR.MINOR.PATCH` segment (preserving any prefix such as `v1.60.1-`):
+   - **Patch:** Increment patch only.
+   - **Minor:** Increment minor and reset patch to `0`.
+   - **Major:** Increment major and reset minor and patch to `0`.
+3. Insert `## <new-version> - Unreleased` at the top of `CHANGELOG.md` (directly under `# Changelog`).
 
 ## Changelog coverage
 

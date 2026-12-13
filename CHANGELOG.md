@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.60.1-0.1.0 - Unreleased
+## v1.60.1-0.1.0
 
 - Initial release of Forever Fieldbook for WoW Forever 1.60.1 (Interface 16001).
 - Added the addon skeleton: single namespace, module registry, event dispatcher
@@ -51,3 +51,5 @@
   collection and the options panel.
 - Added `stylua` configuration, Forever-only `.wowluarc.json`, README and this
   changelog.
+- Documented the push and changelog workflow in AGENTS.md, including the
+  version bump after each push.
