@@ -2,13 +2,14 @@ local _, ns = ...
 
 local Theme = ns.UI.Theme
 
+-- Warm wood and gold tones matching the Forever spellbook, professions and talent windows.
 Theme.colors = {
-    background = { 0.04, 0.04, 0.05, 0.96 },
-    panel = { 0.08, 0.08, 0.1, 0.92 },
-    border = { 0.32, 0.29, 0.22, 0.85 },
-    accent = { 0.86, 0.73, 0.42 },
-    text = { 0.92, 0.9, 0.85 },
-    muted = { 0.58, 0.56, 0.53 },
+    background = { 0.07, 0.055, 0.04, 0.96 },
+    panel = { 0.11, 0.085, 0.06, 0.94 },
+    border = { 0.42, 0.33, 0.19, 0.9 },
+    accent = { 1.0, 0.82, 0.22 },
+    text = { 0.95, 0.92, 0.84 },
+    muted = { 0.66, 0.6, 0.5 },
 }
 
 local function applyColor(frame, color)

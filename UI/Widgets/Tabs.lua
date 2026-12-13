@@ -45,7 +45,7 @@ function Widgets.CreateTabs(parent, entries, onSelect)
 
         button.selected = button:CreateTexture(nil, "BACKGROUND")
         button.selected:SetAllPoints()
-        button.selected:SetColorTexture(0.86, 0.73, 0.42, 0.1)
+        button.selected:SetColorTexture(1.0, 0.82, 0.22, 0.1)
         button.selected:Hide()
 
         button.hover = button:CreateTexture(nil, "HIGHLIGHT")
@@ -55,7 +55,7 @@ function Widgets.CreateTabs(parent, entries, onSelect)
         button.accent = button:CreateTexture(nil, "ARTWORK")
         button.accent:SetSize(2, TAB_HEIGHT)
         button.accent:SetPoint("TOPLEFT")
-        button.accent:SetColorTexture(0.86, 0.73, 0.42, 0.9)
+        button.accent:SetColorTexture(1.0, 0.82, 0.22, 0.9)
         button.accent:Hide()
 
         button.icon = button:CreateTexture(nil, "ARTWORK")

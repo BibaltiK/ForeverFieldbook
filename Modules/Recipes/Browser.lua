@@ -10,6 +10,27 @@ ns.Modules.RecipesBrowser = RecipesBrowser
 
 local LIST_WIDTH = 380
 
+local statusDefinitions = {
+    { id = "all", label = "All" },
+    { id = "learned", label = "Learned" },
+    { id = "unlearned", label = "Not learned" },
+}
+
+local groupDefinitions = {
+    { id = "none", label = "No grouping" },
+    { id = "profession", label = "Profession" },
+}
+
+local function definitionFor(list, id)
+    for index = 1, #list do
+        if list[index].id == id then
+            return list[index].id
+        end
+    end
+
+    return list[1].id
+end
+
 local function detailEntry(recipeID, recipe)
     return {
         id = recipeID,
@@ -21,8 +42,20 @@ local function detailEntry(recipeID, recipe)
     }
 end
 
+local function matchesStatus(known, status)
+    if status == "learned" then
+        return known
+    elseif status == "unlearned" then
+        return not known
+    end
+
+    return true
+end
+
 function RecipesBrowser.Build(parent)
     local object = {}
+    local status = definitionFor(statusDefinitions, ns.db and ns.db.filters.recipesStatus)
+    local grouping = definitionFor(groupDefinitions, ns.db and ns.db.filters.recipesGroup)
 
     local listPanel = Theme.CreatePanel(parent)
     listPanel:SetPoint("TOPLEFT")
@@ -34,20 +67,59 @@ function RecipesBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
-    local search = ns.Widgets.CreateSearchBox(listPanel, {
+    local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search entries..."],
         scope = "recipes",
         onChanged = function()
             object:Rebuild()
         end,
+        filterSections = {
+            {
+                title = L["Status"],
+                items = statusDefinitions,
+                getValue = function()
+                    return status
+                end,
+                setValue = function(id)
+                    status = id
+                    if ns.db then
+                        ns.db.filters.recipesStatus = id
+                    end
+                    object:Rebuild()
+                end,
+            },
+        },
+        groupSections = {
+            {
+                title = L["Group by"],
+                items = groupDefinitions,
+                getValue = function()
+                    return grouping
+                end,
+                setValue = function(id)
+                    grouping = id
+                    if ns.db then
+                        ns.db.filters.recipesGroup = id
+                    end
+                    object:Rebuild()
+                end,
+            },
+        },
     })
-    search:SetPoint("TOPLEFT", 8, -8)
-    search:SetPoint("TOPRIGHT", -8, -8)
+    bar:SetPoint("TOPLEFT", 8, -8)
+    bar:SetPoint("TOPRIGHT", -8, -8)
+    local search = bar.search
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
         rowHeight = Constants.layout.rowHeight,
         onSelect = function(entry)
+            if entry.header then
+                ns.Widgets.ToggleGroup(entry.groupKey)
+                object:Rebuild()
+                return
+            end
+
             if not entry.recipeID then
                 return
             end
@@ -57,57 +129,69 @@ function RecipesBrowser.Build(parent)
             detail:SetEntry(entry.entry)
         end,
     })
-    scroll.scroll:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)
+    scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
     scroll:SetEmptyText(L["No entries"])
 
-    -- Recipes are grouped by profession, with a header row per group.
     function object:Rebuild()
         local needle = ns.Util.Normalize(search:GetText())
-        local groups = {}
-        local professions = {}
         local recipes = ns.recipesDB and ns.recipesDB.recipes or {}
+        local known = ns.characterDB.meta.recipesKnown
+        local groups = {}
+        local ordered = {}
+        local data = {}
 
         for recipeID, recipe in pairs(recipes) do
             local name = recipe.n or (L["Recipe #%d"]):format(recipeID)
-            if Search.Matches(name, needle) or Search.Matches(tostring(recipeID), needle) then
+            local isKnown = known[recipeID] == true
+            if
+                matchesStatus(isKnown, status)
+                and (Search.Matches(name, needle) or Search.Matches(tostring(recipeID), needle))
+            then
                 local profession = recipe.p or L["Unknown profession"]
-                if not groups[profession] then
-                    groups[profession] = {}
-                    professions[#professions + 1] = profession
+                local groupKey = grouping == "profession" and profession or "all"
+                local group = groups[groupKey]
+                if not group then
+                    group = { key = groupKey, title = profession, rows = {}, name = profession }
+                    groups[groupKey] = group
+                    ordered[#ordered + 1] = group
                 end
-                local group = groups[profession]
-                group[#group + 1] = { id = recipeID, name = name, recipe = recipe }
+
+                group.rows[#group.rows + 1] = {
+                    key = "recipe:" .. recipeID,
+                    recipeID = recipeID,
+                    entry = detailEntry(recipeID, recipe),
+                    text = name,
+                    value = isKnown and L["learned"] or L["seen"],
+                    sortName = name,
+                    sortID = recipeID,
+                }
             end
         end
 
-        table.sort(professions)
-        local data = {}
-        for index = 1, #professions do
-            local profession = professions[index]
-            local group = groups[profession]
-            table.sort(group, function(left, right)
-                if left.name ~= right.name then
-                    return left.name < right.name
+        local function sortRows(rows)
+            table.sort(rows, function(left, right)
+                if left.sortName ~= right.sortName then
+                    return left.sortName < right.sortName
                 end
-                return left.id < right.id
+                return left.sortID < right.sortID
             end)
+        end
 
-            data[#data + 1] = {
-                key = "header:" .. profession,
-                text = profession,
-                color = { Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3] },
-            }
-            for rowIndex = 1, #group do
-                local row = group[rowIndex]
-                local entry = detailEntry(row.id, row.recipe)
-                data[#data + 1] = {
-                    key = "recipe:" .. row.id,
-                    recipeID = row.id,
-                    entry = entry,
-                    text = row.name,
-                    value = entry.known and L["learned"] or L["seen"],
-                }
+        if grouping == "profession" then
+            table.sort(ordered, function(left, right)
+                return left.name < right.name
+            end)
+            for index = 1, #ordered do
+                sortRows(ordered[index].rows)
+            end
+            ns.Widgets.AppendGroups(data, ordered, "profession:")
+        else
+            for index = 1, #ordered do
+                sortRows(ordered[index].rows)
+                for rowIndex = 1, #ordered[index].rows do
+                    data[#data + 1] = ordered[index].rows[rowIndex]
+                end
             end
         end
 
@@ -124,8 +208,11 @@ function RecipesBrowser.Build(parent)
     end
 
     function object:Refresh()
+        bar:Sync()
         self:Rebuild()
     end
+
+    bar:Sync()
 
     object.listPanel = listPanel
     object.detail = detail

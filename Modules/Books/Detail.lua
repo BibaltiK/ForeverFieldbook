@@ -8,6 +8,8 @@ local BooksSpoken = ns.Services.BooksSpoken
 local BooksDetail = {}
 ns.Modules.BooksDetail = BooksDetail
 
+local PAGER_ARROW_SIZE = 32
+
 local function zoneNames(entry)
     if not entry or not entry.maps then
         return {}
@@ -23,6 +25,16 @@ local function zoneNames(entry)
 
     table.sort(names)
     return names
+end
+
+-- A spellbook-style page arrow: the client's own page turn textures.
+local function createPageArrow(panel, direction)
+    local arrow = CreateFrame("Button", nil, panel)
+    arrow:SetSize(PAGER_ARROW_SIZE, PAGER_ARROW_SIZE)
+    arrow:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. direction .. "Page-Up")
+    arrow:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. direction .. "Page-Down")
+    arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    return arrow
 end
 
 function BooksDetail.Build(parent)
@@ -48,32 +60,8 @@ function BooksDetail.Build(parent)
     zones:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     zones:SetJustifyH("LEFT")
 
-    local firstButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    firstButton:SetSize(58, 22)
-    firstButton:SetText(L["First"])
-
-    local previousButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    previousButton:SetSize(58, 22)
-    previousButton:SetText(L["Previous"])
-
-    local nextButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    nextButton:SetSize(58, 22)
-    nextButton:SetText(L["Next"])
-
-    local lastButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    lastButton:SetSize(58, 22)
-    lastButton:SetText(L["Last"])
-
-    firstButton:SetPoint("TOPLEFT", zones, "BOTTOMLEFT", 0, -10)
-    previousButton:SetPoint("LEFT", firstButton, "RIGHT", 4, 0)
-    nextButton:SetPoint("LEFT", previousButton, "RIGHT", 4, 0)
-    lastButton:SetPoint("LEFT", nextButton, "RIGHT", 4, 0)
-
-    local pageLabel = Theme.CreateMutedText(panel, "")
-    pageLabel:SetPoint("LEFT", lastButton, "RIGHT", 10, 0)
-
     local body = CreateFrame("ScrollFrame", nil, panel, "InputScrollFrameTemplate")
-    body:SetPoint("TOPLEFT", firstButton, "BOTTOMLEFT", 0, -10)
+    body:SetPoint("TOPLEFT", zones, "BOTTOMLEFT", 0, -10)
     body:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -16, 56)
     body.CharCount:Hide()
     body.EditBox:SetMaxLetters(0)
@@ -90,6 +78,15 @@ function BooksDetail.Build(parent)
 
     body:SetScript("OnSizeChanged", resizeBody)
     resizeBody()
+
+    local previousButton = createPageArrow(panel, "Prev")
+    previousButton:SetPoint("BOTTOM", panel, "BOTTOM", -110, 14)
+
+    local nextButton = createPageArrow(panel, "Next")
+    nextButton:SetPoint("BOTTOM", panel, "BOTTOM", 110, 14)
+
+    local pageLabel = Theme.CreateMutedText(panel, "")
+    pageLabel:SetPoint("BOTTOM", panel, "BOTTOM", 0, 22)
 
     local forgetButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     forgetButton:SetSize(120, 22)
@@ -115,10 +112,8 @@ function BooksDetail.Build(parent)
         body.EditBox:SetText("")
 
         body:Hide()
-        firstButton:Hide()
         previousButton:Hide()
         nextButton:Hide()
-        lastButton:Hide()
         forgetButton:Hide()
         readButton:Hide()
     end
@@ -131,7 +126,7 @@ function BooksDetail.Build(parent)
         end
 
         title:SetText(Books.Title(entry))
-        title:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
+        title:SetTextColor(Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3])
 
         local count = math.max(1, Books.PageCount(entry))
         object.page = ns.Util.Clamp(object.page or 1, 1, count)
@@ -165,14 +160,12 @@ function BooksDetail.Build(parent)
         pageLabel:SetText((L["Page %d of %d"]):format(object.page, count))
 
         body:Show()
-        firstButton:Show()
         previousButton:Show()
         nextButton:Show()
-        lastButton:Show()
-        firstButton:SetEnabled(object.page > 1)
         previousButton:SetEnabled(object.page > 1)
         nextButton:SetEnabled(object.page < count)
-        lastButton:SetEnabled(object.page < count)
+        previousButton:SetAlpha(object.page > 1 and 1 or 0.35)
+        nextButton:SetAlpha(object.page < count and 1 or 0.35)
         forgetButton:Show()
 
         local available = BooksSpoken.Available(entry, object.page)
@@ -230,24 +223,12 @@ function BooksDetail.Build(parent)
         render()
     end
 
-    firstButton:SetScript("OnClick", function()
-        object.page = 1
-        render()
-    end)
-
     previousButton:SetScript("OnClick", function()
         changePage(-1)
     end)
 
     nextButton:SetScript("OnClick", function()
         changePage(1)
-    end)
-
-    lastButton:SetScript("OnClick", function()
-        if object.entry then
-            object.page = math.max(1, Books.PageCount(object.entry))
-            render()
-        end
     end)
 
     forgetButton:SetScript("OnClick", function()

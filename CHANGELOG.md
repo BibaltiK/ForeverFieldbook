@@ -24,6 +24,15 @@
   one is shown. The Fieldbook header shows the active mode next to the version.
 - Added the name of the character to the bestiary's first seen, last seen and
   last kill entries.
+- Replaced the underlined filter tabs with WoW-style filter and grouping
+  dropdowns in every list: bestiary status and grouping by zone or level,
+  library partially recorded filter and grouping by zone, collection status
+  and grouping by type, compendium sorting and grouping by quality or origin,
+  recipe learned status and profession grouping, and note grouping by tag.
+  Group headers collapse and expand, and their state is kept per account.
+- Restyled the Fieldbook window to match the Forever spellbook, profession and
+  talent windows: the Blizzard portrait frame with a centered title, gold
+  accents on a warm wood palette, and spellbook-style page arrows in the library.
 - Added the library module that records every writing you open, captures all
   pages automatically (optional), keeps complete writings from being paged
   through again, ignores mail, steps aside while the DialogueUI book frame is

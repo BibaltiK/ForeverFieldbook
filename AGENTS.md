@@ -42,6 +42,14 @@ Do not use `+` as a separator; keep `-` between `<wow-forever-version>` and
 `<addon-version>` so tag names, archive filenames, and packager parsing stay
 consistent.
 
+## Pre-Push Versioning
+Before running `git push`, ask the user which version level to bump (**Major**, **Minor**, or **Patch**):
+- **Patch:** Increment patch only.
+- **Minor:** Increment minor and reset patch to `0`.
+- **Major:** Increment major and reset minor and patch to `0`.
+
+Update `CHANGELOG.md` accordingly and commit these changes before pushing.
+
 ## Changelog coverage
 
 Group consecutive patch versions that each contain only one or two changes

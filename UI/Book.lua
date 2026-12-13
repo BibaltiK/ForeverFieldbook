@@ -33,7 +33,7 @@ local function buildFrame()
         return
     end
 
-    frame = CreateFrame("Frame", "ForeverFieldbookFrame", UIParent, "BackdropTemplate")
+    frame = CreateFrame("Frame", "ForeverFieldbookFrame", UIParent, "PortraitFrameTemplate")
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
@@ -41,18 +41,9 @@ local function buildFrame()
     frame:EnableMouse(true)
     frame:SetResizable(true)
     frame:SetResizeBounds(780, 480, 1400, 900)
-    frame:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8x8",
-        edgeFile = "Interface\\Buttons\\WHITE8x8",
-        edgeSize = 1,
-    })
-    frame:SetBackdropColor(
-        Theme.colors.background[1],
-        Theme.colors.background[2],
-        Theme.colors.background[3],
-        Theme.colors.background[4]
-    )
-    frame:SetBackdropBorderColor(Theme.colors.border[1], Theme.colors.border[2], Theme.colors.border[3], 1)
+    frame:SetPortraitToAsset(Constants.icons.notes)
+    frame:SetTitle(L["Forever Fieldbook"])
+    ButtonFrameTemplate_HideButtonBar(frame)
 
     local window = (ns.db and ns.db.window) or {}
     frame:SetSize(window.width or 980, window.height or 640)
@@ -70,27 +61,14 @@ local function buildFrame()
         end
     end)
 
-    local titleIcon = frame:CreateTexture(nil, "ARTWORK")
-    titleIcon:SetTexture(Constants.icons.notes)
-    titleIcon:SetSize(26, 26)
-    titleIcon:SetPoint("TOPLEFT", 14, -12)
-
-    local title = Theme.CreateText(frame, "GameFontNormalLarge", L["Forever Fieldbook"])
-    title:SetPoint("LEFT", titleIcon, "RIGHT", 8, 0)
-
-    local version = Theme.CreateMutedText(frame, ns.version)
-    version:SetPoint("LEFT", title, "RIGHT", 8, 0)
-
-    local mode = Theme.CreateMutedText(frame, "")
-    mode:SetPoint("LEFT", version, "RIGHT", 8, 0)
-    local function refreshMode()
-        mode:SetText(ns.dataMode == "character" and L["Character mode"] or L["Account mode"])
+    local header = Theme.CreateMutedText(frame, "")
+    header:SetPoint("TOP", frame, "TOP", 0, -30)
+    local function refreshHeader()
+        local mode = ns.dataMode == "character" and L["Character mode"] or L["Account mode"]
+        header:SetText(ns.version .. "  ·  " .. mode)
     end
-    refreshMode()
-    ns.OnDataChanged(Book, refreshMode)
-
-    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -4, -4)
+    refreshHeader()
+    ns.OnDataChanged(Book, refreshHeader)
 
     tabs = ns.Widgets.CreateTabs(frame, ns.SortedModules(), function(moduleID)
         Book:Select(moduleID)

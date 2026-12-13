@@ -188,6 +188,8 @@ local function matchesFilter(entry, filter)
         return count > 1
     elseif filter == "pages" then
         return count <= 1
+    elseif filter == "partial" then
+        return entry ~= nil and entry.partial == true
     end
 
     return true

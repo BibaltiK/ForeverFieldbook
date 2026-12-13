@@ -27,10 +27,20 @@ local function accountDefaults()
         },
         filters = {
             collection = "all",
+            collectionStatus = "all",
+            collectionGroup = "none",
             bestiary = "mob",
+            bestiaryStatus = "all",
+            bestiaryGroup = "none",
             books = "all",
+            booksGroup = "none",
             compendium = "name_asc",
+            compendiumGroup = "none",
+            recipesStatus = "all",
+            recipesGroup = "profession",
+            notesGroup = "none",
         },
+        collapsed = {},
     }
 end
 

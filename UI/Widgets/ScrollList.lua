@@ -9,7 +9,7 @@ local function createDefaultRow(parent, rowHeight)
 
     row.selectedTexture = row:CreateTexture(nil, "BACKGROUND")
     row.selectedTexture:SetAllPoints()
-    row.selectedTexture:SetColorTexture(0.86, 0.73, 0.42, 0.12)
+    row.selectedTexture:SetColorTexture(1.0, 0.82, 0.22, 0.12)
     row.selectedTexture:Hide()
 
     row.icon = row:CreateTexture(nil, "ARTWORK")

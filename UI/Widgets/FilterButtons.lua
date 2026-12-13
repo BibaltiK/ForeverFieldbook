@@ -23,7 +23,7 @@ function Widgets.CreateFilterButton(parent, filterID, label, onClick)
     button.underline:SetHeight(1)
     button.underline:SetPoint("BOTTOMLEFT")
     button.underline:SetPoint("BOTTOMRIGHT")
-    button.underline:SetColorTexture(0.86, 0.73, 0.42, 0.9)
+    button.underline:SetColorTexture(1.0, 0.82, 0.22, 0.9)
     button.underline:Hide()
 
     button:SetScript("OnClick", function(self)

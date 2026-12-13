@@ -3,6 +3,7 @@ local _, ns = ...
 local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
+local Grouping = ns.Grouping
 local Items = ns.Services.Items
 local Search = ns.Services.Search
 
@@ -19,21 +20,51 @@ local sortDefinitions = {
     { id = "quality", label = "Quality" },
 }
 
+local groupDefinitions = {
+    { id = "none", label = "No grouping" },
+    { id = "quality", label = "Quality" },
+    { id = "origin", label = "Origin" },
+}
+
+-- Origin groups in priority order: an item sold by a merchant is listed there
+-- even when a mob also drops it.
+local ORIGIN_TITLES = {
+    vendor = "Merchant",
+    quest = "Quest",
+    loot = "Loot",
+    other = "Other",
+}
+
+local ORIGIN_ORDER = { vendor = 1, quest = 2, loot = 3, other = 4 }
+
 local idBuffer = {}
 
-local function sortDefinition(sortID)
-    for index = 1, #sortDefinitions do
-        if sortDefinitions[index].id == sortID then
-            return sortDefinitions[index].id
+local function definitionFor(list, id)
+    for index = 1, #list do
+        if list[index].id == id then
+            return list[index].id
         end
     end
 
-    return sortDefinitions[1].id
+    return list[1].id
+end
+
+local function originOf(itemID)
+    if #Items.Vendors(itemID) > 0 then
+        return "vendor"
+    elseif #Items.Quests(itemID) > 0 then
+        return "quest"
+    elseif #Items.Sources(itemID) > 0 then
+        return "loot"
+    end
+
+    return "other"
 end
 
 function CompendiumBrowser.Build(parent)
     local object = {}
-    local sortMode = sortDefinition(ns.db and ns.db.filters.compendium)
+    local sortMode = definitionFor(sortDefinitions, ns.db and ns.db.filters.compendium)
+    local grouping = definitionFor(groupDefinitions, ns.db and ns.db.filters.compendiumGroup)
 
     local listPanel = Theme.CreatePanel(parent)
     listPanel:SetPoint("TOPLEFT")
@@ -45,46 +76,61 @@ function CompendiumBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
-    local search = ns.Widgets.CreateSearchBox(listPanel, {
+    local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search entries..."],
         scope = "compendium",
         onChanged = function()
             object:Rebuild()
         end,
+        filterSections = {
+            {
+                title = L["Sort"],
+                items = sortDefinitions,
+                getValue = function()
+                    return sortMode
+                end,
+                setValue = function(id)
+                    object:SetSort(id)
+                end,
+            },
+        },
+        groupSections = {
+            {
+                title = L["Group by"],
+                items = groupDefinitions,
+                getValue = function()
+                    return grouping
+                end,
+                setValue = function(id)
+                    grouping = id
+                    if ns.db then
+                        ns.db.filters.compendiumGroup = id
+                    end
+                    object:Rebuild()
+                end,
+            },
+        },
     })
-    search:SetPoint("TOPLEFT", 8, -8)
-    search:SetPoint("TOPRIGHT", -8, -8)
-
-    local sortButtons = {}
-    local previous
-    local firstButton
-    local tabWidth = ns.Widgets.FilterButtonWidth(#sortDefinitions, LIST_WIDTH)
-    for index = 1, #sortDefinitions do
-        local definition = sortDefinitions[index]
-        local button = ns.Widgets.CreateFilterButton(listPanel, definition.id, L[definition.label], function(sortID)
-            object:SetSort(sortID)
-        end)
-        button:SetWidth(tabWidth)
-        if previous then
-            button:SetPoint("TOPLEFT", previous, "TOPRIGHT", 4, 0)
-        else
-            button:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)
-            firstButton = button
-        end
-        sortButtons[#sortButtons + 1] = button
-        previous = button
-    end
+    bar:SetPoint("TOPLEFT", 8, -8)
+    bar:SetPoint("TOPRIGHT", -8, -8)
+    local search = bar.search
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
         rowHeight = Constants.layout.rowHeight,
         onSelect = function(entry)
+            if entry.header then
+                ns.Widgets.ToggleGroup(entry.groupKey)
+                object:Rebuild()
+                return
+            end
+
             object.selectedID = entry.itemID
             scroll:SetSelected(entry.key)
             detail:SetEntry(entry.entry)
         end,
     })
-    scroll.scroll:SetPoint("TOPLEFT", firstButton, "BOTTOMLEFT", 0, -8)
+    scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
     scroll:SetEmptyText(L["No entries"])
 
@@ -97,31 +143,71 @@ function CompendiumBrowser.Build(parent)
         }
     end
 
+    local function rowFor(itemID, entry, displayName)
+        local row = {
+            key = "item:" .. itemID,
+            itemID = itemID,
+            entry = detailEntry(itemID, entry),
+            text = displayName,
+            icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
+            value = tostring(entry.f or 0),
+        }
+        if entry.q then
+            row.color = { Constants.QualityColor(entry.q) }
+        end
+
+        return row
+    end
+
+    -- Returns the group key and title for the active grouping.
+    local function groupOf(itemID, entry)
+        if grouping == "quality" then
+            local key, title = Grouping.QualityGroup(entry.q)
+            return key, title, entry.q and (10 - entry.q) or 99
+        elseif grouping == "origin" then
+            local key = originOf(itemID)
+            return key, L[ORIGIN_TITLES[key]], ORIGIN_ORDER[key]
+        end
+
+        return nil
+    end
+
     function object:Rebuild()
         local needle = ns.Util.Normalize(search:GetText())
         Items.SortedIDs(idBuffer, sortMode)
 
         local data = {}
+        local groups = {}
+        local ordered = {}
+
         for index = 1, #idBuffer do
             local itemID = idBuffer[index]
             local entry = Items.Get(itemID)
             if entry then
                 local displayName = entry.n or (L["Item #%d"]):format(itemID)
                 if Search.Matches(displayName, needle) or Search.Matches(tostring(itemID), needle) then
-                    local row = {
-                        key = "item:" .. itemID,
-                        itemID = itemID,
-                        entry = detailEntry(itemID, entry),
-                        text = displayName,
-                        icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
-                        value = tostring(entry.f or 0),
-                    }
-                    if entry.q then
-                        row.color = { Constants.QualityColor(entry.q) }
+                    local row = rowFor(itemID, entry, displayName)
+                    local key, title, order = groupOf(itemID, entry)
+                    if key then
+                        local group = groups[key]
+                        if not group then
+                            group = { key = key, title = title, sort = order, rows = {} }
+                            groups[key] = group
+                            ordered[#ordered + 1] = group
+                        end
+                        group.rows[#group.rows + 1] = row
+                    else
+                        data[#data + 1] = row
                     end
-                    data[#data + 1] = row
                 end
             end
+        end
+
+        if #ordered > 0 then
+            table.sort(ordered, function(left, right)
+                return left.sort < right.sort
+            end)
+            ns.Widgets.AppendGroups(data, ordered, grouping .. ":")
         end
 
         scroll:SetData(data)
@@ -137,20 +223,20 @@ function CompendiumBrowser.Build(parent)
     end
 
     function object:SetSort(sortID)
-        sortMode = sortDefinition(sortID)
+        sortMode = definitionFor(sortDefinitions, sortID)
         if ns.db then
             ns.db.filters.compendium = sortMode
         end
 
-        ns.Widgets.UpdateFilterButtons(sortButtons, sortMode)
         self:Rebuild()
     end
 
     function object:Refresh()
+        bar:Sync()
         self:Rebuild()
     end
 
-    ns.Widgets.UpdateFilterButtons(sortButtons, sortMode)
+    bar:Sync()
 
     object.listPanel = listPanel
     object.detail = detail

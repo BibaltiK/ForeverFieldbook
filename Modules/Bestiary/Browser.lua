@@ -6,32 +6,73 @@ local Constants = ns.Constants
 local Bestiary = ns.Services.Bestiary
 local Search = ns.Services.Search
 local Vendor = ns.Services.Vendor
+local Grouping = ns.Grouping
 
 local BestiaryBrowser = {}
 ns.Modules.BestiaryBrowser = BestiaryBrowser
 
-local filterDefinitions = {
+local kindDefinitions = {
     { id = "mob", label = "Mobs", store = "mob" },
     { id = "npc", label = "NPCs", store = "npc" },
     { id = "vendor", label = "Merchants", store = "npc" },
 }
 
+local statusDefinitions = {
+    { id = "all", label = "All" },
+    { id = "killed", label = "Killed" },
+    { id = "unkilled", label = "Not killed" },
+    { id = "loot", label = "With loot" },
+}
+
+local groupDefinitions = {
+    { id = "none", label = "No grouping" },
+    { id = "zone", label = "Zone" },
+    { id = "level", label = "Level" },
+}
+
 local LIST_WIDTH = 380
 local idBuffer = {}
 
-local function filterDefinition(filterID)
-    for index = 1, #filterDefinitions do
-        if filterDefinitions[index].id == filterID then
-            return filterDefinitions[index]
+local function definitionFor(list, id, fallback)
+    for index = 1, #list do
+        if list[index].id == id then
+            return list[index]
         end
     end
 
-    return filterDefinitions[1]
+    return list[fallback]
+end
+
+local function matchesStatus(entry, status)
+    if status == "killed" then
+        return (entry.kills or 0) > 0
+    elseif status == "unkilled" then
+        return (entry.kills or 0) == 0
+    elseif status == "loot" then
+        return entry.loot ~= nil and entry.loot ~= ""
+    end
+
+    return true
+end
+
+-- Group order: named groups alphabetically (levels numerically), unknown last.
+local function groupSortKey(mode, key, title)
+    if key == "none" or key == "unknown" then
+        return "~" .. title
+    end
+
+    if mode == "level" then
+        return ("%04d"):format(tonumber(key) or 0)
+    end
+
+    return title
 end
 
 function BestiaryBrowser.Build(parent)
-    local object = {}
+    local object = { selectedID = nil }
     local filter = (ns.db and ns.db.filters.bestiary) or "mob"
+    local status = (ns.db and ns.db.filters.bestiaryStatus) or "all"
+    local grouping = (ns.db and ns.db.filters.bestiaryGroup) or "none"
 
     local listPanel = Theme.CreatePanel(parent)
     listPanel:SetPoint("TOPLEFT")
@@ -43,22 +84,55 @@ function BestiaryBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
-    local search = ns.Widgets.CreateSearchBox(listPanel, {
+    local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search entries..."],
         scope = "bestiary",
         onChanged = function()
             object:Rebuild()
         end,
+        filterSections = {
+            {
+                title = L["Status"],
+                items = statusDefinitions,
+                getValue = function()
+                    return status
+                end,
+                setValue = function(id)
+                    status = id
+                    if ns.db then
+                        ns.db.filters.bestiaryStatus = id
+                    end
+                    object:Rebuild()
+                end,
+            },
+        },
+        groupSections = {
+            {
+                title = L["Group by"],
+                items = groupDefinitions,
+                getValue = function()
+                    return grouping
+                end,
+                setValue = function(id)
+                    grouping = id
+                    if ns.db then
+                        ns.db.filters.bestiaryGroup = id
+                    end
+                    object:Rebuild()
+                end,
+            },
+        },
     })
-    search:SetPoint("TOPLEFT", 8, -8)
-    search:SetPoint("TOPRIGHT", -8, -8)
+    bar:SetPoint("TOPLEFT", 8, -8)
+    bar:SetPoint("TOPRIGHT", -8, -8)
+    local search = bar.search
 
-    local filterButtons = {}
+    local kindButtons = {}
     local previous
     local firstButton
-    local tabWidth = ns.Widgets.FilterButtonWidth(#filterDefinitions, LIST_WIDTH)
-    for index = 1, #filterDefinitions do
-        local definition = filterDefinitions[index]
+    local tabWidth = ns.Widgets.FilterButtonWidth(#kindDefinitions, LIST_WIDTH)
+    for index = 1, #kindDefinitions do
+        local definition = kindDefinitions[index]
         local button = ns.Widgets.CreateFilterButton(listPanel, definition.id, L[definition.label], function(filterID)
             object:SetFilter(filterID)
         end)
@@ -66,10 +140,10 @@ function BestiaryBrowser.Build(parent)
         if previous then
             button:SetPoint("TOPLEFT", previous, "TOPRIGHT", 4, 0)
         else
-            button:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)
+            button:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
             firstButton = button
         end
-        filterButtons[#filterButtons + 1] = button
+        kindButtons[#kindButtons + 1] = button
         previous = button
     end
 
@@ -77,6 +151,12 @@ function BestiaryBrowser.Build(parent)
     scroll = ns.Widgets.CreateScrollList(listPanel, {
         rowHeight = Constants.layout.rowHeight,
         onSelect = function(entry)
+            if entry.header then
+                ns.Widgets.ToggleGroup(entry.groupKey)
+                object:Rebuild()
+                return
+            end
+
             if not entry.creatureID then
                 return
             end
@@ -132,7 +212,7 @@ function BestiaryBrowser.Build(parent)
         }
     end
 
-    -- Merchants are grouped by their merchant type, with a header row per group.
+    -- Merchants are always grouped by their merchant type.
     local function appendVendorGroups(data, definition, needle)
         local groups = {}
         local groupNames = {}
@@ -141,34 +221,66 @@ function BestiaryBrowser.Build(parent)
         for index = 1, #idBuffer do
             local creatureID = idBuffer[index]
             local entry = Bestiary.Get(definition.store, creatureID)
-            if entry and entry.vendor then
+            if entry and entry.vendor and matchesStatus(entry, status) then
                 local displayName = entry.name or (L["Unknown creature #%d"]):format(creatureID)
                 if Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle) then
                     local groupName = Vendor.ClassName(entry.vendor.class) or L["General merchant"]
                     if not groups[groupName] then
-                        groups[groupName] = {}
+                        groups[groupName] = { key = groupName, title = groupName, rows = {} }
                         groupNames[#groupNames + 1] = groupName
                     end
 
-                    local group = groups[groupName]
-                    group[#group + 1] = creatureRow(definition, creatureID, entry, displayName)
+                    local rows = groups[groupName].rows
+                    rows[#rows + 1] = creatureRow(definition, creatureID, entry, displayName)
                 end
             end
         end
 
         table.sort(groupNames)
+        local ordered = {}
         for index = 1, #groupNames do
-            local groupName = groupNames[index]
-            data[#data + 1] = {
-                key = "header:" .. groupName,
-                text = groupName,
-                color = { Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3] },
-            }
+            ordered[index] = groups[groupNames[index]]
+        end
+        ns.Widgets.AppendGroups(data, ordered, "vendor:")
+    end
 
-            for rowIndex = 1, #groups[groupName] do
-                data[#data + 1] = groups[groupName][rowIndex]
+    local function groupOf(entry)
+        if grouping == "zone" then
+            return Grouping.ZoneGroup(entry.maps)
+        elseif grouping == "level" then
+            return Grouping.LevelGroup(entry.levelMin, entry.levelMax)
+        end
+
+        return nil
+    end
+
+    local function appendGrouped(data, definition, needle)
+        local groups = {}
+        local ordered = {}
+        Bestiary.SortedIDs(definition.store, idBuffer)
+
+        for index = 1, #idBuffer do
+            local creatureID = idBuffer[index]
+            local entry = Bestiary.Get(definition.store, creatureID)
+            if entry and matchesStatus(entry, status) then
+                local displayName = entry.name or (L["Unknown creature #%d"]):format(creatureID)
+                if Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle) then
+                    local key, title = groupOf(entry)
+                    local group = groups[key]
+                    if not group then
+                        group = { key = key, title = title, sort = groupSortKey(grouping, key, title), rows = {} }
+                        groups[key] = group
+                        ordered[#ordered + 1] = group
+                    end
+                    group.rows[#group.rows + 1] = creatureRow(definition, creatureID, entry, displayName)
+                end
             end
         end
+
+        table.sort(ordered, function(left, right)
+            return left.sort < right.sort
+        end)
+        ns.Widgets.AppendGroups(data, ordered, grouping .. ":")
     end
 
     local function appendEntries(data, definition, needle)
@@ -177,7 +289,7 @@ function BestiaryBrowser.Build(parent)
         for index = 1, #idBuffer do
             local creatureID = idBuffer[index]
             local entry = Bestiary.Get(definition.store, creatureID)
-            if entry then
+            if entry and matchesStatus(entry, status) then
                 local displayName = entry.name or (L["Unknown creature #%d"]):format(creatureID)
                 if Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle) then
                     data[#data + 1] = creatureRow(definition, creatureID, entry, displayName)
@@ -187,14 +299,17 @@ function BestiaryBrowser.Build(parent)
     end
 
     function object:Rebuild()
-        local definition = filterDefinition(filter)
+        local definition = definitionFor(kindDefinitions, filter, 1)
         local needle = ns.Util.Normalize(search:GetText())
         local data = {}
 
+        bar.group:SetEnabled(definition.id ~= "vendor")
         if definition.id == "vendor" then
             appendVendorGroups(data, definition, needle)
-        else
+        elseif grouping == "none" then
             appendEntries(data, definition, needle)
+        else
+            appendGrouped(data, definition, needle)
         end
 
         scroll:SetData(data)
@@ -216,15 +331,17 @@ function BestiaryBrowser.Build(parent)
         end
 
         object.selectedID = nil
-        ns.Widgets.UpdateFilterButtons(filterButtons, filter)
+        ns.Widgets.UpdateFilterButtons(kindButtons, filter)
         self:Rebuild()
     end
 
     function object:Refresh()
+        bar:Sync()
         self:Rebuild()
     end
 
-    ns.Widgets.UpdateFilterButtons(filterButtons, filter)
+    ns.Widgets.UpdateFilterButtons(kindButtons, filter)
+    bar:Sync()
 
     object.listPanel = listPanel
     object.detail = detail

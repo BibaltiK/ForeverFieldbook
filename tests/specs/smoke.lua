@@ -431,11 +431,9 @@ helpers.test("Compendium sorting orders items by name, newest, finds and quality
 
     ns.UI.Book:Select("compendium")
     mock.RunTimers()
-    local newestButton = mock.Find(frame, function(widget)
-        return rawget(widget, "filterID") == "newest"
-    end)
-    helpers.assertTrue(newestButton ~= nil, "sort button")
-    newestButton.__scripts.OnClick(newestButton)
+    local newestItem = mock.MenuItem(ns.L["Sort"], "newest")
+    helpers.assertTrue(newestItem ~= nil, "sort menu item")
+    newestItem.setSelected("newest")
     helpers.assertEqual(ns.db.filters.compendium, "newest", "sort saved")
     ns.db.filters.compendium = "name_asc"
 end)
@@ -504,7 +502,7 @@ helpers.test("Opening a merchant records its stock and limited items", function(
 
     local header = mock.Find(frame, function(widget)
         local entry = rawget(widget, "entry")
-        return entry ~= nil and entry.key == "header:Verschiedenes"
+        return entry ~= nil and entry.key == "group:vendor:Verschiedenes"
     end)
     helpers.assertTrue(header ~= nil, "merchant group header")
     local merchantRow = mock.FindRowByKey(frame, "vendor:3456")

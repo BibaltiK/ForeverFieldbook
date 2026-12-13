@@ -9,8 +9,12 @@ resolved through the addon namespace; no Ace3 or other libraries are bundled.
 
 ## Features
 
+Every list has a search box, a **Filter** dropdown and a **Group by** dropdown in
+the style of the client's list windows. Group headers collapse and expand; the
+choice of grouping and filters is saved per account.
+
 - **Notes** – create, edit, tag and search free-form notes. Notes are saved per
-  character and auto-save while typing.
+  character and auto-save while typing. Notes can be grouped by their first tag.
 - **Collection** – mounts and battle pets are read from the client journals;
   items and toys can be tracked by ID or item link. Ownership is recalculated on
   demand instead of being stored in SavedVariables.

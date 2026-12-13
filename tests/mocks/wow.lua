@@ -310,6 +310,13 @@ function Widget:SetJustifyH() end
 
 function Widget:SetJustifyV() end
 function Widget:SetHitRectInsets() end
+function Widget:SetPortraitToAsset() end
+function Widget:SetTitle() end
+function Widget:SetupMenu(generator)
+    self.__menuGenerator = generator
+end
+
+function Widget:GenerateMenu() end
 
 function Widget:SetWordWrap() end
 
@@ -436,6 +443,37 @@ function mock.FindCheckBoxByText(frame, text)
     end)
 end
 
+-- Runs the newest menu that has a section with this title and returns the radio
+-- entry for `data`, so tests can select menu items without opening the dropdown.
+function mock.MenuItem(title, data)
+    for index = #mock.frames, 1, -1 do
+        local widget = mock.frames[index]
+        local generator = rawget(widget, "__menuGenerator")
+        if generator then
+            local titles = {}
+            local items = {}
+            local root = {}
+            function root:CreateTitle(text)
+                titles[text] = true
+            end
+            function root:CreateRadio(text, isSelected, setSelected, id)
+                items[#items + 1] = { text = text, isSelected = isSelected, setSelected = setSelected, data = id }
+            end
+
+            generator(widget, root)
+            if titles[title] then
+                for itemIndex = 1, #items do
+                    if items[itemIndex].data == data then
+                        return items[itemIndex], widget
+                    end
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
 function mock.FindRowByKey(frame, key)
     return findByPredicate(frame, function(widget)
         local entry = rawget(widget, "entry")
@@ -518,6 +556,7 @@ function mock.Install()
         return 100, 100
     end
     _G.UISpecialFrames = {}
+    _G.ButtonFrameTemplate_HideButtonBar = function() end
     _G.tinsert = table.insert
 
     _G.date = os.date

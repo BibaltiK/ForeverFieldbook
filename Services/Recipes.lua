@@ -45,6 +45,20 @@ local function recipeName(info, schematic)
     return name
 end
 
+function Recipes.Count()
+    local recipes = ns.recipesDB and ns.recipesDB.recipes
+    if not recipes then
+        return 0
+    end
+
+    local count = 0
+    for _ in pairs(recipes) do
+        count = count + 1
+    end
+
+    return count
+end
+
 function Recipes.Capture()
     if not ns.recipesDB or not ns.characterDB or not C_TradeSkillUI or not C_TradeSkillUI.GetAllRecipeIDs then
         return

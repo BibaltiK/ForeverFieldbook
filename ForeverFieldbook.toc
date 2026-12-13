@@ -20,6 +20,7 @@ Core\Announce.lua
 Core\Database.lua
 Shared\Constants.lua
 Shared\Cache.lua
+Shared\Grouping.lua
 Services\Search.lua
 Services\Notes.lua
 Services\Collection.lua
@@ -39,6 +40,7 @@ UI\Widgets\Tabs.lua
 UI\Widgets\SearchBox.lua
 UI\Widgets\FilterButtons.lua
 UI\Widgets\Confirm.lua
+UI\Widgets\Browse.lua
 Modules\Notes\List.lua
 Modules\Notes\Editor.lua
 Modules\Collection\Detail.lua
