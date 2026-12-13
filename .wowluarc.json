@@ -1,0 +1,11 @@
+{
+  "addonRoot": true,
+  "flavors": ["forever"],
+  "ignore": [".git/", "tests/"],
+  "globals": {
+    "write": ["ForeverFieldbook_OnAddonCompartmentClick"]
+  },
+  "diagnostics": {
+    "enable": ["need-check-nil"]
+  }
+}

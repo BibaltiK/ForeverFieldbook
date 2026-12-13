@@ -1,0 +1,307 @@
+local _, ns = ...
+
+-- Account-wide compendium. Entry keys are short because every item is stored
+-- once: n = name, q = quality, f = total finds across all characters.
+local Items = ns.Services.Items
+local LootCodec = ns.Services.LootCodec
+
+local EMPTY = {}
+local sourceIndex
+local vendorIndex
+local questIndex
+local recipeIndex
+
+local function store()
+    return ns.itemsDB and ns.itemsDB.items
+end
+
+-- Writes the find into every scope. Chat and debug output follow the character
+-- scope, so they report what this character discovered.
+function Items.Record(itemID, name, quality, quantity)
+    if not ns.recordScopes then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local items = scope.items.items
+        local entry = items[itemID]
+        if not entry then
+            entry = { f = 0, s = time() }
+            items[itemID] = entry
+            if scope.character then
+                ns.Announce(ns.L["New item"], name or ns.L["Item #%d"]:format(itemID), ns.ChatColors.item)
+            end
+        end
+        if scope.character and quantity > 0 then
+            ns.Debug(
+                ns.L["Compendium"],
+                ("%s x%d"):format(name or ns.L["Item #%d"]:format(itemID), quantity),
+                ns.ChatColors.item
+            )
+        end
+
+        entry.f = entry.f + quantity
+        if name and not entry.n then
+            entry.n = name
+        end
+        if quality and not entry.q then
+            entry.q = quality
+        end
+    end
+end
+
+-- Name of the world object the item was gathered from, e.g. an herb node.
+function Items.SetSource(itemID, sourceName)
+    if not sourceName or not ns.recordScopes then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local entry = scope.items.items[itemID]
+        if entry then
+            entry.o = sourceName
+        end
+    end
+end
+
+-- Name from the compendium, or from the client when the item is not recorded.
+-- Uncached items request their data and return nil until it arrives.
+function Items.Name(itemID)
+    local item = Items.Get(itemID)
+    if item and item.n then
+        return item.n
+    end
+
+    local info = ns.Compat.ItemInfo(itemID)
+    return info and info.name or nil
+end
+
+function Items.Get(itemID)
+    local items = store()
+    return items and items[itemID] or nil
+end
+
+function Items.Count()
+    local items = store()
+    if not items then
+        return 0
+    end
+
+    local count = 0
+    for _ in pairs(items) do
+        count = count + 1
+    end
+
+    return count
+end
+
+-- Comparators return true when left comes before right. Ties fall back to the
+-- item id, so the order is stable across rebuilds.
+local SORTS = {
+    name_asc = function(items, left, right)
+        local leftName, rightName = items[left].n or "", items[right].n or ""
+        if leftName ~= rightName then
+            return leftName < rightName
+        end
+        return left < right
+    end,
+    name_desc = function(items, left, right)
+        local leftName, rightName = items[left].n or "", items[right].n or ""
+        if leftName ~= rightName then
+            return leftName > rightName
+        end
+        return left < right
+    end,
+    newest = function(items, left, right)
+        local leftSeen, rightSeen = items[left].s or 0, items[right].s or 0
+        if leftSeen ~= rightSeen then
+            return leftSeen > rightSeen
+        end
+        return left < right
+    end,
+    finds = function(items, left, right)
+        local leftFinds, rightFinds = items[left].f or 0, items[right].f or 0
+        if leftFinds ~= rightFinds then
+            return leftFinds > rightFinds
+        end
+        return left < right
+    end,
+    quality = function(items, left, right)
+        local leftQuality, rightQuality = items[left].q or -1, items[right].q or -1
+        if leftQuality ~= rightQuality then
+            return leftQuality > rightQuality
+        end
+        return left < right
+    end,
+}
+
+function Items.SortedIDs(out, mode)
+    wipe(out)
+
+    local items = store()
+    if not items then
+        return out
+    end
+
+    for itemID in pairs(items) do
+        out[#out + 1] = itemID
+    end
+
+    local comparator = SORTS[mode] or SORTS.name_asc
+    table.sort(out, function(left, right)
+        return comparator(items, left, right)
+    end)
+
+    return out
+end
+
+local function buildSourceIndex()
+    local index = {}
+    local mobs = ns.bestiaryDB and ns.bestiaryDB.mobs
+    if not mobs then
+        return index
+    end
+
+    for creatureID, mob in pairs(mobs) do
+        if mob.loot then
+            for itemID in pairs(LootCodec.Decode(mob.loot)) do
+                local list = index[itemID]
+                if not list then
+                    list = {}
+                    index[itemID] = list
+                end
+                list[#list + 1] = creatureID
+            end
+        end
+    end
+
+    return index
+end
+
+-- Creature ids that have dropped the item for this character. Computed on
+-- demand and not stored, so the SavedVariables stay free of derived data.
+function Items.Sources(itemID)
+    if not sourceIndex then
+        sourceIndex = buildSourceIndex()
+    end
+
+    return sourceIndex[itemID] or EMPTY
+end
+
+local function buildVendorIndex()
+    local index = {}
+    local bestiary = ns.bestiaryDB
+    if not bestiary then
+        return index
+    end
+
+    for _, store in ipairs({ bestiary.mobs, bestiary.npcs }) do
+        for creatureID, creature in pairs(store) do
+            if creature.vendor then
+                local stock = ns.Services.Vendor.Stock(creature.vendor.stock)
+                for offerIndex = 1, #stock do
+                    local offer = stock[offerIndex]
+                    local offers = index[offer.itemID]
+                    if not offers then
+                        offers = {}
+                        index[offer.itemID] = offers
+                    end
+                    offers[#offers + 1] = {
+                        creatureID = creatureID,
+                        price = offer.price,
+                        available = offer.available,
+                    }
+                end
+            end
+        end
+    end
+
+    return index
+end
+
+-- Merchants that sell the item, with their prices and stock. Derived on demand.
+function Items.Vendors(itemID)
+    if not vendorIndex then
+        vendorIndex = buildVendorIndex()
+    end
+
+    return vendorIndex[itemID] or EMPTY
+end
+
+local function buildQuestIndex()
+    local index = {}
+    local quests = ns.charDB and ns.charDB.quests
+    if not quests then
+        return index
+    end
+
+    for questID, quest in pairs(quests) do
+        for itemID, count in pairs(LootCodec.Decode(quest.items)) do
+            local list = index[itemID]
+            if not list then
+                list = {}
+                index[itemID] = list
+            end
+            list[#list + 1] = { questID = questID, count = count }
+        end
+    end
+
+    return index
+end
+
+-- Quests whose turn-in rewarded the item, with the amount gained per character.
+function Items.Quests(itemID)
+    if not questIndex then
+        questIndex = buildQuestIndex()
+    end
+
+    return questIndex[itemID] or EMPTY
+end
+
+local function buildRecipeIndex()
+    local index = {}
+    local recipes = ns.recipesDB and ns.recipesDB.recipes
+    if not recipes then
+        return index
+    end
+
+    for recipeID, recipe in pairs(recipes) do
+        for itemID in pairs(LootCodec.Decode(recipe.r)) do
+            local list = index[itemID]
+            if not list then
+                list = {}
+                index[itemID] = list
+            end
+            list[#list + 1] = recipeID
+        end
+    end
+
+    return index
+end
+
+-- Recipes that use the item as a reagent. Derived on demand, never stored.
+function Items.Recipes(itemID)
+    if not recipeIndex then
+        recipeIndex = buildRecipeIndex()
+    end
+
+    return recipeIndex[itemID] or EMPTY
+end
+
+-- Any data change can alter mob loot, stock, quest rewards or recipes, so derived indexes are rebuilt lazily.
+ns.OnDataChanged(Items, function()
+    sourceIndex = nil
+    vendorIndex = nil
+    questIndex = nil
+    recipeIndex = nil
+end)
+
+function Items.ForgetAll()
+    local items = store()
+    if not items then
+        return
+    end
+
+    wipe(items)
+    ns.DataChanged()
+end

@@ -1,0 +1,59 @@
+## Interface: 16001
+## Title: Forever Fieldbook
+## Notes: Field journal for the Forever client: notes, collection, bestiary, library, compendium, recipes.
+## Author: bibaltik
+## Version: 0.1.0
+## SavedVariables: ForeverFieldbookDB, ForeverFieldbookItemsDB, ForeverFieldbookSharedDB, ForeverFieldbookRecipesDB
+## SavedVariablesPerCharacter: ForeverFieldbookCharDB, ForeverFieldbookBestiaryDB, ForeverFieldbookCharItemsDB
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## AddonCompartmentFunc: ForeverFieldbook_OnAddonCompartmentClick
+## X-Category: Interface Enhancements
+
+Core\Bootstrap.lua
+Locales\enUS.lua
+Locales\deDE.lua
+Core\Localization.lua
+Core\Util.lua
+Core\Compat.lua
+Core\Events.lua
+Core\Announce.lua
+Core\Database.lua
+Shared\Constants.lua
+Shared\Cache.lua
+Services\Search.lua
+Services\Notes.lua
+Services\Collection.lua
+Services\LootCodec.lua
+Services\Bestiary.lua
+Services\BooksSpoken.lua
+Services\Books.lua
+Services\Items.lua
+Services\Loot.lua
+Services\Vendor.lua
+Services\Quests.lua
+Services\Recipes.lua
+UI\Theme.lua
+UI\Minimap.lua
+UI\Widgets\ScrollList.lua
+UI\Widgets\Tabs.lua
+UI\Widgets\SearchBox.lua
+UI\Widgets\FilterButtons.lua
+UI\Widgets\Confirm.lua
+Modules\Notes\List.lua
+Modules\Notes\Editor.lua
+Modules\Collection\Detail.lua
+Modules\Collection\Browser.lua
+Modules\Bestiary\Detail.lua
+Modules\Bestiary\Browser.lua
+Modules\Books\Detail.lua
+Modules\Books\Browser.lua
+Modules\Compendium\Detail.lua
+Modules\Compendium\Browser.lua
+Modules\Recipes\Detail.lua
+Modules\Recipes\Browser.lua
+Modules\Toolbar.lua
+UI\Book.lua
+UI\UnitTooltip.lua
+UI\ObjectTooltip.lua
+UI\ItemTooltip.lua
+Options\Panel.lua

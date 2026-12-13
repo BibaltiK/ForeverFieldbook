@@ -1,0 +1,230 @@
+local addonName, ns = ...
+
+local L = ns.L
+local Theme = ns.UI.Theme
+
+local Options = {}
+ns.UI.Options = Options
+
+local panel
+local category
+---@type table<string, CheckButton>
+local checks = {}
+
+local ROW_STEP = 34
+local ROW_WIDTH = 560
+
+local function refresh()
+    if not panel then
+        return
+    end
+
+    checks.showIDs:SetChecked(ns.db ~= nil and ns.db.options.showIDs == true)
+    checks.trackNameplates:SetChecked(ns.db ~= nil and ns.db.options.trackNameplates == true)
+    checks.showKillTooltip:SetChecked(ns.db ~= nil and ns.db.options.showKillTooltip == true)
+    checks.captureAllPages:SetChecked(ns.db ~= nil and ns.db.options.captureAllPages == true)
+    checks.debug:SetChecked(ns.db ~= nil and ns.db.options.debug == true)
+    checks.dataMode:SetChecked(ns.dataMode == "character")
+    panel.locale:SetText((L["Current locale: %s"]):format(GetLocale()))
+end
+
+-- Explanations appear as a tooltip while the pointer rests on the option.
+local function attachTooltip(frame, title, description)
+    frame:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(title, 1, 1, 1, nil, true)
+        GameTooltip:AddLine(description, 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    frame:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+end
+
+local function addCheckbox(y, key, label, description, onToggle)
+    local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    check:SetPoint("TOPLEFT", 0, y)
+    check:SetHitRectInsets(0, -ROW_WIDTH + 24, 0, 0)
+    check.Text:SetText(label)
+    check.Text:SetFontObject("GameFontHighlight")
+    attachTooltip(check, label, description)
+    check:SetScript("OnClick", function(self)
+        if onToggle then
+            onToggle(self:GetChecked() == true)
+        elseif ns.db then
+            ns.db.options[key] = self:GetChecked() == true
+            ns.DataChanged()
+        end
+    end)
+
+    checks[key] = check
+    return check
+end
+
+local function addButton(y, width, text, description, onClick)
+    local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    button:SetSize(width, 24)
+    button:SetPoint("TOPLEFT", 0, y)
+    button:SetText(text)
+    button:SetScript("OnClick", onClick)
+    attachTooltip(button, text, description)
+
+    return button
+end
+
+local function resetAll()
+    if not ns.db or not ns.charDB then
+        return
+    end
+
+    ns.ResetAccountData()
+    ns.ResetCharacterData()
+    ns.ResetBestiaryData()
+    ns.ResetItemsData()
+    ns.ResetRecipesData()
+
+    ns.DataChanged()
+    refresh()
+    print(L["Data has been reset."])
+end
+
+function Options:Build()
+    if panel then
+        return
+    end
+
+    panel = CreateFrame("Frame", "ForeverFieldbookOptionsPanel", UIParent)
+    panel:SetSize(700, 540)
+    -- The settings canvas reparents and shows the frame when the category is
+    -- opened; hide it now so the widgets do not float over UIParent at login.
+    panel:Hide()
+    panel:SetScript("OnShow", refresh)
+
+    local title = Theme.CreateText(panel, "GameFontNormalLarge", L["Forever Fieldbook"])
+    title:SetPoint("TOPLEFT", 0, 0)
+
+    local subtitle = Theme.CreateMutedText(panel, L["A field journal for the Forever client."])
+    subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+    subtitle:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+    subtitle:SetJustifyH("LEFT")
+
+    local y = -62
+    addCheckbox(y, "showIDs", L["Show IDs"], L["Shows internal IDs of creatures, items and maps in detail views."])
+    y = y - ROW_STEP
+    addCheckbox(
+        y,
+        "trackNameplates",
+        L["Track nameplates"],
+        L["Also records creatures shown above their heads. This creates more sightings and uses more memory."]
+    )
+    y = y - ROW_STEP
+    addCheckbox(
+        y,
+        "showKillTooltip",
+        L["Show records in tooltip"],
+        L["Shows the recorded kills and sightings of a creature when you hover it."]
+    )
+    y = y - ROW_STEP
+    addCheckbox(
+        y,
+        "captureAllPages",
+        L["Capture all pages when opening"],
+        L["Reads every page of an opened book automatically. Turn off to record only the pages you turn to."]
+    )
+    y = y - ROW_STEP
+    addCheckbox(
+        y,
+        "debug",
+        L["Debug mode"],
+        L["Prints every recorded action in chat, colored by its type. Useful for checking what is recorded."]
+    )
+    y = y - ROW_STEP
+    addCheckbox(y, "dataMode", L["Character mode"], L["Character mode description"], function(enabled)
+        if not ns.SetDataMode(enabled and "character" or "account") then
+            print(L["Data mode could not be changed."])
+        end
+        refresh()
+    end)
+
+    y = y - ROW_STEP - 8
+    addButton(y, 180, L["Open Forever Fieldbook"], L["Opens the Fieldbook window, the same as /ff."], function()
+        ns.UI.Book:Open()
+    end)
+
+    y = y - ROW_STEP
+    addButton(
+        y,
+        180,
+        L["Reset bestiary"],
+        L["Deletes all recorded mobs and NPCs of this character. Notes stay."],
+        function()
+            ns.Widgets.Confirm(L["Delete all bestiary entries?"], function()
+                ns.Services.Bestiary.ForgetAll()
+                print(L["Data has been reset."])
+                refresh()
+            end)
+        end
+    )
+
+    y = y - ROW_STEP
+    addButton(y, 180, L["Reset library"], L["Deletes all recorded writings of this character. Notes stay."], function()
+        ns.Widgets.Confirm(L["Delete all recorded writings?"], function()
+            ns.ResetBooksData()
+            ns.DataChanged()
+            print(L["Data has been reset."])
+            refresh()
+        end)
+    end)
+
+    y = y - ROW_STEP
+    addButton(
+        y,
+        180,
+        L["Reset all data"],
+        L["Deletes all notes, writings, bestiary entries and compendium items. This cannot be undone."],
+        function()
+            ns.Widgets.Confirm(L["Delete all notes, writings, bestiary entries and compendium items?"], resetAll)
+        end
+    )
+
+    panel.locale = Theme.CreateMutedText(panel, "")
+    panel.locale:SetPoint("TOPLEFT", 0, y - 48)
+    panel.locale:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+    panel.locale:SetJustifyH("LEFT")
+
+    local fallback = Theme.CreateMutedText(panel, L["Missing translations fall back to English."])
+    fallback:SetPoint("TOPLEFT", panel.locale, "BOTTOMLEFT", 0, -6)
+    fallback:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+    fallback:SetJustifyH("LEFT")
+
+    local hint = Theme.CreateMutedText(panel, L["The Fieldbook can be opened with /ff."])
+    hint:SetPoint("TOPLEFT", fallback, "BOTTOMLEFT", 0, -6)
+    hint:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+    hint:SetJustifyH("LEFT")
+
+    refresh()
+end
+
+function Options:Open()
+    self:Build()
+    refresh()
+
+    if category and Settings and Settings.OpenToCategory then
+        Settings.OpenToCategory(category:GetID())
+    elseif ns.UI.Book then
+        ns.UI.Book:Open()
+    end
+end
+
+ns.On("ADDON_LOADED", Options, function(_, loadedAddon)
+    if loadedAddon ~= addonName or not ns.db then
+        return
+    end
+
+    Options:Build()
+
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        category = Settings.RegisterCanvasLayoutCategory(panel, L["Forever Fieldbook"])
+        Settings.RegisterAddOnCategory(category)
+    end
+end)

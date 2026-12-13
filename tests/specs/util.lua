@@ -1,0 +1,51 @@
+local helpers = ...
+
+local ns = helpers.newNamespace()
+helpers.loadFile("Core/Util.lua", ns)
+
+local Util = ns.Util
+
+helpers.test("Clamp keeps values inside the bounds", function()
+    helpers.assertEqual(Util.Clamp(5, 0, 10), 5)
+    helpers.assertEqual(Util.Clamp(-1, 0, 10), 0)
+    helpers.assertEqual(Util.Clamp(11, 0, 10), 10)
+end)
+
+helpers.test("Trim removes surrounding whitespace", function()
+    helpers.assertEqual(Util.Trim("  hello  "), "hello")
+    helpers.assertEqual(Util.Trim(nil), "")
+end)
+
+helpers.test("Split trims comma separated values", function()
+    local parts = Util.Split("one, two ,three")
+    helpers.assertEqual(#parts, 3)
+    helpers.assertEqual(parts[1], "one")
+    helpers.assertEqual(parts[2], "two")
+    helpers.assertEqual(parts[3], "three")
+end)
+
+helpers.test("Split accepts a custom separator", function()
+    local parts = Util.Split("one|two", "|")
+    helpers.assertEqual(#parts, 2)
+    helpers.assertEqual(parts[2], "two")
+end)
+
+helpers.test("ParseItemID accepts ids and item links", function()
+    helpers.assertEqual(Util.ParseItemID(1234), 1234)
+    helpers.assertEqual(Util.ParseItemID("1234"), 1234)
+    helpers.assertEqual(Util.ParseItemID("|cffa335ee|Hitem:1234::::::::|h[Thing]|h|r"), 1234)
+    helpers.assertEqual(Util.ParseItemID("no item here"), nil)
+end)
+
+helpers.test("Normalize folds case and diacritics", function()
+    helpers.assertEqual(Util.Normalize("Grüße"), "grusse")
+    helpers.assertEqual(Util.Normalize("ÄRGER"), "arger")
+    helpers.assertEqual(Util.Normalize("Épée"), "epee")
+    helpers.assertEqual(Util.Normalize(nil), "")
+end)
+
+helpers.test("FormatTime renders stable timestamps", function()
+    local stamp = 1700000000
+    helpers.assertEqual(Util.FormatTime(stamp, "%Y-%m-%d"), os.date("%Y-%m-%d", stamp))
+    helpers.assertEqual(Util.FormatTime(nil), "")
+end)

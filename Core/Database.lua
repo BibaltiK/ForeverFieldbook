@@ -1,0 +1,346 @@
+local addonName, ns = ...
+
+local DB_VERSION = 4
+
+local function accountDefaults()
+    return {
+        version = DB_VERSION,
+        modes = {},
+        options = {
+            showIDs = false,
+            showKillTooltip = true,
+            debug = false,
+            trackNameplates = false,
+            captureAllPages = true,
+        },
+        window = {
+            point = "CENTER",
+            relativePoint = "CENTER",
+            x = 0,
+            y = 0,
+            width = 940,
+            height = 620,
+        },
+        lastTab = "notes",
+        minimap = {
+            angle = 220,
+        },
+        filters = {
+            collection = "all",
+            bestiary = "mob",
+            books = "all",
+            compendium = "name_asc",
+        },
+    }
+end
+
+-- Data that follows the active mode: notes, opened writings, tracked collection
+-- items and quests.
+local function bundleDefaults()
+    return {
+        notes = {},
+        nextNoteID = 1,
+        tracked = {},
+        quests = {},
+        books = {},
+    }
+end
+
+-- The character's own record. Its bundle is used in character mode only.
+local function characterDefaults()
+    local defaults = bundleDefaults()
+    defaults.version = DB_VERSION
+    defaults.meta = {
+        recipesKnown = {},
+        modeHint = false,
+    }
+    return defaults
+end
+
+local function sharedDefaults()
+    return {
+        version = DB_VERSION,
+        bundle = bundleDefaults(),
+        bestiary = { version = DB_VERSION, mobs = {}, npcs = {} },
+    }
+end
+
+local function itemsDefaults()
+    return {
+        version = DB_VERSION,
+        items = {},
+    }
+end
+
+local function bestiaryDefaults()
+    return {
+        version = DB_VERSION,
+        mobs = {},
+        npcs = {},
+    }
+end
+
+local function recipesDefaults()
+    return {
+        version = DB_VERSION,
+        recipes = {},
+    }
+end
+
+-- Fills in missing keys without replacing existing user data.
+local function applyDefaults(target, defaults)
+    for key, value in pairs(defaults) do
+        if target[key] == nil then
+            target[key] = value
+        elseif type(value) == "table" and type(target[key]) == "table" then
+            applyDefaults(target[key], value)
+        end
+    end
+
+    return target
+end
+
+local function migrate(db, defaults)
+    applyDefaults(db, defaults)
+
+    -- Bump DB_VERSION and add sequential steps here when the schema changes.
+    db.version = DB_VERSION
+    return db
+end
+
+-- Resets a database table in place so existing references stay valid for the
+-- rest of the session.
+local function resetInto(target, defaults)
+    for key in pairs(target) do
+        target[key] = nil
+    end
+
+    return migrate(target, defaults)
+end
+
+-- Resets only the mode-dependent keys, keeping the character's own meta data.
+local function resetBundle(target)
+    local defaults = bundleDefaults()
+    for key in pairs(defaults) do
+        target[key] = nil
+    end
+
+    applyDefaults(target, defaults)
+end
+
+-- Version 1 kept every creature sighting in the character database. Those
+-- entries carry no attackable information, so they move to npcs and are
+-- promoted to mobs on their next attackable sighting.
+function ns.MigrateLegacyBestiary(character, bestiary)
+    local legacy = character.bestiary
+    if type(legacy) ~= "table" then
+        return
+    end
+
+    for creatureID, entry in pairs(legacy) do
+        bestiary.npcs[creatureID] = {
+            name = entry.name,
+            nameLocale = entry.nameLocale,
+            sightings = entry.count or 0,
+            firstSeen = entry.firstSeen,
+            lastSeen = entry.lastSeen,
+            maps = entry.maps or {},
+        }
+    end
+
+    character.bestiary = nil
+end
+
+function ns.ResetAccountData()
+    if not ns.db then
+        return false
+    end
+
+    local modes = ns.db.modes
+    resetInto(ns.db, accountDefaults())
+    ns.db.modes = modes
+    return true
+end
+
+function ns.ResetCharacterData()
+    if not ns.charDB then
+        return false
+    end
+
+    resetBundle(ns.charDB)
+    return true
+end
+
+function ns.ResetBooksData()
+    if not ns.charDB or not ns.charDB.books then
+        return false
+    end
+
+    wipe(ns.charDB.books)
+    return true
+end
+
+function ns.ResetBestiaryData()
+    if not ns.bestiaryDB then
+        return false
+    end
+
+    resetInto(ns.bestiaryDB, bestiaryDefaults())
+    return true
+end
+
+function ns.ResetItemsData()
+    if not ns.itemsDB then
+        return false
+    end
+
+    resetInto(ns.itemsDB, itemsDefaults())
+    return true
+end
+
+function ns.ResetRecipesData()
+    if not ns.recipesDB or not ns.characterDB then
+        return false
+    end
+
+    resetInto(ns.recipesDB, recipesDefaults())
+    ns.characterDB.meta.recipesKnown = {}
+    return true
+end
+
+local function playerKey()
+    local guid = UnitGUID("player")
+    if type(guid) ~= "string" or ns.Compat.IsSecret(guid) then
+        return nil
+    end
+
+    return guid
+end
+
+local function fixNoteIDs()
+    local maxID = 0
+    for noteID in pairs(ns.charDB.notes) do
+        if noteID > maxID then
+            maxID = noteID
+        end
+    end
+
+    if (ns.charDB.nextNoteID or 1) <= maxID then
+        ns.charDB.nextNoteID = maxID + 1
+    end
+end
+
+-- Points the shared database references at the active mode's stores. Services
+-- read these references on every call, so nothing else needs to change.
+function ns.ApplyDataMode(mode)
+    if not ns.characterDB then
+        return
+    end
+
+    if mode == "character" then
+        ns.charDB = ns.characterDB
+        ns.bestiaryDB = ns.characterBestiaryDB
+        ns.itemsDB = ns.characterItemsDB
+    else
+        mode = "account"
+        ns.charDB = ns.sharedDB.bundle
+        ns.bestiaryDB = ns.sharedDB.bestiary
+        ns.itemsDB = ns.accountItemsDB
+    end
+
+    ns.dataMode = mode
+    fixNoteIDs()
+end
+
+local function legacyDataExists()
+    local character = ns.characterDB
+    return next(character.notes) ~= nil
+        or next(character.tracked) ~= nil
+        or next(character.quests) ~= nil
+        or next(character.books) ~= nil
+        or next(ns.characterBestiaryDB.mobs) ~= nil
+        or next(ns.characterBestiaryDB.npcs) ~= nil
+end
+
+-- Resolves the mode of the logged-in character. Requires the player GUID,
+-- which is unavailable while the addon loads.
+function ns.ResolveDataMode()
+    local key = playerKey()
+    if not key or not ns.db or not ns.characterDB then
+        return
+    end
+
+    local modes = ns.db.modes
+    local mode = modes[key]
+    if not mode then
+        mode = legacyDataExists() and "character" or "account"
+        modes[key] = mode
+    end
+
+    ns.ApplyDataMode(mode)
+
+    if not ns.characterDB.meta.modeHint then
+        ns.characterDB.meta.modeHint = true
+        print(("|cffd4af6bFFB:|r %s"):format(ns.L["Data mode hint"]))
+    end
+end
+
+function ns.SetDataMode(mode)
+    local key = playerKey()
+    if not key or not ns.db or (mode ~= "account" and mode ~= "character") then
+        return false
+    end
+
+    ns.db.modes[key] = mode
+    ns.ApplyDataMode(mode)
+    ns.DataChanged()
+    return true
+end
+
+local function loadTable(name, defaults)
+    local db = _G[name]
+    if type(db) ~= "table" then
+        db = {}
+    end
+
+    db = migrate(db, defaults)
+    _G[name] = db
+    return db
+end
+
+ns.On("ADDON_LOADED", ns, function(_, loadedAddon)
+    if loadedAddon ~= addonName then
+        return
+    end
+
+    ns.db = loadTable("ForeverFieldbookDB", accountDefaults())
+    ns.accountItemsDB = loadTable("ForeverFieldbookItemsDB", itemsDefaults())
+    ns.sharedDB = loadTable("ForeverFieldbookSharedDB", sharedDefaults())
+    ns.recipesDB = loadTable("ForeverFieldbookRecipesDB", recipesDefaults())
+    ns.characterDB = loadTable("ForeverFieldbookCharDB", characterDefaults())
+    ns.characterBestiaryDB = loadTable("ForeverFieldbookBestiaryDB", bestiaryDefaults())
+    ns.characterItemsDB = loadTable("ForeverFieldbookCharItemsDB", itemsDefaults())
+
+    ns.MigrateLegacyBestiary(ns.characterDB, ns.characterBestiaryDB)
+    ns.accountScope = {
+        bundle = ns.sharedDB.bundle,
+        bestiary = ns.sharedDB.bestiary,
+        items = ns.accountItemsDB,
+    }
+    ns.characterScope = {
+        character = true,
+        bundle = ns.characterDB,
+        bestiary = ns.characterBestiaryDB,
+        items = ns.characterItemsDB,
+    }
+    -- Every observation is written to both scopes. The data mode only decides
+    -- which scope the views read, so switching never loses or hides records.
+    ns.recordScopes = { ns.accountScope, ns.characterScope }
+    ns.ApplyDataMode("account")
+    ns.ResolveDataMode()
+end)
+
+-- The player GUID is available only after login, so the mode is resolved again.
+ns.On("PLAYER_LOGIN", ns, function()
+    ns.ResolveDataMode()
+end)

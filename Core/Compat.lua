@@ -1,0 +1,202 @@
+local _, ns = ...
+
+local Compat = ns.Compat
+
+local shouldUnitIdentityBeSecret = C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret
+
+function Compat.IsSecret(value)
+    return issecretvalue ~= nil and issecretvalue(value)
+end
+
+-- Reads a possibly secret boolean without testing a secret value as a
+-- condition. Returns nil when the value is nil or secret.
+function Compat.Boolean(value)
+    if value == nil or Compat.IsSecret(value) then
+        return nil
+    end
+
+    if value then
+        return true
+    end
+
+    return false
+end
+
+function Compat.ItemInfo(itemID)
+    if not itemID then
+        return nil
+    end
+
+    local name, link, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(itemID)
+    if name == nil then
+        C_Item.RequestLoadItemDataByID(itemID)
+        return nil
+    end
+
+    if Compat.IsSecret(name) or Compat.IsSecret(link) then
+        return nil
+    end
+
+    return { id = itemID, name = name, link = link, quality = quality, icon = icon }
+end
+
+-- Reads the icon without a server query, so it is available for uncached items.
+function Compat.ItemIcon(itemID)
+    if not itemID then
+        return nil
+    end
+
+    local _, _, _, _, icon = C_Item.GetItemInfoInstant(itemID)
+    if icon == nil or Compat.IsSecret(icon) then
+        return nil
+    end
+
+    return icon
+end
+
+function Compat.ItemCount(itemID)
+    if not itemID then
+        return 0
+    end
+
+    local count = C_Item.GetItemCount(itemID, true)
+    if count == nil or Compat.IsSecret(count) then
+        return 0
+    end
+
+    return count
+end
+
+-- Returns nil for secret unit identities instead of leaking unreadable values.
+function Compat.UnitIdentity(unit)
+    if not unit then
+        return nil
+    end
+
+    local exists = Compat.Boolean(UnitExists(unit))
+    if not exists then
+        return nil
+    end
+
+    if shouldUnitIdentityBeSecret and shouldUnitIdentityBeSecret(unit) then
+        return nil
+    end
+
+    local name = UnitName(unit)
+    local guid = UnitGUID(unit)
+    if Compat.IsSecret(name) or Compat.IsSecret(guid) then
+        return nil
+    end
+
+    if not name or not guid then
+        return nil
+    end
+
+    return guid, name
+end
+
+-- Returns nil for unknown (skull, level -1) or unreadable levels.
+function Compat.UnitLevel(unit)
+    local level = UnitLevel(unit)
+    if level == nil or Compat.IsSecret(level) or type(level) ~= "number" or level <= 0 then
+        return nil
+    end
+
+    return level
+end
+
+-- Classification names the rarity: normal, elite, rare, rareelite, worldboss, ...
+function Compat.UnitClassification(unit)
+    local classification = UnitClassification(unit)
+    if classification == nil or Compat.IsSecret(classification) or type(classification) ~= "string" then
+        return nil
+    end
+
+    return classification
+end
+
+-- Hostile creatures can be attacked; friendly NPCs and vendors cannot.
+function Compat.IsAttackable(unit)
+    return Compat.Boolean(UnitCanAttack("player", unit)) == true
+end
+
+-- Returns itemID, name and quality of a loot slot, or nil for coins and currency.
+function Compat.LootSlotItem(slot)
+    local link = GetLootSlotLink(slot)
+    if link == nil or Compat.IsSecret(link) then
+        return nil
+    end
+
+    local itemID = ns.Util.ParseItemID(link)
+    if not itemID then
+        return nil
+    end
+
+    local _, name, _, _, quality = GetLootSlotInfo(slot)
+    if Compat.IsSecret(name) then
+        name = nil
+    end
+    if Compat.IsSecret(quality) then
+        quality = nil
+    end
+
+    return itemID, name, quality
+end
+
+-- Flat list of guid, quantity pairs for a loot slot.
+function Compat.LootSources(slot)
+    return { GetLootSourceInfo(slot) }
+end
+
+function Compat.CreatureIDFromGUID(guid)
+    if not guid or Compat.IsSecret(guid) then
+        return nil
+    end
+
+    local creatureID = C_CreatureInfo.GetCreatureID(guid)
+    if creatureID == nil or Compat.IsSecret(creatureID) then
+        return nil
+    end
+
+    return creatureID
+end
+
+function Compat.CurrentMapID()
+    local mapID = C_Map.GetBestMapForUnit("player")
+    if mapID == nil or Compat.IsSecret(mapID) then
+        return nil
+    end
+
+    return mapID
+end
+
+function Compat.MapName(mapID)
+    if not mapID then
+        return nil
+    end
+
+    local info = C_Map.GetMapInfo(mapID)
+    if not info then
+        return nil
+    end
+
+    local name = info.name
+    if name == nil or Compat.IsSecret(name) then
+        return nil
+    end
+
+    return name
+end
+
+function Compat.ToyInfo(itemID)
+    if not itemID or not C_ToyBox or not C_ToyBox.GetToyInfo then
+        return nil
+    end
+
+    local _, name, icon, isFavorite = C_ToyBox.GetToyInfo(itemID)
+    if name == nil or Compat.IsSecret(name) then
+        return nil
+    end
+
+    return { name = name, icon = icon, isFavorite = isFavorite }
+end

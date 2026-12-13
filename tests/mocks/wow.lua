@@ -1,0 +1,905 @@
+-- Minimal World of Warcraft API mock for headless smoke tests. It is not a
+-- faithful client replacement: stateful widgets keep just enough data for the
+-- addon's own logic to run, and every unimplemented method is recorded so the
+-- suite can report API usage that still needs verification.
+local mock = {
+    frames = {},
+    named = {},
+    timers = {},
+    unknownMethods = {},
+    popups = {},
+}
+
+local Widget = {}
+
+local function recordUnknown(name)
+    mock.unknownMethods[name] = (mock.unknownMethods[name] or 0) + 1
+end
+
+Widget.__index = function(widget, key)
+    local value = rawget(Widget, key)
+    if value ~= nil then
+        return value
+    end
+
+    recordUnknown(key)
+    return function() end
+end
+
+local function newWidget(kind, name, parent, template)
+    local widget = {
+        __kind = kind,
+        __name = name,
+        __parent = parent,
+        __template = template,
+        __points = {},
+        __scripts = {},
+        __events = {},
+        __shown = true,
+        __width = 400,
+        __height = 400,
+        __text = "",
+        __children = {},
+        __level = 1,
+        __verticalScroll = 0,
+        __scrollChild = false,
+    }
+
+    setmetatable(widget, Widget)
+
+    if parent and parent.__children then
+        parent.__children[#parent.__children + 1] = widget
+    end
+
+    mock.frames[#mock.frames + 1] = widget
+    if name then
+        mock.named[name] = widget
+    end
+
+    if template == "UICheckButtonTemplate" then
+        widget.Text = newWidget("FontString", nil, widget)
+    elseif template == "InputScrollFrameTemplate" then
+        widget.EditBox = newWidget("EditBox", nil, widget)
+        widget.EditBox.Instructions = newWidget("FontString", nil, widget.EditBox)
+        widget.CharCount = newWidget("FontString", nil, widget)
+        widget.ScrollBar = newWidget("Slider", nil, widget)
+        widget.ScrollBar.scrollStep = 10
+    end
+
+    return widget
+end
+
+function Widget:CreateTexture()
+    return newWidget("Texture", nil, self)
+end
+
+function Widget:CreateFontString()
+    return newWidget("FontString", nil, self)
+end
+
+function Widget:SetPoint(point, relativeTo, relativePoint, x, y)
+    local entry
+    if type(relativeTo) == "number" then
+        entry = { point, nil, point, relativeTo, type(relativePoint) == "number" and relativePoint or 0 }
+    elseif relativeTo == nil then
+        entry = { point, nil, point, 0, 0 }
+    else
+        entry = { point, relativeTo, relativePoint or point, x or 0, y or 0 }
+    end
+
+    self.__points[#self.__points + 1] = entry
+end
+
+function Widget:GetPoint(index)
+    local entry = self.__points[index or 1]
+    if not entry then
+        return nil
+    end
+
+    return entry[1], entry[2], entry[3], entry[4], entry[5]
+end
+
+function Widget:GetNumPoints()
+    return #self.__points
+end
+
+function Widget:ClearAllPoints()
+    wipe(self.__points)
+end
+
+function Widget:SetAllPoints(target)
+    self.__allPoints = target or self.__parent
+end
+
+function Widget:SetSize(width, height)
+    self.__width = width
+    self.__height = height
+end
+
+function Widget:SetWidth(width)
+    self.__width = width
+end
+
+function Widget:SetHeight(height)
+    self.__height = height
+end
+
+function Widget:GetWidth()
+    return self.__width
+end
+
+function Widget:GetHeight()
+    return self.__height
+end
+
+function Widget:GetCenter()
+    return self.__width / 2, self.__height / 2
+end
+
+function Widget:GetEffectiveScale()
+    return 1
+end
+
+function Widget:GetSize()
+    return self.__width, self.__height
+end
+
+function Widget:Show()
+    local changed = not self.__shown
+    self.__shown = true
+    if changed and self.__scripts.OnShow then
+        self.__scripts.OnShow(self)
+    end
+end
+
+function Widget:Hide()
+    local changed = self.__shown
+    self.__shown = false
+    if changed and self.__scripts.OnHide then
+        self.__scripts.OnHide(self)
+    end
+end
+
+function Widget:IsShown()
+    return self.__shown
+end
+
+function Widget:IsVisible()
+    return self.__shown
+end
+
+function Widget:SetShown(shown)
+    if shown then
+        self:Show()
+    else
+        self:Hide()
+    end
+end
+
+function Widget:SetScript(name, fn)
+    self.__scripts[name] = fn
+end
+
+function Widget:HookScript(name, fn)
+    local previous = self.__scripts[name]
+    if previous then
+        self.__scripts[name] = function(...)
+            previous(...)
+            fn(...)
+        end
+    else
+        self.__scripts[name] = fn
+    end
+end
+
+function Widget:GetScript(name)
+    return self.__scripts[name]
+end
+
+function Widget:RegisterEvent(event)
+    self.__events[event] = true
+end
+
+function Widget:UnregisterEvent(event)
+    self.__events[event] = nil
+end
+
+function Widget:RegisterForDrag() end
+
+function Widget:RegisterForClicks() end
+
+function Widget:SetMovable() end
+
+function Widget:SetResizable() end
+
+function Widget:SetResizeBounds() end
+
+function Widget:SetClampedToScreen() end
+
+function Widget:SetToplevel() end
+
+function Widget:SetFrameStrata(strata)
+    self.__strata = strata
+end
+
+function Widget:SetFrameLevel(level)
+    self.__level = level
+end
+
+function Widget:GetFrameLevel()
+    return self.__level
+end
+
+function Widget:SetParent(parent)
+    self.__parent = parent
+    if parent and parent.__children then
+        parent.__children[#parent.__children + 1] = self
+    end
+end
+
+function Widget:GetParent()
+    return self.__parent
+end
+
+function Widget:GetName()
+    return self.__name
+end
+
+function Widget:StartMoving() end
+
+function Widget:StartSizing() end
+
+function Widget:StopMovingOrSizing() end
+
+function Widget:SetBackdrop() end
+
+function Widget:SetBackdropColor() end
+
+function Widget:SetBackdropBorderColor() end
+
+function Widget:EnableMouse() end
+
+function Widget:EnableMouseWheel() end
+
+function Widget:SetNormalTexture() end
+
+function Widget:SetPushedTexture() end
+
+function Widget:SetHighlightTexture(texture)
+    self.__highlightTexture = texture
+end
+
+function Widget:GetHighlightTexture()
+    if not self.__highlightTexture then
+        return nil
+    end
+
+    if type(self.__highlightTexture) == "table" then
+        return self.__highlightTexture
+    end
+
+    local texture = newWidget("Texture", nil, self)
+    texture:SetTexture(self.__highlightTexture)
+    self.__highlightTexture = texture
+    return texture
+end
+
+function Widget:SetTexture() end
+
+function Widget:SetAtlas() end
+
+function Widget:SetColorTexture() end
+
+function Widget:SetTexCoord() end
+
+function Widget:SetDesaturated() end
+
+function Widget:SetAlpha() end
+
+function Widget:SetBlendMode() end
+
+function Widget:SetFontObject() end
+
+function Widget:SetAutoFocus() end
+
+function Widget:SetMaxLetters() end
+
+function Widget:SetTextInsets() end
+
+function Widget:SetJustifyH() end
+
+function Widget:SetJustifyV() end
+function Widget:SetHitRectInsets() end
+
+function Widget:SetWordWrap() end
+
+function Widget:SetTextColor() end
+
+function Widget:SetText(text)
+    local previous = self.__text
+    self.__text = text or ""
+
+    if previous ~= self.__text and self.__scripts.OnTextChanged then
+        self.__scripts.OnTextChanged(self)
+    end
+end
+
+function Widget:GetText()
+    return self.__text
+end
+
+function Widget:SetChecked(checked)
+    self.__checked = checked and true or false
+end
+
+function Widget:GetChecked()
+    return self.__checked
+end
+
+function Widget:SetEnabled(enabled)
+    self.__enabled = enabled and true or false
+end
+
+function Widget:SetFocus()
+    self.__focused = true
+end
+
+function Widget:ClearFocus()
+    self.__focused = false
+end
+
+function Widget:HasFocus()
+    return self.__focused == true
+end
+
+function Widget:SetScrollChild(child)
+    self.__scrollChild = child
+end
+
+function Widget:GetScrollChild()
+    return self.__scrollChild
+end
+
+function Widget:GetVerticalScroll()
+    return self.__verticalScroll or 0
+end
+
+function Widget:SetVerticalScroll(value)
+    self.__verticalScroll = value
+end
+
+function Widget:GetVerticalScrollRange()
+    local child = self.__scrollChild
+    if not child then
+        return 0
+    end
+
+    return math.max(0, child:GetHeight() - self:GetHeight())
+end
+
+function Widget:SetCamDistanceScale() end
+
+function Widget:SetPortraitZoom() end
+
+function Widget:SetCreature(creatureID)
+    self.__creatureID = creatureID
+end
+
+function Widget:SetID(id)
+    self.__id = id
+end
+
+function Widget:GetID()
+    return self.__id
+end
+
+setmetatable(Widget, {
+    __index = function(_, key)
+        local value = rawget(Widget, key)
+        if value ~= nil then
+            return value
+        end
+
+        recordUnknown(key)
+        return function() end
+    end,
+})
+
+local function findByPredicate(widget, predicate)
+    if predicate(widget) then
+        return widget
+    end
+
+    for index = 1, #widget.__children do
+        local found = findByPredicate(widget.__children[index], predicate)
+        if found then
+            return found
+        end
+    end
+
+    return nil
+end
+
+function mock.Find(frame, predicate)
+    return findByPredicate(frame, predicate)
+end
+
+function mock.FindButtonByText(frame, text)
+    return findByPredicate(frame, function(widget)
+        return widget.__kind == "Button" and widget:GetText() == text
+    end)
+end
+
+function mock.FindCheckBoxByText(frame, text)
+    return findByPredicate(frame, function(widget)
+        return widget.__kind == "CheckButton" and widget.Text and widget.Text:GetText() == text
+    end)
+end
+
+function mock.FindRowByKey(frame, key)
+    return findByPredicate(frame, function(widget)
+        local entry = rawget(widget, "entry")
+        return entry ~= nil and entry.key == key
+    end)
+end
+
+function mock.Fire(event, ...)
+    for index = 1, #mock.frames do
+        local frame = mock.frames[index]
+        if frame.__events[event] then
+            local handler = frame.__scripts.OnEvent
+            if handler then
+                handler(frame, event, ...)
+            end
+        end
+    end
+end
+
+function mock.RunTimers()
+    local guard = 0
+    while #mock.timers > 0 do
+        guard = guard + 1
+        if guard > 500 then
+            error("timer storm in mock.RunTimers")
+        end
+
+        local fn = table.remove(mock.timers, 1)
+        fn()
+    end
+end
+
+-- Each slot: { link, name, quality, sources = { guid1, quantity1, ... } }.
+function mock.SetLoot(slots)
+    mock.lootSlots = slots
+end
+
+-- Opens the client's item text frame for a writing and fires the two events the
+-- addon listens to. Tests can mark pages as unreadable through `skip`.
+function mock.OpenBook(title, pages, creator)
+    mock.itemText.open = true
+    mock.itemText.title = title
+    mock.itemText.pages = pages
+    mock.itemText.page = 1
+    mock.itemText.creator = creator
+    mock.itemText.skip = {}
+    mock.itemText.moves = 0
+
+    mock.Fire("ITEM_TEXT_BEGIN")
+    mock.Fire("ITEM_TEXT_READY")
+end
+
+function mock.CloseBook()
+    mock.itemText.open = false
+    mock.Fire("ITEM_TEXT_CLOSED")
+end
+
+function mock.AcceptPopup()
+    local popup = mock.popups[#mock.popups]
+    if not popup then
+        return false
+    end
+
+    if popup.dialog.OnAccept then
+        popup.dialog.OnAccept()
+    end
+
+    return true
+end
+
+function mock.Install()
+    _G.CreateFrame = function(kind, name, parent, template)
+        return newWidget(kind, name, parent, template)
+    end
+
+    _G.UIParent = newWidget("Frame", "UIParent")
+    _G.Minimap = newWidget("Frame", "Minimap")
+    _G.Minimap:SetSize(200, 200)
+    _G.GetCursorPosition = function()
+        return 100, 100
+    end
+    _G.UISpecialFrames = {}
+    _G.tinsert = table.insert
+
+    _G.date = os.date
+    _G.time = os.time
+    _G.GetLocale = function()
+        return "deDE"
+    end
+
+    _G.C_Timer = {
+        After = function(_, fn)
+            mock.timers[#mock.timers + 1] = fn
+        end,
+    }
+
+    _G.C_AddOns = {
+        GetAddOnMetadata = function(_, field)
+            return field == "Version" and "0.1.0" or nil
+        end,
+    }
+
+    _G.C_Secrets = {
+        ShouldUnitIdentityBeSecret = function()
+            return false
+        end,
+    }
+
+    _G.issecretvalue = function()
+        return false
+    end
+
+    mock.itemText = {
+        open = false,
+        title = "",
+        creator = nil,
+        page = 1,
+        pages = {},
+        skip = {},
+        moves = 0,
+    }
+    _G.ItemTextGetItem = function()
+        return mock.itemText.open and mock.itemText.title or nil
+    end
+    _G.ItemTextGetCreator = function()
+        return mock.itemText.open and mock.itemText.creator or nil
+    end
+    _G.ItemTextGetPage = function()
+        return mock.itemText.page
+    end
+    _G.ItemTextGetText = function()
+        if not mock.itemText.open then
+            return nil
+        end
+
+        local page = mock.itemText.page
+        if mock.itemText.skip[page] then
+            return nil
+        end
+
+        return mock.itemText.pages[page]
+    end
+    _G.ItemTextHasNextPage = function()
+        return mock.itemText.open and mock.itemText.page < #mock.itemText.pages
+    end
+    _G.ItemTextNextPage = function()
+        if mock.itemText.page < #mock.itemText.pages then
+            mock.itemText.page = mock.itemText.page + 1
+            mock.itemText.moves = (mock.itemText.moves or 0) + 1
+            mock.Fire("ITEM_TEXT_READY")
+        end
+    end
+    _G.ItemTextPrevPage = function()
+        if mock.itemText.page > 1 then
+            mock.itemText.page = mock.itemText.page - 1
+            mock.itemText.moves = (mock.itemText.moves or 0) + 1
+            mock.Fire("ITEM_TEXT_READY")
+        end
+    end
+    _G.CloseItemText = function()
+        mock.CloseBook()
+    end
+
+    mock.lootSlots = {}
+    _G.GetNumLootItems = function()
+        return #mock.lootSlots
+    end
+    _G.GetLootSlotLink = function(slot)
+        local loot = mock.lootSlots[slot]
+        return loot and loot.link or nil
+    end
+    _G.GetLootSlotInfo = function(slot)
+        local loot = mock.lootSlots[slot]
+        return "Interface\\Icons\\INV_Misc_QuestionMark", loot.name, 1, nil, loot.quality, false, false
+    end
+    _G.GetLootSourceInfo = function(slot)
+        return unpack(mock.lootSlots[slot].sources)
+    end
+
+    _G.UnitCanAttack = function()
+        return true
+    end
+    mock.creatureLevel = 12
+    _G.UnitLevel = function()
+        return mock.creatureLevel
+    end
+    _G.UnitClassification = function()
+        return "elite"
+    end
+
+    _G.UnitExists = function()
+        return true
+    end
+    _G.UnitIsPlayer = function()
+        return false
+    end
+    _G.UnitIsNPC = function()
+        return true
+    end
+    _G.UnitName = function()
+        return "Waldwolf"
+    end
+    _G.UnitGUID = function(unit)
+        if unit == "player" then
+            return "Player-0-1-0-0-0000000001"
+        end
+
+        return "Creature-0-1-0-0-1234-0000000001"
+    end
+
+    _G.C_CreatureInfo = {
+        GetCreatureID = function(guid)
+            return tonumber(guid:match("%-(%d+)%-%d+$"))
+        end,
+    }
+
+    _G.C_Map = {
+        GetBestMapForUnit = function()
+            return 1
+        end,
+        GetMapInfo = function(mapID)
+            return { mapID = mapID, name = "Elwynn Forest" }
+        end,
+    }
+
+    local items = {
+        [12345] = { name = "Test Item", link = "|cff0070dd|Hitem:12345|h[Test Item]|h|r", quality = 3 },
+        [777] = { name = "Test Toy", link = "|cff0070dd|Hitem:777|h[Test Toy]|h|r", quality = 3 },
+    }
+
+    _G.C_Item = {
+        GetItemInfo = function(itemID)
+            local item = items[itemID]
+            if not item then
+                return nil
+            end
+
+            return item.name,
+                item.link,
+                item.quality,
+                1,
+                1,
+                "Misc",
+                "Junk",
+                1,
+                "",
+                "Interface\\Icons\\INV_Misc_QuestionMark"
+        end,
+        RequestLoadItemDataByID = function(itemID)
+            mock.requestedItems = mock.requestedItems or {}
+            mock.requestedItems[itemID] = true
+        end,
+        GetItemCount = function()
+            return 2
+        end,
+        GetItemInfoInstant = function(itemID)
+            return itemID, "Miscellaneous", "Junk", "", 5000 + itemID, 15, 0
+        end,
+    }
+
+    _G.C_Item.GetItemClassInfo = function()
+        return "Verschiedenes"
+    end
+
+    local merchantStock = {
+        [1] = { name = "Test Item", numAvailable = -1, price = 1250, itemID = 12345 },
+        [2] = { name = "Test Toy", numAvailable = 3, price = 300, itemID = 777 },
+    }
+
+    _G.C_MerchantFrame = {
+        GetItemInfo = function(index)
+            return merchantStock[index]
+        end,
+    }
+
+    _G.C_TradeSkillUI = {
+        GetBaseProfessionInfo = function()
+            return { professionName = "Kräuterkunde" }
+        end,
+        GetAllRecipeIDs = function()
+            return { 9001 }
+        end,
+        GetRecipeInfo = function()
+            return { name = "Friedenstrank", learned = true }
+        end,
+        GetRecipeSchematic = function()
+            return {
+                name = "Friedenstrank",
+                outputItemID = 12345,
+                reagentSlotSchematics = {
+                    { quantityRequired = 2, reagents = { { itemID = 777 } } },
+                },
+            }
+        end,
+    }
+
+    mock.quest = { questID = 0, choices = {}, rewards = {} }
+    _G.GetQuestID = function()
+        return mock.quest.questID
+    end
+    _G.GetNumQuestChoices = function()
+        return #mock.quest.choices
+    end
+    _G.GetNumQuestRewards = function()
+        return #mock.quest.rewards
+    end
+    _G.GetQuestItemInfo = function(kind, index)
+        local list = kind == "choice" and mock.quest.choices or mock.quest.rewards
+        local item = list[index]
+        if not item then
+            return nil
+        end
+
+        return item.name, "Interface\\Icons\\INV_Misc_QuestionMark", item.count, item.quality, true, item.itemID
+    end
+    _G.GetQuestItemLink = function()
+        return nil
+    end
+    _G.GetQuestReward = function() end
+    mock.hooks = {}
+    _G.hooksecurefunc = function(name, fn)
+        mock.hooks[name] = fn
+    end
+
+    _G.GetMerchantItemID = function(index)
+        return merchantStock[index] and merchantStock[index].itemID or nil
+    end
+
+    _G.C_MountJournal = {
+        GetMountIDs = function()
+            return { 1, 42 }
+        end,
+        GetMountInfoByID = function(mountID)
+            if mountID == 1 then
+                return "Test Mount",
+                    9001,
+                    "Interface\\Icons\\Ability_Mount_RidingHorse",
+                    false,
+                    true,
+                    1,
+                    false,
+                    false,
+                    nil,
+                    false,
+                    true,
+                    1
+            end
+
+            return "Hidden Mount", 9002, nil, false, true, 1, false, false, nil, false, false, 42
+        end,
+    }
+
+    _G.C_PetJournal = {
+        GetNumPets = function()
+            return 1, 1
+        end,
+        GetPetInfoByIndex = function()
+            return 1, 55, true, nil, 25, false, false, "Test Pet", "Interface\\Icons\\INV_Misc_QuestionMark"
+        end,
+    }
+
+    _G.C_ToyBox = {
+        GetToyInfo = function(itemID)
+            return itemID, "Test Toy", "Interface\\Icons\\INV_Misc_QuestionMark", false, false, 3
+        end,
+    }
+
+    _G.Enum = {
+        TooltipDataType = { Item = 0, Unit = 2, Object = 4 },
+    }
+
+    mock.tooltipCallbacks = {}
+    _G.TooltipDataProcessor = {
+        AddTooltipPostCall = function(tooltipType, fn)
+            mock.tooltipCallbacks[tooltipType] = fn
+        end,
+    }
+
+    _G.GameTooltip = {
+        owner = nil,
+        lines = {},
+        hooks = {},
+        HookScript = function(self, name, fn)
+            local previous = self.hooks[name]
+            self.hooks[name] = previous
+                    and function(...)
+                        previous(...)
+                        fn(...)
+                    end
+                or fn
+        end,
+        IsForbidden = function()
+            return false
+        end,
+        AddLine = function(self, text)
+            self.lines[#self.lines + 1] = text
+        end,
+        SetOwner = function(self, owner)
+            self.owner = owner
+        end,
+        Show = function(self)
+            self.shown = true
+        end,
+        Hide = function(self)
+            self.shown = false
+        end,
+        SetText = function(self, text)
+            self.lines = { text }
+        end,
+        AddLine = function(self, text)
+            self.lines[#self.lines + 1] = text
+        end,
+        SetItemByID = function(self, itemID)
+            self.itemID = itemID
+        end,
+        SetMountBySpellID = function(self, spellID)
+            self.spellID = spellID
+        end,
+    }
+
+    _G.StaticPopupDialogs = {}
+    _G.SlashCmdList = {}
+    _G.StaticPopup_Show = function(which, text)
+        local dialog = StaticPopupDialogs[which]
+        mock.popups[#mock.popups + 1] = { which = which, dialog = dialog, text = text }
+    end
+
+    local settings = {
+        categories = {},
+        opened = nil,
+    }
+
+    settings.RegisterCanvasLayoutCategory = function(frame, name)
+        local category = {
+            frame = frame,
+            name = name,
+            GetID = function()
+                return 1
+            end,
+        }
+        settings.categories[#settings.categories + 1] = category
+        return category
+    end
+
+    settings.RegisterAddOnCategory = function(category)
+        settings.registered = category
+    end
+
+    settings.OpenToCategory = function(categoryID)
+        settings.opened = categoryID
+        local category = settings.categories[1]
+        if category and category.frame then
+            category.frame:Show()
+        end
+    end
+
+    _G.Settings = settings
+    mock.Settings = settings
+
+    -- Template script globals referenced by the addon's InputScrollFrame usage.
+    _G.InputScrollFrame_OnTextChanged = function() end
+    _G.InputScrollFrame_OnLoad = function() end
+
+    return mock
+end
+
+return mock

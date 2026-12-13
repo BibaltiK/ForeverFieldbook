@@ -1,0 +1,132 @@
+# Forever Fieldbook
+
+A small field journal for the **WoW Forever** client (Interface `16001`): personal
+notes, a collection browser, a bestiary of the creatures you meet, and a library
+of the writings you open.
+
+The addon is Forever-only and intentionally dependency-free. Everything is
+resolved through the addon namespace; no Ace3 or other libraries are bundled.
+
+## Features
+
+- **Notes** – create, edit, tag and search free-form notes. Notes are saved per
+  character and auto-save while typing.
+- **Collection** – mounts and battle pets are read from the client journals;
+  items and toys can be tracked by ID or item link. Ownership is recalculated on
+  demand instead of being stored in SavedVariables.
+- **Bestiary** – records target, mouseover and (optionally) nameplate creatures
+  per character. Attackable creatures are listed as **Mobs** with kill count,
+  last kill, loot and zones; friendly creatures are listed as **NPCs** with
+  sightings only. A 3D model preview is shown in the detail pane. Merchant NPCs
+  record their merchant type (the dominant item class of their stock) and their
+  stock with sell prices; limited items are highlighted with the remaining
+  amount. The **Merchants** filter groups merchants by their type.
+- **Library** – records every book and writing you open in the client. All pages
+  are captured automatically (can be turned off), and complete writings are not
+  paged through again on later visits. List, search the page text and read a
+  writing with first/previous/next/last page navigation. Mail and letters are
+  ignored, and the automatic page turns step aside while the DialogueUI book
+  frame is open. When the optional **Spoken Readables** addon is installed, a
+  **Read aloud** button starts narration at the page you are viewing.
+- **Recipes** – recorded when you open a profession window: the result item,
+  the reagents with their amounts, and whether the recipe is learned. Recipe
+  data is account-wide; the learned state is per character. The compendium
+  shows which recipes need an item.
+- **Data mode** – per character, in the options. It is a visibility switch:
+  every observation (sightings, kills, loot, vendors, finds, quest rewards and
+  library pages) is recorded into the account data and the character data at
+  the same time. **Account** (default) shows the account data, **Character
+  mode** shows only what this character found, killed, saw or looted. Notes
+  and tracked collection items are written to the mode that is active when
+  you create them. Switching never deletes or changes data.
+- **Compendium** – account-wide list of every item that has dropped, been
+  rewarded by a quest or been sold by a merchant, with total finds across all
+  characters, the mobs that drop it, the quests that reward it and the merchants
+  that sell it with their prices.
+
+Quest rewards are counted when a turn-in is confirmed (`QUEST_TURNED_IN`). The
+chosen option is taken from the reward dialogue; fixed rewards are always
+counted. Currency and reputation rewards are not recorded.
+- **Options** – integrated into the Blizzard settings (`Settings` canvas
+  category) with bestiary and full data resets.
+
+Kills are counted from your own `PARTY_KILL` events, which also covers mobs that
+drop nothing. Loot is read from loot windows. A corpse counts once per session,
+and kills whose GUIDs the client hides as secret values are skipped. Use
+`/ff killdebug` to print the `PARTY_KILL` payloads and check whether they are
+readable in your current situation.
+
+Hovering a recorded mob shows its kill count in the Blizzard unit tooltip. This
+can be disabled under the options ("Show kills in tooltip").
+
+## Usage
+
+| Command | Action |
+| --- | --- |
+| `/ff` | Toggle the Fieldbook |
+| `/ff notes` | Open the notes tab |
+| `/ff collection` | Open the collection tab |
+| `/ff bestiary` | Open the bestiary tab |
+| `/ff books` | Open the library tab |
+| `/ff compendium` | Open the compendium tab |
+| `/ff settings` | Open the options |
+
+The Fieldbook can also be opened from the addon compartment.
+
+## Data
+
+- `ForeverFieldbookDB` (account): window position/size, filters, options and the
+  last opened tab.
+- `ForeverFieldbookItemsDB` (account): compendium entries (`n` name, `q`
+  quality, `f` total finds).
+- `ForeverFieldbookCharDB` (per character): notes, tracked items and the opened
+  writings (`books`). A writing is keyed by its normalized title and a djb2
+  checksum of its first page; pages keep the raw client text, and `reads`,
+  `lastRead`, `maps`, `finished` and `partial` describe the history. Display
+  text is derived on demand (`$B`/`|n` become line breaks, `$N` becomes the
+  player name).
+- `ForeverFieldbookBestiaryDB` (per character): `mobs` and `npcs`. Mob loot is
+  stored as the compact string `itemID:drops,...`, where `drops` is the number
+  of corpses that dropped the item. The drop chance shown in the bestiary is
+  `drops / kills`. Refers to compendium entries by item id.
+
+All databases carry a schema `version`; migrations live exclusively in
+`Core/Database.lua`. Version 2 moves the former character bestiary into
+`ForeverFieldbookBestiaryDB.npcs`; version 4 adds the library.
+
+## Localization
+
+English is the canonical key set in `Locales/enUS.lua`. Keys are the English
+source strings, so a missing translation falls back to readable English.
+`Locales/deDE.lua` provides German. Item, creature and zone names are always
+resolved from the client and never translated.
+
+## Development
+
+- `stylua .` for formatting, `stylua --check .` for CI-style verification.
+- `luajit tests/run.lua` runs the unit specs (Lua 5.1 compatible), including a
+  WoW API mock that loads the full TOC and smoke-tests the UI paths.
+- The TOC load order is: bootstrap → locales → localization → core → shared →
+  services → UI → modules → book → options.
+
+### Structure
+
+```
+Core/      Bootstrap, Localization, Util, Compat, Events, Database
+Shared/    Constants, Cache
+Services/  Search, Notes, Collection, Bestiary, Books, Items, Loot, LootCodec
+Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Toolbar
+UI/        Theme, Book, Widgets/
+Options/   Settings panel
+Locales/   enUS, deDE
+tests/     Runner, mock, specs
+```
+
+### Compatibility notes
+
+- Target client: WoW Forever, build `1.60.1`, Interface `16001`, Lua 5.1.
+- Only the modern `C_*` API is used (`C_Item`, `C_Map`, `C_MountJournal`,
+  `C_PetJournal`, `C_ToyBox`, `C_CreatureInfo`, `C_Timer`, `C_Secrets`, …).
+- Unit identity and item reads are routed through `Core/Compat.lua`, which
+  guards secret values before using them in conditions.
+- Restricted combat data is never queried from the combat log.

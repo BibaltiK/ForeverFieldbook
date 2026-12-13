@@ -1,0 +1,114 @@
+local _, ns = ...
+
+local Util = ns.Util
+
+local FOLD = {
+    ["ä"] = "a",
+    ["Ä"] = "a",
+    ["ö"] = "o",
+    ["Ö"] = "o",
+    ["ü"] = "u",
+    ["Ü"] = "u",
+    ["ß"] = "ss",
+    ["á"] = "a",
+    ["Á"] = "a",
+    ["à"] = "a",
+    ["À"] = "a",
+    ["â"] = "a",
+    ["Â"] = "a",
+    ["å"] = "a",
+    ["Å"] = "a",
+    ["é"] = "e",
+    ["É"] = "e",
+    ["è"] = "e",
+    ["È"] = "e",
+    ["ê"] = "e",
+    ["Ê"] = "e",
+    ["í"] = "i",
+    ["Í"] = "i",
+    ["ì"] = "i",
+    ["Ì"] = "i",
+    ["î"] = "i",
+    ["Î"] = "i",
+    ["ó"] = "o",
+    ["Ó"] = "o",
+    ["ò"] = "o",
+    ["Ò"] = "o",
+    ["ô"] = "o",
+    ["Ô"] = "o",
+    ["ú"] = "u",
+    ["Ú"] = "u",
+    ["ù"] = "u",
+    ["Ù"] = "u",
+    ["û"] = "u",
+    ["Û"] = "u",
+    ["ç"] = "c",
+    ["Ç"] = "c",
+    ["ñ"] = "n",
+    ["Ñ"] = "n",
+}
+
+function Util.Clamp(value, minValue, maxValue)
+    if value < minValue then
+        return minValue
+    end
+
+    if value > maxValue then
+        return maxValue
+    end
+
+    return value
+end
+
+function Util.Trim(text)
+    if type(text) ~= "string" then
+        return ""
+    end
+
+    return (text:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+function Util.FormatTime(timestamp, pattern)
+    if not timestamp then
+        return ""
+    end
+
+    return date(pattern or "%Y-%m-%d %H:%M", timestamp)
+end
+
+-- Lowercase and fold diacritics so search stays accent-insensitive. The pattern
+-- matches complete UTF-8 code points; FOLD only contains the accented ones.
+function Util.Normalize(text)
+    if type(text) ~= "string" then
+        return ""
+    end
+
+    return (text:lower():gsub("[%z\1-\127\194-\244][\128-\191]*", FOLD))
+end
+
+function Util.Split(text, separator)
+    local parts = {}
+    if type(text) ~= "string" then
+        return parts
+    end
+
+    local pattern = "([^%" .. (separator or ",") .. "]+)"
+    for token in text:gmatch(pattern) do
+        parts[#parts + 1] = Util.Trim(token)
+    end
+
+    return parts
+end
+
+function Util.ParseItemID(text)
+    if type(text) == "number" then
+        return text
+    end
+
+    if type(text) ~= "string" then
+        return nil
+    end
+
+    local itemID = text:match("[Ii]tem:(%d+)") or text:match("^(%d+)$")
+    return itemID and tonumber(itemID) or nil
+end
