@@ -11,6 +11,7 @@
 - Fixed notes getting a new change date when they were only viewed.
 - Extended the tests to the overview, its rankings and unchanged notes, and
   documented the overview in the README.
+- Removed the local editor settings (`.vscode/`) from the repository.
 
 ## v1.60.1-0.1.0
 
