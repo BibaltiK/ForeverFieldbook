@@ -145,10 +145,19 @@ function Bestiary.Record(unit)
         end
     end
 
+    if counted then
+        ns.Services.Locations.MarkCreature(creatureID, false)
+    end
+
     -- Sightings can happen in bursts (nameplates, target swapping).
     ns.Debounce("bestiary-changed", 1, function()
         ns.DataChanged()
     end)
+end
+
+-- A creature id exists in only one of the stores.
+function Bestiary.Find(creatureID)
+    return Bestiary.Get("mob", creatureID) or Bestiary.Get("npc", creatureID)
 end
 
 function Bestiary.RecordKill(creatureID)
@@ -166,10 +175,70 @@ function Bestiary.RecordKill(creatureID)
                 ns.ChatColors.kill
             )
         end
+        -- Kills from before money was counted would lower the average, so the
+        -- kills that can have brought money are counted on their own.
+        mob.moneyKills = (mob.moneyKills or mob.money and mob.kills or 0) + 1
+        mob.valueKills = (mob.valueKills or 0) + 1
         mob.kills = (mob.kills or 0) + 1
         mob.lastKill = time()
         mob.lastKillBy = who
     end
+end
+
+-- Adds money looted from the creature, in copper.
+function Bestiary.AddMoney(creatureID, copper)
+    if not ns.recordScopes then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local mob = ensure(scope.bestiary, creatureID, true)
+        mob.money = (mob.money or 0) + copper
+    end
+end
+
+-- Adds the merchant value of items looted from the creature, in copper.
+function Bestiary.AddLootValue(creatureID, copper)
+    if not ns.recordScopes then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local mob = ensure(scope.bestiary, creatureID, true)
+        mob.lootValue = (mob.lootValue or 0) + copper
+    end
+end
+
+-- Average merchant value of the looted items per kill in copper, or nil. Like
+-- for money, only kills since the value is counted lower the average.
+function Bestiary.AverageLootValue(entry)
+    if not entry.lootValue then
+        return nil
+    end
+
+    return math.floor(entry.lootValue / math.max(1, entry.valueKills or 0) + 0.5)
+end
+
+-- Money and merchant value of the loot per kill in copper, or nil.
+function Bestiary.TotalValue(entry)
+    local money = Bestiary.AverageMoney(entry)
+    local loot = Bestiary.AverageLootValue(entry)
+    if not money and not loot then
+        return nil
+    end
+
+    return (money or 0) + (loot or 0)
+end
+
+-- Average money per kill in copper, or nil without looted money. Kills without
+-- looted money lower the average.
+function Bestiary.AverageMoney(entry)
+    local kills = entry.moneyKills or entry.kills or 0
+    if not entry.money or kills == 0 then
+        return nil
+    end
+
+    return math.floor(entry.money / kills + 0.5)
 end
 
 -- Counts corpses that dropped the item, not the stack size, so the drop chance
@@ -264,7 +333,15 @@ function Bestiary.ForgetAll()
     ns.DataChanged()
 end
 
-function Bestiary.SortedIDs(kind, out)
+-- Values per kill the list can be sorted by.
+Bestiary.valueOf = {
+    average_money = Bestiary.AverageMoney,
+    total_value = Bestiary.TotalValue,
+}
+
+-- `mode` is "name" (default) or a key of `valueOf`: highest first, creatures
+-- without a value last.
+function Bestiary.SortedIDs(kind, out, mode)
     wipe(out)
 
     local store = storeFor(kind)
@@ -276,8 +353,23 @@ function Bestiary.SortedIDs(kind, out)
         out[#out + 1] = creatureID
     end
 
+    local valueOf = Bestiary.valueOf[mode]
     table.sort(out, function(left, right)
-        return (store[left].name or "") < (store[right].name or "")
+        local leftEntry, rightEntry = store[left], store[right]
+        if valueOf then
+            local leftValue = valueOf(leftEntry) or -1
+            local rightValue = valueOf(rightEntry) or -1
+            if leftValue ~= rightValue then
+                return leftValue > rightValue
+            end
+        end
+
+        local leftName, rightName = leftEntry.name or "", rightEntry.name or ""
+        if leftName ~= rightName then
+            return leftName < rightName
+        end
+
+        return left < right
     end)
 
     return out

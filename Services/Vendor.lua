@@ -114,6 +114,7 @@ function Vendor.Capture()
     local complete = #stock == total
     if #stock > 0 and (complete or #stock > recordedCount(creatureID)) then
         Bestiary.SetVendor(creatureID, table.concat(stock, ","), dominantClass(classCounts, classTotal))
+        ns.Services.Locations.MarkCreature(creatureID, true)
     end
 
     return complete

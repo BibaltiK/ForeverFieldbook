@@ -1,0 +1,172 @@
+local _, ns = ...
+
+local L = ns.L
+local Constants = ns.Constants
+local Services = ns.Services
+
+-- List rows that stand for a record of some tab and open it there. Shared by
+-- the overview, the search and the detail views.
+local LinkRows = {}
+ns.Widgets.LinkRows = LinkRows
+
+function LinkRows.Creature(creatureID, value)
+    local record = Services.Bestiary.Find(creatureID)
+    return {
+        key = "creature:" .. creatureID,
+        moduleID = "bestiary",
+        target = record and creatureID or nil,
+        text = record and record.name or (L["Unknown creature #%d"]):format(creatureID),
+        icon = Constants.icons.bestiary,
+        value = value,
+    }
+end
+
+function LinkRows.Item(itemID, value)
+    local item = Services.Items.Get(itemID)
+    return {
+        key = "item:" .. itemID,
+        moduleID = "compendium",
+        target = item and itemID or nil,
+        itemID = itemID,
+        text = Services.Items.Name(itemID) or (L["Item #%d"]):format(itemID),
+        icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
+        color = item and item.q and { Constants.QualityColor(item.q) } or nil,
+        unknown = item == nil,
+        questKind = Services.QuestItems.Kind(itemID),
+        value = value,
+    }
+end
+
+function LinkRows.Recipe(recipeID, value)
+    local recipe = ns.recipesDB.recipes[recipeID]
+    return {
+        key = "recipe:" .. recipeID,
+        moduleID = "recipes",
+        target = recipe and recipeID or nil,
+        itemID = recipe and recipe.o,
+        text = recipe and recipe.n or (L["Recipe #%d"]):format(recipeID),
+        icon = recipe and ns.Compat.ItemIcon(recipe.o) or Constants.icons.recipe,
+        value = value,
+    }
+end
+
+function LinkRows.Quest(questID, value)
+    return {
+        key = "quest:" .. questID,
+        moduleID = "quests",
+        target = Services.Quests.Get(questID) and questID or nil,
+        text = Services.Quests.Title(questID),
+        icon = Constants.icons.quest,
+        value = value,
+    }
+end
+
+function LinkRows.Note(noteID, value)
+    local note = Services.Notes.Get(noteID)
+    local title = note and ns.Util.Trim(note.title) or ""
+    return {
+        key = "note:" .. noteID,
+        moduleID = "notes",
+        target = noteID,
+        text = title ~= "" and title or L["Untitled"],
+        icon = Constants.icons.notes,
+        value = value,
+    }
+end
+
+function LinkRows.Book(bookKey, value)
+    return {
+        key = "book:" .. bookKey,
+        moduleID = "books",
+        target = bookKey,
+        text = Services.Books.Title(Services.Books.Get(bookKey)),
+        icon = Constants.icons.books,
+        value = value,
+    }
+end
+
+-- `entry` comes from the collection service.
+function LinkRows.Collection(entry, value)
+    local isItem = entry.kind == "item" or entry.kind == "toy"
+    return {
+        key = "collection:" .. entry.key,
+        moduleID = "collection",
+        target = entry.key,
+        itemID = isItem and entry.id or nil,
+        text = entry.name or (L["Item #%d"]):format(entry.id),
+        icon = entry.icon,
+        color = entry.quality and { Constants.QualityColor(entry.quality) } or nil,
+        value = value,
+    }
+end
+
+local byModule = {
+    bestiary = LinkRows.Creature,
+    compendium = LinkRows.Item,
+    recipes = LinkRows.Recipe,
+    quests = LinkRows.Quest,
+}
+
+-- The record a note is linked to, or nil for an unknown link.
+function LinkRows.ForLink(link)
+    local moduleID, target = Services.Notes.ParseLink(link)
+    local build = moduleID and byModule[moduleID]
+    return build and target and build(target) or nil
+end
+
+function LinkRows.Notes(moduleID, target)
+    local rows = {}
+    local noteIDs = Services.Notes.ForRecord(moduleID, target)
+    for index = 1, #noteIDs do
+        rows[index] = LinkRows.Note(noteIDs[index])
+    end
+
+    return rows
+end
+
+function LinkRows.Quests(questIDs)
+    local rows = {}
+    for index = 1, #questIDs do
+        rows[index] = LinkRows.Quest(questIDs[index])
+    end
+
+    return rows
+end
+
+-- Rows for { mapID, x, y, label } spots, sorted by zone. A click shows all of
+-- them on the map and highlights the clicked one.
+function LinkRows.Locations(spots)
+    local rows = {}
+    for index = 1, #spots do
+        local spot = spots[index]
+        rows[index] = {
+            key = "spot:" .. index,
+            spot = spot,
+            spots = spots,
+            text = ns.Compat.MapName(spot.mapID) or L["No zone"],
+            icon = Constants.icons.location,
+            value = Services.Locations.Format(spot),
+            note = L["Click: show on map"] .. "\n" .. L["Right-click: set waypoint"],
+            noteColor = { 0.6, 0.6, 0.6 },
+        }
+    end
+
+    table.sort(rows, function(left, right)
+        if left.text ~= right.text then
+            return left.text < right.text
+        end
+
+        return left.value < right.value
+    end)
+
+    return rows
+end
+
+-- Appends a group unless it is empty. `title` contains a %d for the count,
+-- which defaults to the number of rows.
+function LinkRows.AddGroup(groups, key, title, rows, count)
+    count = count or #rows
+    if count > 0 then
+        groups[#groups + 1] = { key = key, title = title:format(count), rows = rows }
+    end
+end

@@ -4,6 +4,7 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Services = ns.Services
+local LinkRows = ns.Widgets.LinkRows
 
 local Dashboard = {}
 ns.Modules.Dashboard = Dashboard
@@ -18,61 +19,21 @@ local TITLE_HEIGHT = 24
 local PADDING = 6
 local CARD_GAP = 8
 
-local function creatureRow(top, value)
-    return {
-        target = top.id,
-        text = top.record.name or (L["Unknown creature #%d"]):format(top.id),
-        value = value,
-    }
+local function rowOf(build)
+    return function(top, value)
+        return build(top.id, value)
+    end
 end
 
-local function itemRow(top, value)
-    local item = top.record
-    return {
-        target = top.id,
-        itemID = top.id,
-        text = item.n or (L["Item #%d"]):format(top.id),
-        icon = ns.Compat.ItemIcon(top.id) or Constants.icons.item,
-        color = item.q and { Constants.QualityColor(item.q) },
-        value = value,
-    }
-end
-
-local function noteRow(top, value)
-    local title = ns.Util.Trim(top.record.title)
-    return {
-        target = top.id,
-        text = title ~= "" and title or L["Untitled"],
-        value = value,
-    }
-end
-
-local function bookRow(top, value)
-    return { target = top.id, text = Services.Books.Title(top.record), value = value }
-end
-
-local function recipeRow(top, value)
-    local recipe = top.record
-    return {
-        target = top.id,
-        itemID = recipe.o,
-        text = recipe.n or (L["Recipe #%d"]):format(top.id),
-        icon = ns.Compat.ItemIcon(recipe.o) or Constants.icons.recipe,
-        value = value,
-    }
-end
+local creatureRow = rowOf(LinkRows.Creature)
+local itemRow = rowOf(LinkRows.Item)
+local noteRow = rowOf(LinkRows.Note)
+local bookRow = rowOf(LinkRows.Book)
+local recipeRow = rowOf(LinkRows.Recipe)
+local questRow = rowOf(LinkRows.Quest)
 
 local function collectionRow(top, value)
-    local entry = top.entry
-    local isItem = entry.kind == "item" or entry.kind == "toy"
-    return {
-        target = entry.key,
-        itemID = isItem and entry.id or nil,
-        text = entry.name or (L["Item #%d"]):format(entry.id),
-        icon = entry.icon,
-        color = entry.quality and { Constants.QualityColor(entry.quality) },
-        value = value,
-    }
+    return LinkRows.Collection(top.entry, value)
 end
 
 -- Each section reads its ranking from `fetch` and turns every result into a row.
@@ -107,6 +68,7 @@ local columns = {
                 mostFrequent(L["Most seen"], Services.Bestiary.MostSeen, creatureRow),
             },
         },
+        { moduleID = "quests", sections = { newest(Services.Quests.Newest, questRow) } },
         { moduleID = "notes", sections = { newest(Services.Notes.Newest, noteRow) } },
         { moduleID = "collection", sections = { newest(Services.Collection.Newest, collectionRow) } },
     },

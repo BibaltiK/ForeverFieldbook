@@ -18,6 +18,12 @@ function Search.Matches(text, normalizedNeedle)
     return ns.Util.Normalize(text):find(normalizedNeedle, 1, true) ~= nil
 end
 
+function Search.MatchesNote(note, normalizedNeedle)
+    return Search.Matches(note.title, normalizedNeedle)
+        or Search.Matches(note.body, normalizedNeedle)
+        or Search.Matches(table.concat(note.tags or {}, " "), normalizedNeedle)
+end
+
 function Search.FilterNotes(out, query)
     wipe(out)
 
@@ -28,12 +34,7 @@ function Search.FilterNotes(out, query)
 
     local needle = ns.Util.Normalize(query or "")
     for noteID, note in pairs(charDB.notes) do
-        local matches = Search.Matches(note.title, needle) or Search.Matches(note.body, needle)
-        if not matches and note.tags then
-            matches = Search.Matches(table.concat(note.tags, " "), needle)
-        end
-
-        if matches then
+        if Search.MatchesNote(note, needle) then
             out[#out + 1] = noteID
         end
     end

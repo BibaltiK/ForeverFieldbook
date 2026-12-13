@@ -6,13 +6,19 @@ local _, ns = ...
 local Loot = ns.Services.Loot
 local Bestiary = ns.Services.Bestiary
 local Items = ns.Services.Items
+local Locations = ns.Services.Locations
 local Compat = ns.Compat
 local Colors = ns.ChatColors
 
 local SESSION_LIMIT = 2000
 local OBJECT_WINDOW = 15
+local MONEY_WINDOW = 2
+local PRICE_DELAY = 1
 
 local recentObject
+
+-- Money seen in a loot window that has not reached the player yet.
+local pendingMoney
 
 local seenCorpses = {}
 local seenDrops = {}
@@ -73,6 +79,21 @@ local function describe(value)
     return tostring(value)
 end
 
+-- The price of an item can still be loading, so it is asked for once more.
+local function addValue(creatureID, itemID, quantity, isRetry)
+    local price = Compat.SellPrice(itemID)
+    if price then
+        if price > 0 then
+            Bestiary.AddLootValue(creatureID, price * quantity)
+            ns.DataChanged()
+        end
+    elseif not isRetry then
+        C_Timer.After(PRICE_DELAY, function()
+            addValue(creatureID, itemID, quantity, true)
+        end)
+    end
+end
+
 -- Every readable source counts for the compendium. Only creatures also become
 -- kills and mob loot, because objects, chests and herbs have no mob record.
 local function captureSource(guid, quantity, itemID, name, quality)
@@ -94,8 +115,11 @@ local function captureSource(guid, quantity, itemID, name, quality)
     if creatureID then
         recordKill(guid, creatureID)
         Bestiary.AddDrop(creatureID, itemID)
+        Locations.MarkCreature(creatureID, true)
+        addValue(creatureID, itemID, quantity)
     elseif guid:find("^GameObject%-") then
         Items.SetSource(itemID, recentObjectName())
+        Locations.MarkItem(itemID)
     end
 
     ns.Debug(
@@ -110,6 +134,77 @@ local function captureSource(guid, quantity, itemID, name, quality)
     return true
 end
 
+-- Remembers which corpses the money of a loot slot comes from. Returns true
+-- when a corpse was counted as a new kill.
+local function captureMoney(slot)
+    local sources = Compat.LootSources(slot)
+    local shares = {}
+    local total = 0
+    local newKill = false
+    for index = 1, #sources, 2 do
+        local guid, weight = sources[index], sources[index + 1]
+        if Compat.IsSecret(weight) or not weight or weight <= 0 then
+            weight = 1
+        end
+
+        local creatureID = creatureIDFromGUID(guid)
+        if creatureID then
+            newKill = recordKill(guid, creatureID) or newKill
+        end
+        shares[#shares + 1] = { creatureID = creatureID, weight = weight }
+        total = total + weight
+    end
+
+    local before = Compat.PlayerMoney()
+    if before and total > 0 then
+        pendingMoney = { before = before, shares = shares, total = total }
+    end
+
+    return newKill
+end
+
+-- Books the money that really arrived, which is only the player's share in a
+-- group, and splits it by the amounts the corpses carried.
+function Loot.OnMoneyChanged()
+    local pending = pendingMoney
+    local money = pending and Compat.PlayerMoney()
+    if not money or money <= pending.before then
+        return
+    end
+
+    pendingMoney = nil
+    local gained = money - pending.before
+    local weightSum = 0
+    local booked = 0
+    for _, share in ipairs(pending.shares) do
+        -- Rounding the running sum keeps the parts equal to the gained amount.
+        weightSum = weightSum + share.weight
+        local copper = math.floor(gained * weightSum / pending.total) - booked
+        booked = booked + copper
+        if share.creatureID and copper > 0 then
+            Bestiary.AddMoney(share.creatureID, copper)
+        end
+    end
+
+    ns.Debug(ns.L["Loot"], ns.Services.Vendor.FormatPrice(gained), Colors.loot)
+    ns.DataChanged()
+end
+
+-- The money can arrive shortly after the window closes. Later changes come
+-- from something else, such as a merchant.
+function Loot.OnClosed()
+    local pending = pendingMoney
+    if not pending then
+        return
+    end
+
+    C_Timer.After(MONEY_WINDOW, function()
+        if pendingMoney == pending then
+            pendingMoney = nil
+        end
+    end)
+end
+
 function Loot.Capture()
     if not ns.recordScopes then
         return
@@ -122,7 +217,7 @@ function Loot.Capture()
 
     local changed = false
     for slot = 1, slots do
-        local itemID, name, quality = Compat.LootSlotItem(slot)
+        local itemID, name, quality, isQuestItem, questID, isActive = Compat.LootSlotItem(slot)
         if itemID then
             local sources = Compat.LootSources(slot)
             for index = 1, #sources, 2 do
@@ -130,6 +225,9 @@ function Loot.Capture()
                     changed = true
                 end
             end
+            changed = ns.Services.QuestItems.MarkLoot(itemID, isQuestItem, questID, isActive) or changed
+        elseif Compat.IsMoneySlot(slot) then
+            changed = captureMoney(slot) or changed
         end
     end
 
@@ -170,6 +268,9 @@ end
 ns.On("LOOT_OPENED", Loot, function()
     Loot.Capture()
 end)
+
+ns.On("LOOT_CLOSED", Loot, Loot.OnClosed)
+ns.On("PLAYER_MONEY", Loot, Loot.OnMoneyChanged)
 
 ns.On("PARTY_KILL", Loot, function(_, attackerGUID, targetGUID)
     Loot.OnPartyKill(attackerGUID, targetGUID)

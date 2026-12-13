@@ -132,6 +132,7 @@ function RecipesBrowser.Build(parent)
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
     scroll:SetEmptyText(L["No entries"])
+    bar:AttachList(scroll)
 
     function object:Rebuild()
         local needle = ns.Util.Normalize(search:GetText())

@@ -5,6 +5,7 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Grouping = ns.Grouping
 local Items = ns.Services.Items
+local QuestItems = ns.Services.QuestItems
 local Search = ns.Services.Search
 
 local CompendiumBrowser = {}
@@ -27,15 +28,16 @@ local groupDefinitions = {
 }
 
 -- Origin groups in priority order: an item sold by a merchant is listed there
--- even when a mob also drops it.
+-- even when a mob also drops it. Quest items always form their own group.
 local ORIGIN_TITLES = {
+    questitem = "Quest items",
     vendor = "Merchant",
     quest = "Quest",
     loot = "Loot",
     other = "Other",
 }
 
-local ORIGIN_ORDER = { vendor = 1, quest = 2, loot = 3, other = 4 }
+local ORIGIN_ORDER = { questitem = 1, vendor = 2, quest = 3, loot = 4, other = 5 }
 
 local idBuffer = {}
 
@@ -50,7 +52,9 @@ local function definitionFor(list, id)
 end
 
 local function originOf(itemID)
-    if #Items.Vendors(itemID) > 0 then
+    if QuestItems.Kind(itemID) == "item" then
+        return "questitem"
+    elseif #Items.Vendors(itemID) > 0 then
         return "vendor"
     elseif #Items.Quests(itemID) > 0 then
         return "quest"
@@ -133,6 +137,7 @@ function CompendiumBrowser.Build(parent)
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
     scroll:SetEmptyText(L["No entries"])
+    bar:AttachList(scroll)
 
     local function detailEntry(itemID, entry)
         return {
@@ -151,6 +156,7 @@ function CompendiumBrowser.Build(parent)
             text = displayName,
             icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
             value = tostring(entry.f or 0),
+            questKind = QuestItems.Kind(itemID),
         }
         if entry.q then
             row.color = { Constants.QualityColor(entry.q) }

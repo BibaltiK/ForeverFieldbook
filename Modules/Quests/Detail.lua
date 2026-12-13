@@ -1,0 +1,185 @@
+local _, ns = ...
+
+local L = ns.L
+local Theme = ns.UI.Theme
+local Constants = ns.Constants
+local Bestiary = ns.Services.Bestiary
+local Items = ns.Services.Items
+local Locations = ns.Services.Locations
+local LootCodec = ns.Services.LootCodec
+local Quests = ns.Services.Quests
+local LinkRows = ns.Widgets.LinkRows
+
+local QuestsDetail = {}
+ns.Modules.QuestsDetail = QuestsDetail
+
+QuestsDetail.STATUS_LABELS = {
+    active = "Active",
+    done = "Completed",
+    open = "Not accepted",
+}
+
+-- The creature, object or item at one end of the quest.
+local function partnerRows(creatureID, objectName, itemID)
+    if creatureID then
+        return { LinkRows.Creature(creatureID) }
+    elseif itemID then
+        return { LinkRows.Item(itemID) }
+    elseif objectName then
+        return { { key = "object:" .. objectName, text = objectName, icon = Constants.icons.item } }
+    end
+
+    return {}
+end
+
+local function objectiveRows(objectives)
+    local rows = {}
+    for index, objective in ipairs(objectives or {}) do
+        rows[index] = {
+            key = "objective:" .. index,
+            text = objective.text,
+            icon = Constants.icons.quest,
+            value = (objective.count or 0) > 1 and "x" .. objective.count or nil,
+        }
+    end
+
+    return rows
+end
+
+local function neededRows(questID)
+    local rows = {}
+    for index, need in ipairs(Items.NeededFor(questID)) do
+        rows[index] = LinkRows.Item(need.itemID, "x" .. need.count)
+    end
+
+    return rows
+end
+
+local function rewardRows(text)
+    local rows = {}
+    for itemID, count in pairs(LootCodec.Decode(text)) do
+        rows[#rows + 1] = LinkRows.Item(itemID, "x" .. count)
+    end
+
+    table.sort(rows, function(left, right)
+        return left.text < right.text
+    end)
+
+    return rows
+end
+
+-- Places of both ends of the quest.
+local function questSpots(quest)
+    local spots = {}
+    Locations.Append(spots, quest, quest.gn)
+
+    local starter = quest.g and Bestiary.Find(quest.g)
+    Locations.Append(spots, starter, starter and starter.name)
+    local ender = quest.e and quest.e ~= quest.g and Bestiary.Find(quest.e)
+    Locations.Append(spots, ender, ender and ender.name)
+
+    return spots
+end
+
+local function questFacts(questID, quest)
+    local facts = {
+        { L["Status"], L[QuestsDetail.STATUS_LABELS[Quests.Status(questID)]] },
+    }
+    if quest.l and quest.l > 0 then
+        facts[#facts + 1] = { L["Level"], tostring(quest.l) }
+    end
+    local zone = ns.Compat.MapName(quest.m)
+    if zone then
+        facts[#facts + 1] = { L["Zone"], zone }
+    end
+    if quest.t then
+        facts[#facts + 1] = { L["Accepted"], ns.Util.FormatRecentTime(quest.t) }
+    end
+    if quest.d then
+        local text = ns.Util.FormatRecentTime(quest.d)
+        facts[#facts + 1] = { L["Handed in"], quest.turnins > 1 and ("%s (%dx)"):format(text, quest.turnins) or text }
+    end
+    if ns.db and ns.db.options.showIDs then
+        facts[#facts + 1] = { "ID", tostring(questID) }
+    end
+
+    return facts
+end
+
+function QuestsDetail.Build(parent)
+    local object = {}
+
+    local panel = Theme.CreatePanel(parent)
+    panel:SetPoint("TOPLEFT")
+    panel:SetPoint("BOTTOMRIGHT")
+
+    local name = Theme.CreateText(panel, "GameFontNormalLarge", "")
+    name:SetPoint("TOPLEFT", 16, -16)
+    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    name:SetJustifyH("LEFT")
+
+    local facts = ns.Widgets.CreateFactList(panel, 100)
+    facts.frame:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -10)
+    facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+
+    local links = ns.Widgets.CreateLinkList(panel, function()
+        object:SetQuest(object.questID)
+    end)
+    links.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -10)
+    links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
+
+    local buttons = ns.Widgets.CreateRecordButtons(panel, "quests")
+
+    function object:SetQuest(questID)
+        local quest = questID and Quests.Get(questID)
+        local changed = self.questID ~= questID
+        self.questID = quest and questID or nil
+        if not quest then
+            name:SetText(L["No selection"])
+            name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
+            facts:SetFacts({})
+            links:SetData({})
+            links.scroll:Hide()
+            buttons:SetRecord(nil)
+            return
+        end
+
+        local title = Quests.Title(questID)
+        name:SetText(title)
+        name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
+        facts:SetFacts(questFacts(questID, quest))
+
+        local spots = questSpots(quest)
+        buttons:SetRecord(questID, title, spots)
+
+        local groups = {}
+        local function add(key, label, rows)
+            if #rows > 0 then
+                groups[#groups + 1] = { key = key, title = label, rows = rows }
+            end
+        end
+        add("starter", L["Started by"], partnerRows(quest.g, quest.gn, quest.i))
+        add("ender", L["Handed in to"], partnerRows(quest.e, quest.en))
+        add("objectives", L["Objectives"], objectiveRows(quest.o))
+        add("needed", L["Needed items"], neededRows(questID))
+        add("rewards", L["Rewards"], rewardRows(quest.items))
+        LinkRows.AddGroup(groups, "locations", L["Locations: %d"], LinkRows.Locations(spots))
+        LinkRows.AddGroup(groups, "notes", L["Notes: %d"], LinkRows.Notes("quests", questID))
+
+        local data = {}
+        ns.Widgets.AppendGroups(data, groups, "questdetail:")
+        links.scroll:SetShown(#data > 0)
+        links:SetData(data)
+        if changed then
+            links:ScrollToTop()
+        end
+    end
+
+    object.panel = panel
+    object.facts = facts
+    object.links = links
+    object.buttons = buttons
+    object:SetQuest(nil)
+
+    return object
+end

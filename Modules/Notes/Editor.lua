@@ -9,6 +9,7 @@ local NotesEditor = {}
 ns.Modules.NotesEditor = NotesEditor
 
 local SAVE_DELAY = 0.6
+local LINK_HEIGHT = 26
 
 function NotesEditor.Build(parent)
     local object = { noteID = nil, suppress = false }
@@ -38,6 +39,23 @@ function NotesEditor.Build(parent)
 
     local tagsPlaceholder = Theme.CreateMutedText(panel, L["Tags"])
     tagsPlaceholder:SetPoint("LEFT", tags, "LEFT", 8, 0)
+
+    -- The record the note belongs to; a click opens it.
+    local link = ns.Widgets.CreateListRow(panel, LINK_HEIGHT)
+    link:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", -4, -8)
+    link:SetPoint("TOPRIGHT", tags, "BOTTOMRIGHT", -94, -8)
+    link:SetScript("OnClick", function(self)
+        if self.entry.target then
+            ns.UI.Book:Select(self.entry.moduleID, self.entry.target)
+        end
+    end)
+    link:Hide()
+
+    local unlinkButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    unlinkButton:SetSize(90, 22)
+    unlinkButton:SetPoint("LEFT", link, "RIGHT", 4, 0)
+    unlinkButton:SetText(L["Unlink"])
+    unlinkButton:Hide()
 
     local body = CreateFrame("ScrollFrame", nil, panel, "InputScrollFrameTemplate")
     body:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", 0, -22)
@@ -101,6 +119,17 @@ function NotesEditor.Build(parent)
         meta:SetText((L["Created: %s"]):format(created) .. "   " .. (L["Updated: %s"]):format(updated))
     end
 
+    local function updateLink()
+        local note = object.noteID and Notes.Get(object.noteID)
+        local entry = note and ns.Widgets.LinkRows.ForLink(note.link)
+        link:SetShown(entry ~= nil)
+        unlinkButton:SetShown(entry ~= nil)
+        if entry then
+            link:SetEntry(entry)
+        end
+        body:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", 0, entry and -(LINK_HEIGHT + 22) or -22)
+    end
+
     local function updatePlaceholders()
         titlePlaceholder:SetShown((title:GetText() or "") == "")
         tagsPlaceholder:SetShown((tags:GetText() or "") == "")
@@ -142,10 +171,10 @@ function NotesEditor.Build(parent)
         -- buffers; the debounce closure would otherwise skip the old note.
         self:Flush()
 
-        self.suppress = true
-        self.noteID = noteID
-
         local note = noteID and Notes.Get(noteID)
+        self.suppress = true
+        self.noteID = note and noteID or nil
+
         if note then
             title:SetText(note.title or "")
             tags:SetText(table.concat(note.tags or {}, ", "))
@@ -165,6 +194,7 @@ function NotesEditor.Build(parent)
         self.suppress = false
         updatePlaceholders()
         updateMeta()
+        updateLink()
     end
 
     function object:Refresh()
@@ -174,6 +204,7 @@ function NotesEditor.Build(parent)
         end
 
         updateMeta()
+        updateLink()
     end
 
     function object:Focus()
@@ -210,6 +241,11 @@ function NotesEditor.Build(parent)
         end
     end)
 
+    unlinkButton:SetScript("OnClick", function()
+        Notes.Unlink(object.noteID)
+        updateLink()
+    end)
+
     deleteButton:SetScript("OnClick", function()
         local noteID = object.noteID
         local note = noteID and Notes.Get(noteID)
@@ -234,6 +270,8 @@ function NotesEditor.Build(parent)
     object.title = title
     object.body = body
     object.tags = tags
+    object.link = link
+    object.unlinkButton = unlinkButton
 
     -- Notes are auto-saved with a debounce; force a final write before the
     -- client stores SavedVariables on logout/reload.

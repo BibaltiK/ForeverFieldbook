@@ -3,17 +3,76 @@ local _, ns = ...
 local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
+local Grouping = ns.Grouping
 local Bestiary = ns.Services.Bestiary
 local Items = ns.Services.Items
 local Vendor = ns.Services.Vendor
+local QuestItems = ns.Services.QuestItems
 local LootCodec = ns.Services.LootCodec
+local Locations = ns.Services.Locations
+local Quests = ns.Services.Quests
+local LinkRows = ns.Widgets.LinkRows
+
+local ZONE_INDENT = 14
 
 local CompendiumDetail = {}
 ns.Modules.CompendiumDetail = CompendiumDetail
 
 local function creatureName(creatureID)
-    local npc = Bestiary.Get("npc", creatureID) or Bestiary.Get("mob", creatureID)
+    local npc = Bestiary.Find(creatureID)
     return (npc and npc.name) or (L["Unknown creature #%d"]):format(creatureID)
+end
+
+local function compareZoneTitles(left, right)
+    if left.hasZone ~= right.hasZone then
+        return left.hasZone
+    end
+
+    return left.title < right.title
+end
+
+-- Ranks zones by their best row, which is the first one in a sorted list.
+local function compareZoneRanks(left, right)
+    if left.hasZone ~= right.hasZone then
+        return left.hasZone
+    end
+
+    return left.rank < right.rank
+end
+
+-- Puts creature rows below one nested header per zone, unknown zones last. The
+-- rows keep their order inside each zone.
+local function groupByZone(rows, groupKey, compare)
+    local zones = {}
+    local ordered = {}
+    for index = 1, #rows do
+        local row = rows[index]
+        local creature = Bestiary.Find(row.target)
+        local maps = creature and creature.maps
+        local key, title = Grouping.ZoneGroup(maps)
+        local zone = zones[key]
+        if not zone then
+            zone = {
+                key = key,
+                title = title,
+                hasZone = Grouping.PrimaryZone(maps) ~= nil,
+                rank = index,
+                indent = ZONE_INDENT,
+                rows = {},
+            }
+            zones[key] = zone
+            ordered[#ordered + 1] = zone
+        end
+
+        row.indent = ZONE_INDENT
+        zone.rows[#zone.rows + 1] = row
+    end
+
+    table.sort(ordered, compare)
+
+    local grouped = {}
+    ns.Widgets.AppendGroups(grouped, ordered, "itemsource:" .. groupKey .. ":")
+    return grouped
 end
 
 -- Creatures that drop the item, highest drop chance first. Creatures without
@@ -21,21 +80,21 @@ end
 local function dropRows(itemID)
     local rows = {}
     local sources = Items.Sources(itemID)
+    local isQuestItem = QuestItems.Kind(itemID) == "item"
     for index = 1, #sources do
         local creatureID = sources[index]
         local mob = Bestiary.Get("mob", creatureID)
         local kills = mob and mob.kills or 0
         local drops = mob and LootCodec.Decode(mob.loot)[itemID] or 0
-        local chance = kills > 0 and drops / kills * 100 or nil
-        rows[index] = {
+        local row = {
             key = "drop:" .. creatureID,
             moduleID = "bestiary",
             target = creatureID,
             text = creatureName(creatureID),
             icon = Constants.icons.bestiary,
-            value = chance and ("%.1f%%"):format(chance) or "?",
-            chance = chance or -1,
         }
+        row.chance = ns.Widgets.SetDropChance(row, drops, kills, isQuestItem) or -1
+        rows[index] = row
     end
 
     table.sort(rows, function(left, right)
@@ -92,21 +151,41 @@ local function offerRows(offers)
     return rows
 end
 
-local function questRows(itemID)
+-- `quests` is a list of { questID, count }.
+local function questRows(quests, keyPrefix)
     local rows = {}
-    local quests = Items.Quests(itemID)
     for index = 1, #quests do
-        local reward = quests[index]
-        local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(reward.questID)
-        rows[index] = {
-            key = "quest:" .. reward.questID,
-            text = title or (L["Quest #%d"]):format(reward.questID),
-            icon = Constants.icons.notes,
-            value = "x" .. reward.count,
-        }
+        local quest = quests[index]
+        rows[index] = LinkRows.Quest(quest.questID, "x" .. quest.count)
+        rows[index].key = keyPrefix .. quest.questID
     end
 
     return rows
+end
+
+-- Every known place to get the item. The label says who or what is there.
+local function sourceSpots(itemID, gatheredSpots)
+    local spots = {}
+    for index = 1, #gatheredSpots do
+        spots[index] = gatheredSpots[index]
+    end
+
+    local added = {}
+    local function addCreature(creatureID)
+        if not added[creatureID] then
+            added[creatureID] = true
+            Locations.Append(spots, Bestiary.Find(creatureID), creatureName(creatureID))
+        end
+    end
+
+    for _, offer in ipairs(Items.Vendors(itemID)) do
+        addCreature(offer.creatureID)
+    end
+    for _, creatureID in ipairs(Items.Sources(itemID)) do
+        addCreature(creatureID)
+    end
+
+    return spots
 end
 
 local function recipeRows(itemID)
@@ -131,12 +210,6 @@ local function recipeRows(itemID)
     return rows
 end
 
-local function addGroup(groups, key, title, rows)
-    if #rows > 0 then
-        groups[#groups + 1] = { key = key, title = title:format(#rows), rows = rows }
-    end
-end
-
 function CompendiumDetail.Build(parent)
     local object = {}
 
@@ -148,6 +221,9 @@ function CompendiumDetail.Build(parent)
     icon:SetSize(64, 64)
     icon:SetPoint("TOPLEFT", 16, -16)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local questMark = panel:CreateTexture(nil, "OVERLAY")
+    questMark:Hide()
 
     local iconButton = CreateFrame("Button", nil, panel)
     iconButton:SetPoint("TOPLEFT", icon)
@@ -174,18 +250,22 @@ function CompendiumDetail.Build(parent)
         object:SetEntry(object.entry)
     end)
     sources.scroll:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -10)
-    sources.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 8)
+    sources.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
+
+    local buttons = ns.Widgets.CreateRecordButtons(panel, "compendium")
 
     local function showEmpty()
         icon:SetTexture(Constants.icons.item)
         icon:SetDesaturated(true)
         icon:SetAlpha(0.4)
+        questMark:Hide()
         name:SetText(L["No selection"])
         name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
         status:SetText("")
         body:SetText("")
         sources:SetData({})
         sources.scroll:Hide()
+        buttons:SetRecord(nil)
     end
 
     function object:SetEntry(entry)
@@ -224,13 +304,41 @@ function CompendiumDetail.Build(parent)
             lines[#lines + 1] = (L["Gathered from: %s"]):format(item.o)
         end
 
-        local groups = {}
-        addGroup(groups, "vendor", L["Sold by: %d"], offerRows(offers))
-        addGroup(groups, "drop", L["Dropped by: %d"], dropRows(entry.id))
-        addGroup(groups, "quest", L["Quest rewards: %d"], questRows(entry.id))
-        addGroup(groups, "recipe", L["Needed for: %d"], recipeRows(entry.id))
+        local questKind = QuestItems.Kind(entry.id)
+        ns.Widgets.SetQuestMark(questMark, icon, questKind)
+        if questKind then
+            table.insert(lines, 1, ns.Widgets.QuestMarkLabel(questKind))
+        end
+        if item and item.b then
+            lines[#lines + 1] = (L["Starts the quest: %s"]):format(Quests.Title(item.b))
+        end
 
-        if #groups == 0 and not (item and item.o) then
+        local displayName = entry.name or (L["Item #%d"]):format(entry.id)
+        local gatheredSpots = {}
+        Locations.Append(gatheredSpots, item, item and item.o or displayName)
+        buttons:SetRecord(entry.id, displayName, sourceSpots(entry.id, gatheredSpots))
+
+        local groups = {}
+        local drops = dropRows(entry.id)
+        local needs = questRows(QuestItems.NeededBy(entry.id), "need:")
+        local quests = questRows(Items.Quests(entry.id), "quest:")
+        local recipes = recipeRows(entry.id)
+        LinkRows.AddGroup(
+            groups,
+            "vendor",
+            L["Sold by: %d"],
+            groupByZone(offerRows(offers), "vendor", compareZoneTitles),
+            #offers
+        )
+        LinkRows.AddGroup(groups, "drop", L["Dropped by: %d"], groupByZone(drops, "drop", compareZoneRanks), #drops)
+        LinkRows.AddGroup(groups, "need", L["Needed for quests: %d"], needs)
+        LinkRows.AddGroup(groups, "quest", L["Quest rewards: %d"], quests)
+        LinkRows.AddGroup(groups, "recipe", L["Needed for: %d"], recipes)
+        local hasSource = #groups > 0
+        LinkRows.AddGroup(groups, "locations", L["Locations: %d"], LinkRows.Locations(gatheredSpots))
+        LinkRows.AddGroup(groups, "notes", L["Notes: %d"], LinkRows.Notes("compendium", entry.id))
+
+        if not hasSource and not (item and item.o) then
             lines[#lines + 1] = L["No known source"]
         end
 
@@ -262,6 +370,7 @@ function CompendiumDetail.Build(parent)
 
     object.panel = panel
     object.sources = sources
+    object.buttons = buttons
     showEmpty()
 
     return object

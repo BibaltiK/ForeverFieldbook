@@ -12,6 +12,13 @@ local status
 local hosts = {}
 local views = {}
 local currentID
+local backButton
+
+local MIN_WIDTH, MIN_HEIGHT = 920, 520
+local MAX_HISTORY = 50
+
+-- Opened entries to go back to, as { moduleID, target }.
+local history = {}
 
 local function saveWindow()
     if not ns.db or not frame then
@@ -40,13 +47,13 @@ local function buildFrame()
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:SetResizable(true)
-    frame:SetResizeBounds(780, 480, 1400, 900)
+    frame:SetResizeBounds(MIN_WIDTH, MIN_HEIGHT, 1400, 900)
     frame:SetPortraitToAsset(Constants.icons.notes)
     frame:SetTitle(L["Forever Fieldbook"])
     ButtonFrameTemplate_HideButtonBar(frame)
 
     local window = (ns.db and ns.db.window) or {}
-    frame:SetSize(window.width or 980, window.height or 640)
+    frame:SetSize(math.max(MIN_WIDTH, window.width or 980), math.max(MIN_HEIGHT, window.height or 640))
     frame:SetPoint(window.point or "CENTER", UIParent, window.relativePoint or "CENTER", window.x or 0, window.y or 0)
 
     frame:RegisterForDrag("LeftButton")
@@ -69,6 +76,14 @@ local function buildFrame()
     end
     refreshHeader()
     ns.OnDataChanged(Book, refreshHeader)
+
+    backButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    backButton:SetSize(90, 22)
+    backButton:SetPoint("TOPRIGHT", -14, -28)
+    backButton:SetText(L["Back"])
+    backButton:SetScript("OnClick", function()
+        Book:Back()
+    end)
 
     tabs = ns.Widgets.CreateTabs(frame, ns.SortedModules(), function(moduleID)
         Book:Select(moduleID)
@@ -131,8 +146,29 @@ local function flushCurrentView()
     end
 end
 
--- `target` is an optional record id the module's view reveals after opening.
-function Book:Select(moduleID, target)
+-- The record the open tab shows. Views keep it under the name of their keys.
+local function currentSelection()
+    local view = views[currentID]
+    if not view then
+        return nil
+    end
+
+    return view.selectedID or view.selectedKey or (view.list and view.list.selectedID)
+end
+
+local function remember(moduleID, target)
+    local selection = currentSelection()
+    if not currentID or (moduleID == currentID and (target == nil or target == selection)) then
+        return
+    end
+
+    history[#history + 1] = { moduleID = currentID, target = selection }
+    if #history > MAX_HISTORY then
+        table.remove(history, 1)
+    end
+end
+
+local function show(moduleID, target)
     local modules = ns.SortedModules()
     if #modules == 0 then
         return
@@ -167,6 +203,28 @@ function Book:Select(moduleID, target)
     if status then
         status:Refresh()
     end
+    if backButton then
+        backButton:SetEnabled(#history > 0)
+    end
+end
+
+-- `target` is an optional record id the module's view reveals after opening.
+function Book:Select(moduleID, target)
+    remember(moduleID, target)
+    show(moduleID, target)
+
+    local view = views[currentID]
+    if view and view.Focus then
+        view:Focus()
+    end
+end
+
+-- Returns to the tab and entry that were open before the last change.
+function Book:Back()
+    local previous = table.remove(history)
+    if previous then
+        show(previous.moduleID, previous.target)
+    end
 end
 
 function Book:Refresh()
@@ -188,7 +246,16 @@ end
 function Book:Open(moduleID)
     buildFrame()
     frame:Show()
-    self:Select(moduleID or "dashboard")
+    wipe(history)
+    show(moduleID or "dashboard")
+end
+
+-- Shows the book again as it was left.
+function Book:Resume()
+    if frame and not frame:IsShown() then
+        frame:Show()
+        self:Refresh()
+    end
 end
 
 function Book:Close()
@@ -228,7 +295,7 @@ local function handleSlash(input)
     elseif ns.moduleByID[command] then
         Book:Open(command)
     else
-        print(L["Usage: /ff [dashboard|notes|collection|bestiary|books|compendium|settings]"])
+        print(L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|compendium|quests|recipes|settings]"])
     end
 end
 

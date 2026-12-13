@@ -561,12 +561,119 @@ helpers.test("Compendium detail groups merchants and drops by drop chance", func
     helpers.assertEqual(data[at["drop:8002"]].value, "75.0%", "chance column")
     helpers.assertEqual(data[at["drop:8003"]].value, "?", "no kills, no chance")
 
+    local row = {}
+    ns.Widgets.SetDropChance(row, 14, 20)
+    local uncertain = row.valueColor
+    ns.Widgets.SetDropChance(row, 15, 1000)
+    local rough = row.valueColor
+    ns.Widgets.SetDropChance(row, 59, 60)
+    helpers.assertEqual(row.valueColor, rough, "15 to 59 drops are a rough value")
+    ns.Widgets.SetDropChance(row, 60, 1000)
+    helpers.assertTrue(uncertain ~= rough and rough ~= row.valueColor, "one color per reliability")
+
+    local listRow = ns.Widgets.CreateListRow(frame, 30)
+    listRow:SetEntry(data[at["drop:8002"]])
+    GameTooltip.lines = {}
+    listRow.__scripts.OnEnter(listRow)
+    helpers.assertTrue(
+        table.concat(GameTooltip.lines, "\n"):find("3 Drops bei 4 Kills", 1, true) ~= nil,
+        "tooltip names the sample"
+    )
+    GameTooltip.lines = {}
+    listRow:Hide()
+
     detail.sources.onSelect(data[at["group:itemsource:drop"]])
     helpers.assertEqual(positions()["drop:8002"], nil, "group collapses")
     detail.sources.onSelect(detail.sources.data[positions()["group:itemsource:drop"]])
     helpers.assertTrue(positions()["drop:8002"] ~= nil, "group opens again")
 
     mobs[8001], mobs[8002], mobs[8003] = nil, nil, nil
+    detail.panel:Hide()
+    ns.DataChanged()
+end)
+
+helpers.test("Compendium detail groups merchants and drops by zone", function()
+    local npcs = ns.bestiaryDB.npcs
+    local originalInfo = _G.C_Map.GetMapInfo
+    _G.C_Map.GetMapInfo = function(mapID)
+        return { mapID = mapID, name = mapID == 501 and "Westfall" or "Durotar" }
+    end
+    local function addMerchant(creatureID, name, price, maps)
+        npcs[creatureID] = {
+            name = name,
+            firstSeen = 1,
+            sightings = 1,
+            maps = maps,
+            vendor = { stock = "555:-1:" .. price, seen = 1 },
+        }
+    end
+    addMerchant(8101, "Ohne", 1, {})
+    addMerchant(8102, "Teuer", 300, { [501] = true })
+    addMerchant(8103, "Billig", 100, { [501] = true })
+    addMerchant(8104, "Orc", 200, { [502] = true })
+    ns.DataChanged()
+
+    local detail = ns.Modules.CompendiumDetail.Build(frame)
+    detail:SetEntry({ id = 555, name = "Test" })
+
+    local function keys()
+        local list = {}
+        for index, row in ipairs(detail.sources.data) do
+            list[index] = row.key
+        end
+        return table.concat(list, " ")
+    end
+
+    local zone = "group:itemsource:vendor:"
+    helpers.assertEqual(
+        keys(),
+        "group:itemsource:vendor "
+            .. (zone .. "Durotar offer:8104 ")
+            .. (zone .. "Westfall offer:8103 offer:8102 ")
+            .. (zone .. "none offer:8101"),
+        "zones by name, offers by price, unknown zone last"
+    )
+    helpers.assertEqual(detail.sources.data[1].text, ns.L["Sold by: %d"]:format(4), "merchants counted, not zones")
+
+    detail.sources.onSelect(detail.sources.data[4])
+    helpers.assertTrue(not keys():find("offer:8103", 1, true), "zone collapses")
+    helpers.assertTrue(keys():find("offer:8104", 1, true) ~= nil, "other zones stay open")
+    detail.sources.onSelect(detail.sources.data[4])
+
+    local mobs = ns.bestiaryDB.mobs
+    local function addMob(creatureID, kills, maps)
+        mobs[creatureID] = { name = "Mob", kills = kills, loot = "556:1", firstSeen = 1, sightings = 1, maps = maps }
+    end
+    addMob(8201, 10, { [502] = true })
+    addMob(8202, 20, { [501] = true })
+    addMob(8203, 2, { [501] = true })
+    addMob(8204, 1, {})
+    ns.DataChanged()
+    detail:SetEntry({ id = 556, name = "Test" })
+    zone = "group:itemsource:drop:"
+    helpers.assertEqual(
+        keys(),
+        "group:itemsource:drop "
+            .. (zone .. "Westfall drop:8203 drop:8202 ")
+            .. (zone .. "Durotar drop:8201 ")
+            .. (zone .. "none drop:8204"),
+        "zones by best chance, unknown zone last"
+    )
+
+    local toggle = detail.sources.groupToggle
+    toggle.__scripts.OnClick(toggle)
+    helpers.assertEqual(keys(), "group:itemsource:drop", "all groups collapse")
+    helpers.assertTrue(ns.db.collapsed["itemsource:drop:Durotar"], "nested groups collapse too")
+    helpers.assertEqual(toggle:GetText(), "+", "button now expands")
+    toggle.__scripts.OnClick(toggle)
+    helpers.assertTrue(keys():find("drop:8204", 1, true) ~= nil, "all groups expand, even below collapsed headers")
+    helpers.assertEqual(ns.db.collapsed["itemsource:drop:Durotar"], nil, "no collapsed state is left")
+
+    _G.C_Map.GetMapInfo = originalInfo
+    for index = 1, 4 do
+        npcs[8100 + index] = nil
+        mobs[8200 + index] = nil
+    end
     detail.panel:Hide()
     ns.DataChanged()
 end)
@@ -758,6 +865,14 @@ helpers.test("The Fieldbook always opens on the overview with newest and most fr
     helpers.assertTrue(#dashboardRows("notes") >= 1, "newest note")
 end)
 
+-- Other tabs may use the same key, so look for the selected row itself.
+local function selected(key)
+    return mock.Find(frame, function(widget)
+        local entry = rawget(widget, "entry")
+        return entry ~= nil and entry.key == key and widget.selectedTexture:IsShown()
+    end) ~= nil
+end
+
 helpers.test("Overview rows reveal their entry in the matching tab", function()
     local function click(moduleID, target)
         ns.UI.Book:Select("dashboard")
@@ -768,11 +883,6 @@ helpers.test("Overview rows reveal their entry in the matching tab", function()
             end
         end
         error("no overview row for " .. tostring(target))
-    end
-
-    local function selected(key)
-        local row = mock.FindRowByKey(frame, key)
-        return row ~= nil and row.selectedTexture:IsShown()
     end
 
     click("bestiary", 7007)
@@ -822,14 +932,6 @@ helpers.test("Detail rows open the linked entry in its tab", function()
         error("no detail row " .. key)
     end
 
-    local function selected(key)
-        -- Other tabs may use the same key, so look for the selected row itself.
-        return mock.Find(frame, function(widget)
-            local entry = rawget(widget, "entry")
-            return entry ~= nil and entry.key == key and widget.selectedTexture:IsShown()
-        end) ~= nil
-    end
-
     local compendium = ns.Modules.CompendiumDetail.Build(frame)
     compendium:SetEntry({ id = 12345, name = "Test Item" })
     click(compendium.sources, "drop:8001")
@@ -837,9 +939,9 @@ helpers.test("Detail rows open the linked entry in its tab", function()
 
     local bestiary = ns.Modules.BestiaryDetail.Build(frame)
     bestiary:SetEntry({ kind = "mob", id = 8001, kills = 2, loot = mobs[8001].loot })
-    click(bestiary.lootList, "loot:12345")
+    click(bestiary.links, "loot:12345")
     helpers.assertTrue(selected("item:12345"), "loot opens the item")
-    helpers.assertEqual(click(bestiary.lootList, "loot:99999").target, nil, "unrecorded item is no link")
+    helpers.assertEqual(click(bestiary.links, "loot:99999").target, nil, "unrecorded item is no link")
 
     local recipes = ns.Modules.RecipesDetail.Build(frame)
     recipes:SetEntry({ id = 9001, name = "Friedenstrank", outputID = 12345, reagents = "777:2" })
@@ -859,6 +961,563 @@ helpers.test("Detail rows open the linked entry in its tab", function()
     bestiary.panel:Hide()
     recipes.panel:Hide()
     ns.DataChanged()
+end)
+
+helpers.test("Browse lists collapse and expand all groups with one button", function()
+    ns.itemsDB.items[8301] = { n = "Alt", q = 2, f = 1, s = 1 }
+    ns.itemsDB.items[8302] = { n = "Neu", q = 3, f = 1, s = 1 }
+    local previous = ns.db.filters.compendiumGroup
+    local host = CreateFrame("Frame", nil, frame)
+
+    ns.db.filters.compendiumGroup = "none"
+    local flat = ns.Modules.CompendiumBrowser.Build(host)
+    flat:Rebuild()
+    helpers.assertEqual(flat.scroll.groupToggle.__enabled, false, "no groups, nothing to toggle")
+
+    ns.db.filters.compendiumGroup = "quality"
+    local view = ns.Modules.CompendiumBrowser.Build(host)
+    view:Rebuild()
+    local toggle = view.scroll.groupToggle
+    local expandedRows = #view.scroll.data
+    local groupCount = #view.scroll.data.groupKeys
+    helpers.assertTrue(groupCount >= 2, "several groups")
+    helpers.assertEqual(toggle.__enabled, true, "button enabled")
+
+    toggle.__scripts.OnClick(toggle)
+    helpers.assertEqual(#view.scroll.data, groupCount, "only headers are left")
+    view.scroll.onSelect(view.scroll.data[1])
+    helpers.assertEqual(toggle:GetText(), "-", "an open group can be collapsed again")
+    toggle.__scripts.OnClick(toggle)
+    toggle.__scripts.OnClick(toggle)
+    helpers.assertEqual(#view.scroll.data, expandedRows, "all groups are open again")
+
+    ns.db.filters.compendiumGroup = previous
+    ns.itemsDB.items[8301], ns.itemsDB.items[8302] = nil, nil
+    host:Hide()
+    ns.DataChanged()
+end)
+
+helpers.test("Quest items, quest starters and needed ordinary items are told apart", function()
+    local QuestItems = ns.Services.QuestItems
+    local items = ns.itemsDB.items
+    for itemID, name in pairs({ [8401] = "Amulett", [8402] = "Brief", [8403] = "Wollstoff", [8404] = "Leinen" }) do
+        for _, scope in ipairs(ns.recordScopes) do
+            scope.items.items[itemID] = { n = name, f = 1, s = 1 }
+        end
+    end
+    mock.itemClasses[8401] = 12
+
+    helpers.assertEqual(QuestItems.Kind(8401), "item", "quest item by class")
+    helpers.assertEqual(QuestItems.Kind(8403), nil, "ordinary item")
+
+    mock.SetLoot({
+        {
+            link = "|cffffffff|Hitem:8402|h[Brief]|h|r",
+            name = "Brief",
+            quality = 1,
+            questID = 55,
+            sources = { "Creature-0-1-0-0-8400-0000000084", 1 },
+        },
+        {
+            link = "|cffffffff|Hitem:8404|h[Leinen]|h|r",
+            name = "Leinen",
+            quality = 1,
+            isQuestItem = true,
+            sources = { "Creature-0-1-0-0-8400-0000000084", 1 },
+        },
+    })
+    mock.Fire("LOOT_OPENED")
+    mock.SetLoot({})
+    helpers.assertEqual(QuestItems.Kind(8402), "starts", "loot window names a quest that is not active")
+    helpers.assertEqual(QuestItems.Kind(8404), "needed", "flagged ordinary item is no quest item")
+
+    mock.questLog = {
+        { isHeader = true, questID = 0 },
+        {
+            questID = 56,
+            objectives = {
+                { type = "item", text = "3/10 Wollstoff", numRequired = 10 },
+                { type = "monster", text = "0/5 Leinen", numRequired = 5 },
+            },
+        },
+        { questID = 57, objectives = { { type = "item", text = "Wollstoff: 0/4", numRequired = 4 } } },
+    }
+    mock.Fire("QUEST_LOG_UPDATE")
+    mock.RunTimers()
+    helpers.assertEqual(items[8403].u, "56:10,57:4", "both objective formats match by name")
+    helpers.assertEqual(items[8404].u, nil, "only item objectives count")
+    helpers.assertEqual(QuestItems.Kind(8403), "needed")
+
+    -- Finding a known or new item again picks up what is known by now.
+    items[8403].u = nil
+    items[8403].n = nil
+    ns.Services.Items.Record(8403, "Wollstoff", 2, 1)
+    mock.RunTimers()
+    helpers.assertEqual(items[8403].u, "56:10,57:4", "new name is matched without a quest log change")
+    helpers.assertEqual(items[8403].q, 2, "quality refreshed")
+    mock.SetLoot({
+        {
+            link = "|cffffffff|Hitem:8403|h[Wollstoff]|h|r",
+            name = "Wollstoff",
+            quality = 1,
+            questID = 59,
+            sources = { "Creature-0-1-0-0-8400-0000000085", 1 },
+        },
+    })
+    mock.Fire("LOOT_OPENED")
+    mock.SetLoot({})
+    helpers.assertEqual(items[8403].b, 59, "known item learns the quest it starts")
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.items.items[8403].b = nil
+    end
+
+    mock.questLog = {}
+    local previousQuest = mock.quest
+    mock.quest = { questID = 58, choices = {}, rewards = {}, required = { { itemID = 8404, count = 6 } } }
+    mock.Fire("QUEST_PROGRESS")
+    mock.quest = previousQuest
+    helpers.assertEqual(items[8404].u, "58:6", "hand-in window names the item")
+
+    local detail = ns.Modules.CompendiumDetail.Build(frame)
+    detail:SetEntry({ id = 8403, name = "Wollstoff" })
+    local needed
+    for _, row in ipairs(detail.sources.data) do
+        needed = row.key == "need:56" and row or needed
+    end
+    helpers.assertEqual(needed and needed.value, "x10", "detail lists the quest with the amount")
+
+    local bestiary = ns.Modules.BestiaryDetail.Build(frame)
+    bestiary:SetEntry({ kind = "mob", id = 8400, kills = 100, loot = "8401:70,8403:70" })
+    for _, row in ipairs(bestiary.links.data) do
+        if row.itemID == 8401 then
+            helpers.assertEqual(row.questKind, "item", "loot row is marked")
+            helpers.assertEqual(row.valueColor, nil, "quest item chance has no reliability")
+        elseif row.itemID then
+            helpers.assertEqual(row.questKind, "needed", "needed item is marked")
+            helpers.assertTrue(row.valueColor ~= nil, "ordinary item keeps its reliability")
+        end
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        for itemID = 8401, 8404 do
+            scope.items.items[itemID] = nil
+        end
+        scope.bestiary.mobs[8400] = nil
+    end
+    mock.itemClasses = {}
+    detail.panel:Hide()
+    bestiary.panel:Hide()
+    ns.DataChanged()
+end)
+
+helpers.test("Looted money is counted per creature with the amount that arrives", function()
+    local function moneyOf(creatureID)
+        local mob = ns.Services.Bestiary.Get("mob", creatureID)
+        return mob and mob.money
+    end
+    local function open(...)
+        mock.SetLoot({ { money = true, sources = { ... } } })
+        mock.Fire("LOOT_OPENED")
+        mock.SetLoot({})
+    end
+    local function receive(copper)
+        mock.money = mock.money + copper
+        mock.Fire("PLAYER_MONEY")
+    end
+
+    open("Creature-0-1-0-0-8501-0000000851", 100, "Creature-0-1-0-0-8502-0000000852", 50)
+    helpers.assertEqual(ns.Services.Bestiary.Get("mob", 8501).kills, 1, "money-only corpse is a kill")
+    helpers.assertEqual(moneyOf(8501), nil, "nothing counts before it arrives")
+    receive(76)
+    helpers.assertEqual(moneyOf(8501), 50, "group share split by corpse")
+    helpers.assertEqual(moneyOf(8502), 26, "parts add up to the received money")
+    receive(500)
+    helpers.assertEqual(moneyOf(8501), 50, "other income does not count")
+
+    open("Creature-0-1-0-0-8501-0000000853", 30)
+    mock.Fire("LOOT_CLOSED")
+    receive(30)
+    helpers.assertEqual(moneyOf(8501), 80, "money may arrive after closing and adds up")
+
+    open("Creature-0-1-0-0-8501-0000000854", 30)
+    mock.Fire("LOOT_CLOSED")
+    mock.RunTimers()
+    receive(999)
+    helpers.assertEqual(moneyOf(8501), 80, "late income is ignored")
+
+    local Bestiary = ns.Services.Bestiary
+    helpers.assertEqual(Bestiary.AverageMoney(Bestiary.Get("mob", 8501)), 27, "80 copper from three kills")
+    ns.bestiaryDB.mobs[8503] = { name = "Alt", kills = 100, sightings = 1, maps = {} }
+    Bestiary.RecordKill(8503)
+    Bestiary.AddMoney(8503, 40)
+    helpers.assertEqual(Bestiary.AverageMoney(Bestiary.Get("mob", 8503)), 40, "older kills do not lower the average")
+
+    for _, scope in ipairs(ns.recordScopes) do
+        for creatureID = 8501, 8503 do
+            scope.bestiary.mobs[creatureID] = nil
+        end
+    end
+    ns.DataChanged()
+end)
+
+helpers.test("Bestiary sorts by average money and filters creatures with money", function()
+    local mobs = ns.bestiaryDB.mobs
+    mobs[8601] = { name = "Arm", kills = 10, moneyKills = 10, money = 50, sightings = 1, maps = {} }
+    mobs[8602] = { name = "Reich", kills = 2, moneyKills = 2, money = 40, sightings = 1, maps = {} }
+    mobs[8603] = { name = "Aal", kills = 1, sightings = 1, maps = {} }
+    local filters = ns.db.filters
+    local previousKind = filters.bestiary
+    filters.bestiary = "mob"
+
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.BestiaryBrowser.Build(host)
+    local function position(creatureID)
+        for index, row in ipairs(view.scroll.data) do
+            if row.creatureID == creatureID then
+                return index, row.value
+            end
+        end
+    end
+
+    mock.MenuItem(ns.L["Sort"], "average_money").setSelected("average_money")
+    local rich, richValue = position(8602)
+    local poor = position(8601)
+    local none, noneValue = position(8603)
+    helpers.assertTrue(rich < poor and poor < none, "highest average first, no money last")
+    helpers.assertEqual(richValue, "20c", "list shows the average")
+    helpers.assertEqual(noneValue, "-")
+    helpers.assertEqual(filters.bestiarySort, "average_money", "sorting is saved")
+
+    mock.MenuItem(ns.L["Status"], "money").setSelected("money")
+    helpers.assertEqual(position(8603), nil, "filter hides creatures without money")
+    helpers.assertTrue(position(8601) ~= nil, "creature with money stays")
+
+    mock.MenuItem(ns.L["Status"], "all").setSelected("all")
+    mock.MenuItem(ns.L["Sort"], "name").setSelected("name")
+    helpers.assertTrue(position(8603) < position(8601), "back to names")
+
+    for creatureID = 8601, 8603 do
+        mobs[creatureID] = nil
+    end
+    filters.bestiary = previousKind
+    host:Hide()
+    ns.DataChanged()
+end)
+
+helpers.test("Creature details show aligned facts and short dates", function()
+    local detail = ns.Modules.BestiaryDetail.Build(frame)
+    local now = time()
+    detail:SetEntry({
+        kind = "mob",
+        id = 1,
+        levelMin = 7,
+        levelMax = 8,
+        classification = "normal",
+        money = 7,
+        moneyKills = 2,
+        firstSeen = 86400,
+        lastSeen = now,
+        lastSeenBy = "Anna Muster",
+    })
+
+    local facts, history = detail.facts.rows, detail.history.rows
+    helpers.assertEqual(facts[1].label:GetText(), "Stufe")
+    helpers.assertEqual(facts[1].value:GetText(), "7-8")
+    helpers.assertEqual(facts[3].value:GetText(), "7c", "coins")
+    helpers.assertEqual(facts[4].value:GetText(), "4c", "average per kill")
+    helpers.assertEqual(history[1].value:GetText(), date("%Y-%m-%d %H:%M", 86400), "old dates stay complete")
+    local lastSeen = history[2].value:GetText()
+    helpers.assertTrue(lastSeen:find("Heute " .. date("%H:%M", now), 1, true) == 1, "today by name")
+    helpers.assertTrue(lastSeen:find("Anna Muster", 1, true) ~= nil, "character")
+
+    detail:SetEntry({ kind = "npc", id = 2, firstSeen = now })
+    helpers.assertEqual(facts[3].value:GetText(), "", "unused rows are cleared")
+    detail.panel:Hide()
+end)
+
+local function rowIn(list, key)
+    for _, row in ipairs(list.data) do
+        if row.key == key then
+            return row
+        end
+    end
+
+    return nil
+end
+
+helpers.test("Places are stored once and refined by precise ones", function()
+    local Locations = ns.Services.Locations
+    local record = {}
+    Locations.Add(record, { mapID = 1, x = 450, y = 670 }, false)
+    Locations.Add(record, { mapID = 1, x = 455, y = 675 }, false)
+    helpers.assertEqual(record.spots, "1:450:670", "a known place is not added again")
+    Locations.Add(record, { mapID = 1, x = 455, y = 675 }, true)
+    helpers.assertEqual(record.spots, "1:455:675", "a precise spot replaces the rough one")
+    Locations.Add(record, { mapID = 2, x = 455, y = 675 }, false)
+    helpers.assertEqual(#Locations.Decode(record.spots), 2, "another map is another place")
+    helpers.assertEqual(Locations.Format({ x = 455, y = 675 }), "45.5, 67.5")
+
+    for index = 1, 30 do
+        Locations.Add(record, { mapID = 3, x = index * 30, y = 10 }, true)
+    end
+    helpers.assertEqual(#Locations.Decode(record.spots), 20, "the list is limited")
+
+    mock.playerPosition = nil
+    helpers.assertEqual(Locations.Here(), nil, "no position in a dungeon")
+    mock.playerPosition = { 0.451, 0.672 }
+end)
+
+helpers.test("Places open the world map with pins and set waypoints", function()
+    ns.UI.Book:Open("bestiary")
+    local spots = {
+        { mapID = 1, x = 100, y = 200, label = "Eber" },
+        { mapID = 1, x = 300, y = 400, label = "Eber" },
+        { mapID = 2, x = 500, y = 500, label = "Eber" },
+    }
+
+    local function visiblePins()
+        local pins = {}
+        for _, child in ipairs(mock.mapCanvas.__children) do
+            if child:IsShown() then
+                pins[#pins + 1] = child
+            end
+        end
+        return pins
+    end
+
+    mock.inCombat = true
+    ns.UI.MapPins.Show(spots)
+    helpers.assertFalse(WorldMapFrame:IsShown(), "no map during combat")
+    mock.inCombat = false
+
+    ns.UI.MapPins.Show(spots, spots[2])
+    helpers.assertEqual(mock.worldMapID, 1, "map of the chosen place")
+    helpers.assertFalse(ns.UI.Book:IsOpen(), "the book steps aside")
+    local pins = visiblePins()
+    helpers.assertEqual(#pins, 2, "only pins of the shown map")
+    helpers.assertEqual(pins[1].spot, spots[1])
+    pins[1].__scripts.OnClick(pins[1])
+    helpers.assertEqual(mock.waypoint.x, 0.1, "a pin sets the waypoint")
+    helpers.assertEqual(mock.waypointTracked, true)
+
+    mock.worldMapID = 2
+    mock.hooks.OnMapChanged()
+    helpers.assertEqual(#visiblePins(), 1, "pins follow the map")
+
+    WorldMapFrame:Hide()
+    helpers.assertTrue(ns.UI.Book:IsOpen(), "the book returns")
+    helpers.assertEqual(#visiblePins(), 0, "pins are gone")
+    WorldMapFrame:Show()
+    helpers.assertTrue(ns.UI.Book:IsOpen(), "opening the map by hand changes nothing")
+    WorldMapFrame:Hide()
+
+    helpers.assertFalse(ns.Services.Locations.SetWaypoint({ mapID = 99, x = 1, y = 1 }), "map without waypoints")
+end)
+
+helpers.test("Loot is valued per kill and sorts the bestiary", function()
+    local Bestiary = ns.Services.Bestiary
+    mock.items[8701] = { name = "Eberzahn", link = "|Hitem:8701|h[Eberzahn]|h", quality = 1, sellPrice = 25 }
+    for corpse = 1, 2 do
+        mock.SetLoot({
+            {
+                link = mock.items[8701].link,
+                name = "Eberzahn",
+                quality = 1,
+                sources = { "Creature-0-1-0-0-8700-000000870" .. corpse, corpse },
+            },
+        })
+        mock.Fire("LOOT_OPENED")
+    end
+    mock.SetLoot({})
+    mock.RunTimers()
+
+    local mob = Bestiary.Find(8700)
+    helpers.assertEqual(mob.lootValue, 75, "three items of 25 copper")
+    helpers.assertEqual(Bestiary.AverageLootValue(mob), 38, "two kills")
+    helpers.assertEqual(Bestiary.TotalValue(mob), 38, "without money")
+    helpers.assertEqual(mob.spots, "1:451:672", "looted here")
+    mob.money, mob.moneyKills = 20, 2
+    helpers.assertEqual(Bestiary.TotalValue(mob), 48, "money and loot")
+
+    local previous = ns.db.filters.bestiarySort
+    ns.db.filters.bestiarySort = "total_value"
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.BestiaryBrowser.Build(host)
+    view:Reveal(8700)
+    helpers.assertEqual(view.scroll.data[1].value, "48c", "most valuable first")
+    local facts = {}
+    for _, row in ipairs(view.detail.facts.rows) do
+        facts[row.label:GetText()] = row.value:GetText()
+    end
+    helpers.assertEqual(facts["Beute pro Kill"], "38c")
+    helpers.assertEqual(facts["Gesamt pro Kill"], "48c")
+    helpers.assertEqual(rowIn(view.detail.links, "spot:1").value, "45.1, 67.2", "place in the detail view")
+    helpers.assertTrue(view.detail.buttons.map.__enabled, "map button")
+
+    ns.db.filters.bestiarySort = previous
+    host:Hide()
+end)
+
+helpers.test("The back button returns to the previous entries", function()
+    local Book = ns.UI.Book
+    ns.itemsDB.items[8701] = ns.itemsDB.items[8701] or { n = "Eberzahn", f = 1, s = 1 }
+    Book:Open("bestiary")
+    local back = mock.FindButtonByText(frame, "Zurück")
+    helpers.assertEqual(back.__enabled, false, "nothing to go back to")
+
+    Book:Select("bestiary", 8700)
+    Book:Select("compendium", 8701)
+    Book:Select("compendium")
+    helpers.assertEqual(back.__enabled, true)
+    Book:Select("notes")
+
+    back.__scripts.OnClick(back)
+    helpers.assertTrue(selected("item:8701"), "item again")
+    back.__scripts.OnClick(back)
+    helpers.assertTrue(selected("mob:8700"), "creature again")
+    back.__scripts.OnClick(back)
+    helpers.assertEqual(back.__enabled, false, "history is used up")
+    Book:Back()
+end)
+
+helpers.test("Offered, accepted and finished quests fill the quest tab", function()
+    local Quests = ns.Services.Quests
+    local previousGUID = UnitGUID
+    _G.UnitGUID = function(unit)
+        if unit == "questnpc" then
+            return "Creature-0-1-0-0-8800-0000000088"
+        end
+        return previousGUID(unit)
+    end
+
+    local previousQuest = mock.quest
+    mock.quest = { questID = 880, title = "Eberplage", choices = {}, rewards = {} }
+    mock.Fire("QUEST_DETAIL", 0)
+    helpers.assertEqual(Quests.Title(880), "Eberplage")
+    helpers.assertEqual(Quests.Get(880).g, 8800, "starter")
+    helpers.assertEqual(Quests.Status(880), "open", "offered only")
+
+    mock.activeQuests[880] = true
+    mock.questLog = {
+        {
+            questID = 880,
+            title = "Eberplage",
+            level = 7,
+            objectives = { { type = "item", text = "0/3 Eberzahn", numRequired = 3 } },
+        },
+    }
+    mock.Fire("QUEST_ACCEPTED", 880)
+    mock.Fire("QUEST_LOG_UPDATE")
+    mock.RunTimers()
+    helpers.assertEqual(Quests.Status(880), "active")
+    helpers.assertEqual(Quests.Get(880).l, 7, "level from the log")
+
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.QuestsBrowser.Build(host)
+    view:Reveal(880)
+    local links = view.detail.links
+    helpers.assertEqual(view.detail.facts.rows[1].value:GetText(), "Aktiv")
+    helpers.assertEqual(rowIn(links, "creature:8800").target, 8800, "starter opens the creature")
+    helpers.assertEqual(rowIn(links, "objective:1").value, "x3")
+    helpers.assertEqual(rowIn(links, "item:8701").value, "x3", "needed item from the compendium")
+    helpers.assertTrue(rowIn(links, "spot:1") ~= nil, "place of the starter")
+
+    mock.quest.rewards = { { name = "Eberzahn", count = 2, quality = 1, itemID = 8701 } }
+    mock.Fire("QUEST_COMPLETE")
+    mock.Fire("QUEST_TURNED_IN", 880)
+    mock.activeQuests[880] = nil
+    mock.questLog = {}
+    mock.RunTimers()
+    helpers.assertEqual(Quests.Status(880), "done")
+    helpers.assertEqual(Quests.Get(880).e, 8800, "ender")
+    view:Refresh()
+    helpers.assertTrue(rowIn(links, "group:questdetail:rewards") ~= nil, "rewards")
+
+    for _, group in ipairs({ "zone", "status" }) do
+        ns.db.filters.questsGroup = group
+        local grouped = ns.Modules.QuestsBrowser.Build(CreateFrame("Frame", nil, host))
+        grouped:Rebuild()
+        helpers.assertTrue(grouped.scroll.data[1].header, "grouped by " .. group)
+    end
+    ns.db.filters.questsGroup = "none"
+
+    local bestiary = ns.Modules.BestiaryDetail.Build(host)
+    bestiary:SetEntry({ kind = "npc", id = 8800, name = "Waldwolf" })
+    helpers.assertEqual(rowIn(bestiary.links, "quest:880").text, "Eberplage", "creature lists its quest")
+
+    _G.UnitGUID = previousGUID
+    mock.quest = previousQuest
+    host:Hide()
+end)
+
+helpers.test("The search covers every tab", function()
+    ns.Services.Notes.Create({ title = "Wo der Eber wohnt" })
+    ns.UI.Book:Select("search")
+    local host = CreateFrame("Frame", nil, frame)
+    local page = ns.Modules.SearchPage.Build(host)
+
+    page:SetQuery("e")
+    helpers.assertEqual(#page.results.data, 0, "too short")
+    local clear = page.search.clear
+    helpers.assertTrue(clear:IsShown(), "text can be cleared")
+    clear.__scripts.OnClick(clear)
+    helpers.assertEqual(page.search:GetText(), "", "search cleared")
+    helpers.assertFalse(clear:IsShown(), "nothing left to clear")
+    page:SetQuery("eber")
+    local results = page.results
+    helpers.assertTrue(rowIn(results, "group:search:notes") ~= nil, "notes")
+    helpers.assertEqual(rowIn(results, "item:8701").moduleID, "compendium")
+    helpers.assertEqual(rowIn(results, "quest:880").moduleID, "quests")
+    page:SetQuery("waldwolf")
+    helpers.assertTrue(rowIn(results, "creature:8800") ~= nil, "creatures")
+    page:SetQuery("test mount")
+    helpers.assertTrue(rowIn(results, "collection:mount:1") ~= nil, "collection")
+    page:SetQuery("friedens")
+    helpers.assertTrue(rowIn(results, "recipe:9001") ~= nil, "recipes")
+
+    for index = 1, 60 do
+        ns.itemsDB.items[880000 + index] = { n = "Massenware " .. index, f = 1, s = 1 }
+    end
+    page:SetQuery("massenware")
+    helpers.assertEqual(#results.data, 51, "long groups are cut")
+    helpers.assertTrue(results.data[1].text:find("60", 1, true) ~= nil, "but keep their count")
+    for index = 1, 60 do
+        ns.itemsDB.items[880000 + index] = nil
+    end
+
+    page:SetQuery("eber")
+    results.onSelect(rowIn(results, "quest:880"))
+    helpers.assertTrue(selected("quest:880"), "a result opens its tab")
+    host:Hide()
+end)
+
+helpers.test("Notes can be linked to a record and unlinked", function()
+    local Notes = ns.Services.Notes
+    ns.UI.Book:Open("quests")
+    ns.UI.Book:Select("quests", 880)
+    local host = CreateFrame("Frame", nil, frame)
+    local detail = ns.Modules.QuestsDetail.Build(host)
+    detail:SetQuest(880)
+    detail.buttons.note.__scripts.OnClick(detail.buttons.note)
+
+    local noteID = Notes.ForRecord("quests", 880)[1]
+    helpers.assertEqual(Notes.Get(noteID).title, "Eberplage", "title of the record")
+    helpers.assertTrue(selected("note:" .. noteID), "the note opens")
+    detail:SetQuest(880)
+    helpers.assertEqual(rowIn(detail.links, "note:" .. noteID).target, noteID, "the record lists the note")
+
+    local editor = ns.Modules.NotesEditor.Build(host)
+    editor:SetNote(noteID)
+    helpers.assertTrue(editor.link:IsShown(), "linked record")
+    editor.link.__scripts.OnClick(editor.link)
+    helpers.assertTrue(selected("quest:880"), "the link opens the record")
+    editor.unlinkButton.__scripts.OnClick(editor.unlinkButton)
+    helpers.assertFalse(editor.link:IsShown(), "unlinked")
+    helpers.assertEqual(#Notes.ForRecord("quests", 880), 0)
+
+    Notes.Delete(noteID)
+    host:Hide()
+    mock.RunTimers()
 end)
 
 helpers.test("Options panel registers with Settings and toggles options", function()
@@ -904,7 +1563,7 @@ helpers.test("The library lists an opened writing and shows its pages", function
     local body
     for index = 1, #mock.frames do
         local widget = mock.frames[index]
-        if rawget(widget, "__template") == "InputScrollFrameTemplate" then
+        if rawget(widget, "__template") == "InputScrollFrameTemplate" and widget.EditBox:GetText() ~= "" then
             body = widget
         end
     end

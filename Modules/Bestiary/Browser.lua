@@ -22,6 +22,13 @@ local statusDefinitions = {
     { id = "killed", label = "Killed" },
     { id = "unkilled", label = "Not killed" },
     { id = "loot", label = "With loot" },
+    { id = "money", label = "With money" },
+}
+
+local sortDefinitions = {
+    { id = "name", label = "A-Z" },
+    { id = "average_money", label = "Average money per kill" },
+    { id = "total_value", label = "Total value per kill" },
 }
 
 local groupDefinitions = {
@@ -50,6 +57,8 @@ local function matchesStatus(entry, status)
         return (entry.kills or 0) == 0
     elseif status == "loot" then
         return entry.loot ~= nil and entry.loot ~= ""
+    elseif status == "money" then
+        return entry.money ~= nil
     end
 
     return true
@@ -72,6 +81,7 @@ function BestiaryBrowser.Build(parent)
     local object = { selectedID = nil }
     local filter = (ns.db and ns.db.filters.bestiary) or "mob"
     local status = (ns.db and ns.db.filters.bestiaryStatus) or "all"
+    local sortMode = definitionFor(sortDefinitions, ns.db and ns.db.filters.bestiarySort, 1).id
     local grouping = (ns.db and ns.db.filters.bestiaryGroup) or "none"
 
     local listPanel = Theme.CreatePanel(parent)
@@ -101,6 +111,20 @@ function BestiaryBrowser.Build(parent)
                     status = id
                     if ns.db then
                         ns.db.filters.bestiaryStatus = id
+                    end
+                    object:Rebuild()
+                end,
+            },
+            {
+                title = L["Sort"],
+                items = sortDefinitions,
+                getValue = function()
+                    return sortMode
+                end,
+                setValue = function(id)
+                    sortMode = id
+                    if ns.db then
+                        ns.db.filters.bestiarySort = id
                     end
                     object:Rebuild()
                 end,
@@ -169,6 +193,7 @@ function BestiaryBrowser.Build(parent)
     scroll.scroll:SetPoint("TOPLEFT", firstButton, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
     scroll:SetEmptyText(L["No entries"])
+    bar:AttachList(scroll)
 
     -- Detail pane expects the creature id next to the stored record.
     local function detailEntry(kind, creatureID, entry)
@@ -186,6 +211,11 @@ function BestiaryBrowser.Build(parent)
             lastKillBy = entry.lastKillBy,
             maps = entry.maps,
             loot = entry.loot,
+            money = entry.money,
+            moneyKills = entry.moneyKills,
+            lootValue = entry.lootValue,
+            valueKills = entry.valueKills,
+            spots = entry.spots,
             vendor = entry.vendor,
             levelMin = entry.levelMin,
             levelMax = entry.levelMax,
@@ -195,7 +225,12 @@ function BestiaryBrowser.Build(parent)
 
     local function creatureRow(definition, creatureID, entry, displayName)
         local value
-        if definition.id == "mob" then
+        local valueOf = definition.id == "mob" and Bestiary.valueOf[sortMode]
+        if valueOf then
+            -- Show what the list is sorted by.
+            local perKill = valueOf(entry)
+            value = perKill and C_CurrencyInfo.GetCoinTextureString(perKill, 12) or "-"
+        elseif definition.id == "mob" then
             value = ("%d / %d"):format(entry.kills or 0, entry.sightings or 0)
         elseif definition.id == "vendor" then
             value = #Vendor.Stock(entry.vendor.stock)
@@ -216,7 +251,7 @@ function BestiaryBrowser.Build(parent)
     local function appendVendorGroups(data, definition, needle)
         local groups = {}
         local groupNames = {}
-        Bestiary.SortedIDs(definition.store, idBuffer)
+        Bestiary.SortedIDs(definition.store, idBuffer, sortMode)
 
         for index = 1, #idBuffer do
             local creatureID = idBuffer[index]
@@ -257,7 +292,7 @@ function BestiaryBrowser.Build(parent)
     local function appendGrouped(data, definition, needle)
         local groups = {}
         local ordered = {}
-        Bestiary.SortedIDs(definition.store, idBuffer)
+        Bestiary.SortedIDs(definition.store, idBuffer, sortMode)
 
         for index = 1, #idBuffer do
             local creatureID = idBuffer[index]
@@ -284,7 +319,7 @@ function BestiaryBrowser.Build(parent)
     end
 
     local function appendEntries(data, definition, needle)
-        Bestiary.SortedIDs(definition.store, idBuffer)
+        Bestiary.SortedIDs(definition.store, idBuffer, sortMode)
 
         for index = 1, #idBuffer do
             local creatureID = idBuffer[index]

@@ -136,6 +136,10 @@ function Widget:GetCenter()
     return self.__width / 2, self.__height / 2
 end
 
+function Widget:SetScale(scale)
+    self.__scale = scale
+end
+
 function Widget:GetEffectiveScale()
     return 1
 end
@@ -646,9 +650,24 @@ function mock.Install()
         local loot = mock.lootSlots[slot]
         return loot and loot.link or nil
     end
+    _G.GetLootSlotType = function(slot)
+        return mock.lootSlots[slot].money and 2 or 1
+    end
+    mock.money = 1000
+    _G.GetMoney = function()
+        return mock.money
+    end
     _G.GetLootSlotInfo = function(slot)
         local loot = mock.lootSlots[slot]
-        return "Interface\\Icons\\INV_Misc_QuestionMark", loot.name, 1, nil, loot.quality, false, false
+        return "Interface\\Icons\\INV_Misc_QuestionMark",
+            loot.name,
+            1,
+            nil,
+            loot.quality,
+            false,
+            loot.isQuestItem or false,
+            loot.questID,
+            loot.isActive
     end
     _G.GetLootSourceInfo = function(slot)
         return unpack(mock.lootSlots[slot].sources)
@@ -703,12 +722,63 @@ function mock.Install()
         GetMapInfo = function(mapID)
             return { mapID = mapID, name = "Elwynn Forest" }
         end,
+        GetPlayerMapPosition = function()
+            local position = mock.playerPosition
+            return position
+                    and {
+                        GetXY = function()
+                            return position[1], position[2]
+                        end,
+                    }
+                or nil
+        end,
+        CanSetUserWaypointOnMap = function(mapID)
+            return mapID ~= 99
+        end,
+        SetUserWaypoint = function(point)
+            mock.waypoint = point
+        end,
+        OpenWorldMap = function(mapID)
+            mock.worldMapID = mapID
+            WorldMapFrame:Show()
+            mock.hooks.OnMapChanged()
+        end,
     }
+    mock.playerPosition = { 0.451, 0.672 }
+    _G.UiMapPoint = {
+        CreateFromCoordinates = function(mapID, x, y)
+            return { uiMapID = mapID, x = x, y = y }
+        end,
+    }
+    _G.C_SuperTrack = {
+        SetSuperTrackedUserWaypoint = function(tracked)
+            mock.waypointTracked = tracked
+        end,
+    }
+    _G.InCombatLockdown = function()
+        return mock.inCombat == true
+    end
+
+    _G.WorldMapFrame = newWidget("Frame", "WorldMapFrame")
+    local canvas = newWidget("Frame", nil, WorldMapFrame)
+    canvas:SetSize(1000, 500)
+    WorldMapFrame.GetCanvas = function()
+        return canvas
+    end
+    WorldMapFrame.GetCanvasScale = function()
+        return 0.5
+    end
+    WorldMapFrame.GetMapID = function()
+        return mock.worldMapID
+    end
+    mock.mapCanvas = canvas
+    WorldMapFrame:Hide()
 
     local items = {
         [12345] = { name = "Test Item", link = "|cff0070dd|Hitem:12345|h[Test Item]|h|r", quality = 3 },
         [777] = { name = "Test Toy", link = "|cff0070dd|Hitem:777|h[Test Toy]|h|r", quality = 3 },
     }
+    mock.items = items
 
     _G.C_Item = {
         GetItemInfo = function(itemID)
@@ -726,7 +796,8 @@ function mock.Install()
                 "Junk",
                 1,
                 "",
-                "Interface\\Icons\\INV_Misc_QuestionMark"
+                "Interface\\Icons\\INV_Misc_QuestionMark",
+                item.sellPrice or 0
         end,
         RequestLoadItemDataByID = function(itemID)
             mock.requestedItems = mock.requestedItems or {}
@@ -736,7 +807,7 @@ function mock.Install()
             return 2
         end,
         GetItemInfoInstant = function(itemID)
-            return itemID, "Miscellaneous", "Junk", "", 5000 + itemID, 15, 0
+            return itemID, "Miscellaneous", "Junk", "", 5000 + itemID, mock.itemClasses[itemID] or 15, 0
         end,
     }
 
@@ -750,9 +821,15 @@ function mock.Install()
     }
 
     mock.merchantStock = merchantStock
+    mock.itemClasses = {}
     _G.GetMerchantNumItems = function()
         return #merchantStock
     end
+    _G.C_CurrencyInfo = {
+        GetCoinTextureString = function(copper)
+            return copper .. "c"
+        end,
+    }
     _G.C_MerchantFrame = {
         GetItemInfo = function(index)
             return merchantStock[index]
@@ -790,8 +867,41 @@ function mock.Install()
     _G.GetNumQuestRewards = function()
         return #mock.quest.rewards
     end
+    _G.GetNumQuestItems = function()
+        return #(mock.quest.required or {})
+    end
+    mock.questLog = {}
+    mock.activeQuests = {}
+    mock.completedQuests = {}
+    _G.GetTitleText = function()
+        return mock.quest.title or ""
+    end
+    _G.C_QuestLog = {
+        IsOnQuest = function(questID)
+            return mock.activeQuests[questID] == true
+        end,
+        IsQuestFlaggedCompleted = function(questID)
+            return mock.completedQuests[questID] == true
+        end,
+        GetTitleForQuestID = function()
+            return nil
+        end,
+        GetNumQuestLogEntries = function()
+            return #mock.questLog, #mock.questLog
+        end,
+        GetInfo = function(index)
+            return mock.questLog[index]
+        end,
+        GetQuestObjectives = function(questID)
+            for _, quest in ipairs(mock.questLog) do
+                if quest.questID == questID then
+                    return quest.objectives
+                end
+            end
+        end,
+    }
     _G.GetQuestItemInfo = function(kind, index)
-        local list = kind == "choice" and mock.quest.choices or mock.quest.rewards
+        local list = mock.quest[kind == "choice" and "choices" or kind == "required" and "required" or "rewards"]
         local item = list[index]
         if not item then
             return nil
@@ -804,7 +914,10 @@ function mock.Install()
     end
     _G.GetQuestReward = function() end
     mock.hooks = {}
-    _G.hooksecurefunc = function(name, fn)
+    _G.hooksecurefunc = function(owner, name, fn)
+        if type(owner) == "string" then
+            owner, name, fn = _G, owner, name
+        end
         mock.hooks[name] = fn
     end
 
@@ -855,6 +968,8 @@ function mock.Install()
     }
 
     _G.Enum = {
+        LootSlotType = { None = 0, Item = 1, Money = 2, Currency = 3 },
+        ItemClass = { Questitem = 12 },
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },
     }
 

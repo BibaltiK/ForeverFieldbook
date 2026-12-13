@@ -32,15 +32,18 @@ ns.Services = {
     Books = {},
     BooksSpoken = {},
     Items = {},
+    Locations = {},
     Loot = {},
     LootCodec = {},
     Vendor = {},
+    QuestItems = {},
     Quests = {},
     Recipes = {},
 }
 ns.UI = {
     Theme = {},
     Book = {},
+    MapPins = {},
     Options = {},
 }
 ns.Widgets = {}

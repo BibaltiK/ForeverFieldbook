@@ -25,6 +25,7 @@ function Notes.Create(fields)
         title = fields.title or "",
         body = fields.body or "",
         tags = fields.tags or {},
+        link = fields.link,
         created = now,
         updated = now,
     }
@@ -55,6 +56,49 @@ function Notes.Update(noteID, fields)
 
     ns.DataChanged()
     return true
+end
+
+-- A linked note belongs to a record of another tab. The link is stored as
+-- "moduleID:target".
+function Notes.LinkKey(moduleID, target)
+    return moduleID .. ":" .. tostring(target)
+end
+
+-- Returns the module id and the record id of a link. Record ids are numbers
+-- except in the collection and the library.
+function Notes.ParseLink(link)
+    if type(link) ~= "string" then
+        return nil
+    end
+
+    local moduleID, target = link:match("^(%a+):(.+)$")
+    if moduleID ~= "collection" and moduleID ~= "books" then
+        target = tonumber(target)
+    end
+
+    return moduleID, target
+end
+
+function Notes.Unlink(noteID)
+    local note = Notes.Get(noteID)
+    if note and note.link then
+        note.link = nil
+        ns.DataChanged()
+    end
+end
+
+-- Ids of the notes that belong to a record, oldest first.
+function Notes.ForRecord(moduleID, target)
+    local out = {}
+    local link = Notes.LinkKey(moduleID, target)
+    for noteID, note in pairs(store() or {}) do
+        if note.link == link then
+            out[#out + 1] = noteID
+        end
+    end
+
+    table.sort(out)
+    return out
 end
 
 function Notes.Delete(noteID)

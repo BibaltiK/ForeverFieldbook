@@ -5,7 +5,11 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Bestiary = ns.Services.Bestiary
 local Items = ns.Services.Items
+local QuestItems = ns.Services.QuestItems
 local LootCodec = ns.Services.LootCodec
+local Locations = ns.Services.Locations
+local Quests = ns.Services.Quests
+local LinkRows = ns.Widgets.LinkRows
 local Vendor = ns.Services.Vendor
 
 local BestiaryDetail = {}
@@ -32,16 +36,19 @@ local function lootRows(loot, kills)
     local rows = {}
     for itemID, drops in pairs(LootCodec.Decode(loot)) do
         local item = Items.Get(itemID)
-        rows[#rows + 1] = {
+        local questKind = QuestItems.Kind(itemID)
+        local row = {
             key = "loot:" .. itemID,
             itemID = itemID,
             moduleID = "compendium",
             target = item and itemID,
             text = (item and item.n) or (L["Item #%d"]):format(itemID),
             icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
-            value = kills > 0 and string.format("%.1f%%", drops / kills * 100) or "",
+            questKind = questKind,
             drops = drops,
         }
+        ns.Widgets.SetDropChance(row, drops, kills, questKind == "item")
+        rows[#rows + 1] = row
     end
 
     table.sort(rows, function(left, right)
@@ -65,35 +72,79 @@ local RARITY_LABELS = {
     minus = "Minor",
 }
 
+local CHARACTER_COLOR = ("|cff%02x%02x%02x"):format(
+    math.floor(Theme.colors.muted[1] * 255),
+    math.floor(Theme.colors.muted[2] * 255),
+    math.floor(Theme.colors.muted[3] * 255)
+)
+
 -- Appends the character that made the record when it is known.
-local function byLine(withoutName, withName, timestamp, character)
-    local time = ns.Util.FormatTime(timestamp)
+local function recordText(timestamp, character)
+    local text = ns.Util.FormatRecentTime(timestamp)
     if character then
-        return withName:format(time, character)
+        text = text .. "   " .. CHARACTER_COLOR .. character .. "|r"
     end
 
-    return withoutName:format(time)
+    return text
 end
 
-local function levelLine(entry)
+local function levelText(entry)
     if not entry.levelMin then
-        return L["Level unknown"]
+        return "?"
+    elseif entry.levelMin == entry.levelMax then
+        return tostring(entry.levelMin)
     end
 
-    if entry.levelMin == entry.levelMax then
-        return (L["Level %d"]):format(entry.levelMin)
-    end
-
-    return (L["Level %d-%d"]):format(entry.levelMin, entry.levelMax)
+    return entry.levelMin .. "-" .. entry.levelMax
 end
 
-local function rarityLine(classification)
+local function rarityText(classification)
     local label = RARITY_LABELS[classification]
-    if not label then
-        return L["Rarity unknown"]
+    return label and L[label] or "?"
+end
+
+local function addCoins(facts, label, copper)
+    if copper then
+        facts[#facts + 1] = { label, C_CurrencyInfo.GetCoinTextureString(copper, 12) }
+    end
+end
+
+local function creatureFacts(entry)
+    local facts = {
+        { L["Level"], levelText(entry) },
+        { L["Rarity"], rarityText(entry.classification) },
+    }
+    if entry.vendor then
+        facts[#facts + 1] = { L["Merchant"], Vendor.ClassName(entry.vendor.class) or L["General merchant"] }
+    end
+    addCoins(facts, L["Money looted"], entry.money)
+    addCoins(facts, L["Avg. per kill"], Bestiary.AverageMoney(entry))
+
+    local lootValue = Bestiary.AverageLootValue(entry)
+    if lootValue then
+        addCoins(facts, L["Loot per kill"], lootValue)
+        addCoins(facts, L["Total per kill"], Bestiary.TotalValue(entry))
     end
 
-    return (L["Rarity: %s"]):format(L[label])
+    return facts
+end
+
+local function historyFacts(entry)
+    local facts = {}
+    if entry.firstSeen then
+        facts[#facts + 1] = { L["First seen"], recordText(entry.firstSeen, entry.firstSeenBy) }
+    end
+    if entry.lastSeen then
+        facts[#facts + 1] = { L["Last seen"], recordText(entry.lastSeen, entry.lastSeenBy) }
+    end
+    if entry.lastKill then
+        facts[#facts + 1] = { L["Last kill"], recordText(entry.lastKill, entry.lastKillBy) }
+    end
+    if ns.db and ns.db.options.showIDs then
+        facts[#facts + 1] = { "ID", tostring(entry.id) }
+    end
+
+    return facts
 end
 
 local function vendorRows(vendor)
@@ -111,6 +162,7 @@ local function vendorRows(vendor)
             itemID = stock.itemID,
             moduleID = "compendium",
             target = item and stock.itemID,
+            questKind = QuestItems.Kind(stock.itemID),
             text = name,
             icon = ns.Compat.ItemIcon(stock.itemID) or Constants.icons.item,
             value = Vendor.FormatPrice(stock.price),
@@ -121,6 +173,21 @@ local function vendorRows(vendor)
     return rows
 end
 
+local function detailGroups(entry, spots)
+    local groups = {}
+    if entry.kind == "mob" then
+        LinkRows.AddGroup(groups, "loot", L["Loot: %d"], lootRows(entry.loot, entry.kills or 0))
+    elseif entry.vendor then
+        LinkRows.AddGroup(groups, "stock", L["Stock: %d"], vendorRows(entry.vendor))
+    end
+    LinkRows.AddGroup(groups, "starts", L["Starts quests: %d"], LinkRows.Quests(Quests.OfCreature(entry.id, "g")))
+    LinkRows.AddGroup(groups, "ends", L["Ends quests: %d"], LinkRows.Quests(Quests.OfCreature(entry.id, "e")))
+    LinkRows.AddGroup(groups, "locations", L["Locations: %d"], LinkRows.Locations(spots))
+    LinkRows.AddGroup(groups, "notes", L["Notes: %d"], LinkRows.Notes("bestiary", entry.id))
+
+    return groups
+end
+
 function BestiaryDetail.Build(parent)
     local object = {}
 
@@ -129,7 +196,7 @@ function BestiaryDetail.Build(parent)
     panel:SetPoint("BOTTOMRIGHT")
 
     local model = CreateFrame("PlayerModel", nil, panel)
-    model:SetSize(140, 180)
+    model:SetSize(140, 170)
     model:SetPoint("TOPLEFT", 16, -16)
     model:SetCamDistanceScale(1.7)
     model:SetPortraitZoom(1)
@@ -145,45 +212,52 @@ function BestiaryDetail.Build(parent)
     status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     status:SetJustifyH("LEFT")
 
-    local dates = Theme.CreateText(panel, "GameFontHighlightSmall", "")
-    dates:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
-    dates:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    dates:SetJustifyH("LEFT")
-    dates:SetJustifyV("TOP")
+    local facts = ns.Widgets.CreateFactList(panel, 96)
+    facts.frame:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
+    facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+
+    -- The dates need the full width, so they follow below the model.
+    local history = ns.Widgets.CreateFactList(panel, 100)
+    history.frame:SetPoint("TOPLEFT", model, "BOTTOMLEFT", 0, -12)
+    history.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
 
     local zones = Theme.CreateMutedText(panel, "")
-    zones:SetPoint("TOPLEFT", model, "BOTTOMLEFT", 0, -16)
+    zones:SetPoint("TOPLEFT", history.frame, "BOTTOMLEFT", 0, -10)
     zones:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     zones:SetJustifyH("LEFT")
     zones:SetJustifyV("TOP")
 
-    local lootTitle = Theme.CreateText(panel, "GameFontNormal", L["Loot"])
-    lootTitle:SetPoint("TOPLEFT", zones, "BOTTOMLEFT", 0, -14)
-
-    local lootList = ns.Widgets.CreateLinkList(panel)
-    lootList.scroll:SetPoint("TOPLEFT", lootTitle, "BOTTOMLEFT", 0, -6)
-    lootList.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 50)
-    lootList:SetEmptyText(L["No loot recorded"])
+    -- Loot or stock, quests, places and notes, one group per kind.
+    local links = ns.Widgets.CreateLinkList(panel, function()
+        object:SetEntry(object.entry)
+    end)
+    links.scroll:SetPoint("TOPLEFT", zones, "BOTTOMLEFT", 0, -28)
+    links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 50)
+    links:SetEmptyText(L["No loot recorded"])
 
     local forget = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    forget:SetSize(120, 22)
+    forget:SetSize(100, 22)
     forget:SetPoint("BOTTOMLEFT", 16, 16)
     forget:SetText(L["Forget"])
+
+    local buttons = ns.Widgets.CreateRecordButtons(panel, "bestiary")
 
     local function showEmpty()
         model:Hide()
         name:SetText(L["No selection"])
         name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
         status:SetText("")
-        dates:SetText("")
+        facts:SetFacts({})
+        history:SetFacts({})
         zones:SetText("")
-        lootTitle:Hide()
-        lootList.scroll:Hide()
-        lootList:SetData({})
+        links.scroll:Hide()
+        links:SetData({})
+        buttons:SetRecord(nil)
         forget:Hide()
     end
 
     function object:SetEntry(entry)
+        local creatureChanged = not entry or not self.entry or self.entry.id ~= entry.id
         self.entry = entry
         if not entry then
             showEmpty()
@@ -200,28 +274,8 @@ function BestiaryDetail.Build(parent)
         end
         status:SetText(table.concat(statusLines, "   "))
 
-        local lines = {
-            levelLine(entry),
-            rarityLine(entry.classification),
-        }
-        local className = entry.vendor and Vendor.ClassName(entry.vendor.class)
-        if entry.vendor then
-            lines[#lines + 1] = (L["Merchant: %s"]):format(className or L["General merchant"])
-        end
-        if entry.firstSeen then
-            lines[#lines + 1] =
-                byLine(L["First seen: %s"], L["First seen: %s by %s"], entry.firstSeen, entry.firstSeenBy)
-        end
-        if entry.lastSeen then
-            lines[#lines + 1] = byLine(L["Last seen: %s"], L["Last seen: %s by %s"], entry.lastSeen, entry.lastSeenBy)
-        end
-        if entry.lastKill then
-            lines[#lines + 1] = byLine(L["Last kill: %s"], L["Last kill: %s by %s"], entry.lastKill, entry.lastKillBy)
-        end
-        if ns.db and ns.db.options.showIDs then
-            lines[#lines + 1] = "ID: " .. entry.id
-        end
-        dates:SetText(table.concat(lines, "\n"))
+        facts:SetFacts(creatureFacts(entry))
+        history:SetFacts(historyFacts(entry))
 
         local names = zoneList(entry)
         if #names > 0 then
@@ -230,17 +284,16 @@ function BestiaryDetail.Build(parent)
             zones:SetText((L["Zones: %d"]):format(0))
         end
 
-        local isMob = entry.kind == "mob"
-        local showStock = not isMob and entry.vendor ~= nil
-        lootTitle:SetText(showStock and L["Stock"] or L["Loot"])
-        lootTitle:SetShown(isMob or showStock)
-        lootList.scroll:SetShown(isMob or showStock)
-        if isMob then
-            lootList:SetData(lootRows(entry.loot, entry.kills or 0))
-        elseif showStock then
-            lootList:SetData(vendorRows(entry.vendor))
-        else
-            lootList:SetData({})
+        local spots = {}
+        Locations.Append(spots, entry, displayName)
+        buttons:SetRecord(entry.id, displayName, spots)
+
+        local data = {}
+        ns.Widgets.AppendGroups(data, detailGroups(entry, spots), "creature:")
+        links.scroll:SetShown(#data > 0 or entry.kind == "mob")
+        links:SetData(data)
+        if creatureChanged then
+            links:ScrollToTop()
         end
 
         forget:Show()
@@ -266,7 +319,10 @@ function BestiaryDetail.Build(parent)
 
     object.panel = panel
     object.model = model
-    object.lootList = lootList
+    object.links = links
+    object.buttons = buttons
+    object.facts = facts
+    object.history = history
     showEmpty()
 
     return object

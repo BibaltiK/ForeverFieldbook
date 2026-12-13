@@ -34,7 +34,7 @@ function NotesList.Build(parent, onSelect, onCreate)
         end,
     })
     search:SetPoint("TOPLEFT", 8, -8)
-    search:SetPoint("TOPRIGHT", -8, -8)
+    search:SetPoint("TOPRIGHT", -38, -8)
 
     local newButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     newButton:SetSize(110, 22)
@@ -88,6 +88,11 @@ function NotesList.Build(parent, onSelect, onCreate)
     scroll.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 36)
     scroll:SetEmptyText(L["No entries"])
 
+    local groupToggle = ns.Widgets.CreateGroupToggle(panel, scroll, function()
+        list:Refresh()
+    end)
+    groupToggle:SetPoint("TOPRIGHT", -8, -8)
+
     list.panel = panel
     list.search = search
     list.list = scroll
@@ -114,12 +119,7 @@ function NotesList.Build(parent, onSelect, onCreate)
             local noteID = sortBuffer[index]
             local note = Notes.Get(noteID)
             if note then
-                local matches = Search.Matches(note.title, needle) or Search.Matches(note.body, needle)
-                if not matches and note.tags then
-                    matches = Search.Matches(table.concat(note.tags, " "), needle)
-                end
-
-                if matches then
+                if Search.MatchesNote(note, needle) then
                     local row = noteRow(noteID, note)
                     if grouping == "tag" then
                         local key, title = Grouping.FirstTagGroup(note.tags)

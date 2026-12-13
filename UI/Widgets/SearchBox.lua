@@ -27,7 +27,7 @@ function Widgets.CreateSearchBox(parent, options)
 
     local edit = CreateFrame("EditBox", nil, search)
     edit:SetPoint("LEFT", icon, "RIGHT", 5, 0)
-    edit:SetPoint("RIGHT", search, "RIGHT", -7, 0)
+    edit:SetPoint("RIGHT", search, "RIGHT", -26, 0)
     edit:SetHeight(20)
     edit:SetAutoFocus(false)
     edit:SetFontObject("ChatFontNormal")
@@ -42,11 +42,40 @@ function Widgets.CreateSearchBox(parent, options)
     placeholder:SetWordWrap(false)
     search.placeholder = placeholder
 
+    local clear = CreateFrame("Button", nil, search)
+    clear:SetSize(20, 20)
+    clear:SetPoint("RIGHT", -4, 0)
+    clear:Hide()
+    search.clear = clear
+
+    local clearIcon = clear:CreateTexture(nil, "ARTWORK")
+    clearIcon:SetAtlas("common-search-clearbutton")
+    clearIcon:SetSize(10, 10)
+    clearIcon:SetPoint("CENTER")
+    clearIcon:SetAlpha(0.6)
+
+    clear:SetScript("OnEnter", function(self)
+        clearIcon:SetAlpha(1)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.L["Clear search"])
+        GameTooltip:Show()
+    end)
+    clear:SetScript("OnLeave", function()
+        clearIcon:SetAlpha(0.6)
+        GameTooltip:Hide()
+    end)
+    clear:SetScript("OnClick", function()
+        edit:SetText("")
+        edit:ClearFocus()
+        GameTooltip:Hide()
+    end)
+
     local scope = options.scope or tostring(search)
 
     local function notify()
         local text = edit:GetText() or ""
         placeholder:SetShown(text == "")
+        clear:SetShown(text ~= "")
         if options.onChanged then
             ns.Debounce("search:" .. scope, options.delay or 0.15, function()
                 options.onChanged(text)

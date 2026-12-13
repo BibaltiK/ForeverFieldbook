@@ -26,6 +26,9 @@ Constants.icons = {
     books = "Interface\\Icons\\INV_Misc_Book_11",
     item = "Interface\\Icons\\INV_Misc_Bag_08",
     recipe = "Interface\\Icons\\INV_Misc_Note_01",
+    quest = "Interface\\Icons\\INV_Misc_Note_02",
+    location = "Interface\\Icons\\INV_Misc_Map_01",
+    search = "Interface\\Icons\\INV_Misc_Spyglass_03",
 }
 
 Constants.layout = {

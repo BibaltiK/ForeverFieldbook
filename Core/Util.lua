@@ -76,6 +76,23 @@ function Util.FormatTime(timestamp, pattern)
     return date(pattern or "%Y-%m-%d %H:%M", timestamp)
 end
 
+-- Names today and yesterday instead of their date.
+function Util.FormatRecentTime(timestamp)
+    if not timestamp then
+        return ""
+    end
+
+    local now = time()
+    local day = date("%Y%m%d", timestamp)
+    if day == date("%Y%m%d", now) then
+        return ns.L["Today"] .. " " .. date("%H:%M", timestamp)
+    elseif day == date("%Y%m%d", now - 86400) then
+        return ns.L["Yesterday"] .. " " .. date("%H:%M", timestamp)
+    end
+
+    return Util.FormatTime(timestamp)
+end
+
 -- Lowercase and fold diacritics so search stays accent-insensitive. The pattern
 -- matches complete UTF-8 code points; FOLD only contains the accented ones.
 function Util.Normalize(text)

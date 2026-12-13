@@ -11,24 +11,39 @@ resolved through the addon namespace; no Ace3 or other libraries are bundled.
 
 The Fieldbook opens on the **Overview**: the three newest entries of every category,
 plus the five most seen creatures and the five most found items. Clicking an entry
-opens it in its tab.
+opens it in its tab. **Back** returns to the entry that was open before.
 
 Every list has a search box, a **Filter** dropdown and a **Group by** dropdown in
-the style of the client's list windows. Group headers collapse and expand; the
+the style of the client's list windows. Group headers collapse and expand, the
+**-** / **+** button does so for all groups of a list at once; the
 choice of grouping and filters is saved per account.
 
+- **Search** – finds notes, creatures, items, quests, recipes, writings and
+  collection entries in one list, grouped by tab.
 - **Notes** – create, edit, tag and search free-form notes. Notes are saved per
   character and auto-save while typing. Notes can be grouped by their first tag.
+  **Add note** in the detail view of a creature, item, quest or recipe creates a
+  note that is linked to it; the record lists its notes, and the note opens its
+  record.
 - **Collection** – mounts and battle pets are read from the client journals;
   items and toys can be tracked by ID or item link. Ownership is recalculated on
   demand instead of being stored in SavedVariables.
 - **Bestiary** – records target, mouseover and (optionally) nameplate creatures
   per character. Attackable creatures are listed as **Mobs** with kill count,
-  last kill, loot and zones; friendly creatures are listed as **NPCs** with
+  last kill, loot, looted money and zones, sortable by name, by average money or by
+  total value per kill (money plus the merchant value of the loot); friendly creatures are listed as **NPCs** with
   sightings only. A 3D model preview is shown in the detail pane. Merchant NPCs
   record their merchant type (the dominant item class of their stock) and their
   stock with sell prices; limited items are highlighted with the remaining
   amount. The **Merchants** filter groups merchants by their type.
+- **Places** – creatures and gathered items remember where they were met, up to
+  20 places each. The player's position is used, so a sighting is approximate;
+  looting, trading and quest windows make the place precise. A click on a place
+  or **Show on map** opens the world map with a pin for every place of the entry,
+  a right-click sets a waypoint. There are no coordinates in dungeons.
+- **Quests** – every offered or accepted quest of the active data mode with its
+  status, level, starter and ender, objectives, needed items, received rewards
+  and places. Quests that are already in the log are added without their starter.
 - **Library** – records every book and writing you open in the client. All pages
   are captured automatically (can be turned off), and complete writings are not
   paged through again on later visits. List, search the page text and read a
@@ -49,10 +64,16 @@ choice of grouping and filters is saved per account.
   you create them. Switching never deletes or changes data.
 - **Compendium** – account-wide list of every item that has dropped, been
   rewarded by a quest or been sold by a merchant, with total finds across all
-  characters. The detail view lists the merchants that sell the item with their
-  prices, the mobs that drop it with the highest drop chance first, the quests
-  that reward it and the recipes that need it in collapsible groups. Entries in
-  the detail views of the compendium, bestiary and recipes open their record.
+  characters. The detail view lists the merchants that sell the item by zone
+  with their prices, the mobs that drop it by zone with the highest drop chance
+  first, the quests that need or reward it and the recipes that need it in
+  collapsible groups. The color of a drop chance shows how reliable it is: red
+  below 15 drops, yellow from 15 (within about 50 %) and green from 60 (within
+  about 25 %). Entries in the detail views of the compendium, bestiary and
+  recipes open their record. Quest items, items that start a quest and ordinary
+  items needed for a quest are marked on their icon. Needed items are recognized
+  from the quest log by name and from the hand-in window, once they are in the
+  compendium.
 
 Quest rewards are counted when a turn-in is confirmed (`QUEST_TURNED_IN`). The
 chosen option is taken from the reward dialogue; fixed rewards are always
@@ -75,11 +96,14 @@ can be disabled under the options ("Show kills in tooltip").
 | --- | --- |
 | `/ff` | Toggle the Fieldbook |
 | `/ff dashboard` | Open the overview |
+| `/ff search` | Open the search |
 | `/ff notes` | Open the notes tab |
 | `/ff collection` | Open the collection tab |
 | `/ff bestiary` | Open the bestiary tab |
 | `/ff books` | Open the library tab |
 | `/ff compendium` | Open the compendium tab |
+| `/ff quests` | Open the quests tab |
+| `/ff recipes` | Open the recipes tab |
 | `/ff settings` | Open the options |
 
 The Fieldbook can also be opened from the addon compartment.
@@ -88,17 +112,25 @@ The Fieldbook can also be opened from the addon compartment.
 
 - `ForeverFieldbookDB` (account): window position/size, filters and options.
 - `ForeverFieldbookItemsDB` (account): compendium entries (`n` name, `q`
-  quality, `f` total finds).
+  quality, `f` total finds, `u` quests that need the item as
+  `questID:count,...`, `b` quest the item starts, `w` flagged by the loot window
+  as needed for a quest, `spots` places where it was gathered).
 - `ForeverFieldbookCharDB` (per character): notes, tracked items and the opened
   writings (`books`). A writing is keyed by its normalized title and a djb2
   checksum of its first page; pages keep the raw client text, and `reads`,
   `lastRead`, `maps`, `finished` and `partial` describe the history. Display
   text is derived on demand (`$B`/`|n` become line breaks, `$N` becomes the
-  player name).
+  player name). A linked note keeps `link` as `moduleID:target`. `quests` holds
+  `n` title, `l` level, `m` map, `s` first seen, `t` accepted, `d` handed in,
+  `turnins`, `items` rewards, `o` objectives, `g`/`gn` starter (creature id or
+  object name), `i` starting item, `e`/`en` ender and `spots`.
 - `ForeverFieldbookBestiaryDB` (per character): `mobs` and `npcs`. Mob loot is
   stored as the compact string `itemID:drops,...`, where `drops` is the number
   of corpses that dropped the item. The drop chance shown in the bestiary is
-  `drops / kills`. Refers to compendium entries by item id.
+  `drops / kills`. `money` is the looted money in copper,
+  `moneyKills` the kills since money is counted; `lootValue` and `valueKills` do
+  the same for the merchant value of the loot. `spots` lists places as
+  `mapID:x:y,...` in tenths of a percent. Refers to compendium entries by item id.
 
 All databases carry a schema `version`; migrations live exclusively in
 `Core/Database.lua`. Version 2 moves the former character bestiary into
@@ -124,9 +156,10 @@ resolved from the client and never translated.
 ```
 Core/      Bootstrap, Localization, Util, Compat, Events, Database
 Shared/    Constants, Cache
-Services/  Search, Notes, Collection, Bestiary, Books, Items, Loot, LootCodec
-Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Toolbar
-UI/        Theme, Book, Widgets/
+Services/  Search, Notes, Collection, Bestiary, Books, Items, Loot, Locations, Quests, …
+Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Recipes/, Quests/,
+           Dashboard, Search, Toolbar
+UI/        Theme, Book, MapPins, Widgets/
 Options/   Settings panel
 Locales/   enUS, deDE
 tests/     Runner, mock, specs

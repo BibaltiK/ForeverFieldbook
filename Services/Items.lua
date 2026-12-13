@@ -10,18 +10,21 @@ local sourceIndex
 local vendorIndex
 local questIndex
 local recipeIndex
+local neededIndex
 
 local function store()
     return ns.itemsDB and ns.itemsDB.items
 end
 
--- Writes the find into every scope. Chat and debug output follow the character
+-- Writes the find into every scope and refreshes the name and quality of known
+-- items. Chat and debug output follow the character
 -- scope, so they report what this character discovered.
 function Items.Record(itemID, name, quality, quantity)
     if not ns.recordScopes then
         return
     end
 
+    local renamed = false
     for _, scope in ipairs(ns.recordScopes) do
         local items = scope.items.items
         local entry = items[itemID]
@@ -41,12 +44,16 @@ function Items.Record(itemID, name, quality, quantity)
         end
 
         entry.f = entry.f + quantity
-        if name and not entry.n then
+        if name and entry.n ~= name then
             entry.n = name
+            renamed = true
         end
-        if quality and not entry.q then
-            entry.q = quality
-        end
+        entry.q = quality or entry.q
+    end
+
+    -- Active quests find their items by name, so a new name can be a match.
+    if renamed then
+        ns.Services.QuestItems.RequestScan()
     end
 end
 
@@ -258,6 +265,31 @@ function Items.Quests(itemID)
     return questIndex[itemID] or EMPTY
 end
 
+local function buildNeededIndex()
+    local index = {}
+    for itemID, item in pairs(store() or EMPTY) do
+        for questID, count in pairs(LootCodec.Decode(item.u)) do
+            local list = index[questID]
+            if not list then
+                list = {}
+                index[questID] = list
+            end
+            list[#list + 1] = { itemID = itemID, count = count }
+        end
+    end
+
+    return index
+end
+
+-- Items a quest asks for, as far as they are known, as { itemID, count }.
+function Items.NeededFor(questID)
+    if not neededIndex then
+        neededIndex = buildNeededIndex()
+    end
+
+    return neededIndex[questID] or EMPTY
+end
+
 local function buildRecipeIndex()
     local index = {}
     local recipes = ns.recipesDB and ns.recipesDB.recipes
@@ -294,6 +326,7 @@ ns.OnDataChanged(Items, function()
     vendorIndex = nil
     questIndex = nil
     recipeIndex = nil
+    neededIndex = nil
 end)
 
 function Items.ForgetAll()

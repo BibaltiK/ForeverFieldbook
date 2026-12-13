@@ -4,6 +4,12 @@ local _, ns = ...
 -- only offers items, so the offer is remembered until QUEST_TURNED_IN arrives.
 -- With several options the chosen item is taken from the reward hook when the
 -- client reports it, otherwise from the bag change after the turn-in.
+--
+-- Every offered or accepted quest is also recorded. Keys of a quest record:
+-- n title, l level, m map, s first seen, t accepted, d handed in, turnins,
+-- items rewards as "itemID:count,...", o objectives as { text, count },
+-- g/gn creature id or object name that starts it, i item that starts it,
+-- e/en creature id or object name that ends it, spots of a starting object.
 local Quests = ns.Services.Quests
 local Items = ns.Services.Items
 local LootCodec = ns.Services.LootCodec
@@ -25,7 +31,8 @@ local function itemIDFromLink(kind, index)
     return tonumber(link:match("item:(%d+)"))
 end
 
-local function readReward(kind, index)
+-- `kind` is "choice", "reward" or "required".
+function Quests.ReadItem(kind, index)
     local name, _, count, quality, _, itemID = GetQuestItemInfo(kind, index)
     if Compat.IsSecret(itemID) then
         itemID = nil
@@ -61,7 +68,7 @@ function Quests.Offer()
     local choices = {}
     local bagCounts = {}
     for index = 1, choiceCount do
-        local choice = readReward("choice", index)
+        local choice = Quests.ReadItem("choice", index)
         choices[index] = choice
         if choice then
             bagCounts[choice.itemID] = Compat.ItemCount(choice.itemID)
@@ -71,7 +78,7 @@ function Quests.Offer()
     local rewardCount = GetNumQuestRewards()
     local automatic = {}
     for index = 1, rewardCount do
-        automatic[index] = readReward("reward", index)
+        automatic[index] = Quests.ReadItem("reward", index)
     end
 
     pending = {
@@ -94,7 +101,7 @@ function Quests.Chose(choiceIndex)
     end
 
     pending.chosen = choiceIndex
-    pending.chosenItem = readReward("choice", choiceIndex)
+    pending.chosenItem = Quests.ReadItem("choice", choiceIndex)
     local result = pending.chosenItem and (pending.chosenItem.name or ("Item #" .. pending.chosenItem.itemID))
         or ns.L["Reward not readable"]
     ns.Debug(ns.L["Quest choice"], ("option %d: %s"):format(choiceIndex, result), ns.ChatColors.quest)
@@ -134,6 +141,7 @@ local function finish(offer)
         local quest = quests[offer.questID] or { turnins = 0, items = nil }
         quests[offer.questID] = quest
         quest.turnins = quest.turnins + 1
+        quest.d = time()
 
         for _, reward in ipairs(gained) do
             quest.items = LootCodec.Add(quest.items, reward.itemID, reward.count)
@@ -207,6 +215,200 @@ function Quests.TurnedIn(questID)
     end)
 end
 
+function Quests.Get(questID)
+    return ns.charDB and ns.charDB.quests[questID] or nil
+end
+
+function Quests.Title(questID)
+    local quest = Quests.Get(questID)
+    return quest and quest.n or C_QuestLog.GetTitleForQuestID(questID) or ns.L["Quest #%d"]:format(questID)
+end
+
+-- "active", "done" or "open" for quests that were offered or abandoned.
+function Quests.Status(questID)
+    local quest = Quests.Get(questID)
+    if C_QuestLog.IsOnQuest(questID) then
+        return "active"
+    elseif (quest and quest.turnins > 0) or C_QuestLog.IsQuestFlaggedCompleted(questID) then
+        return "done"
+    end
+
+    return "open"
+end
+
+local function firstSeenAt(quest)
+    return quest.s
+end
+
+function Quests.Newest(limit)
+    return ns.Util.CollectTop({}, ns.charDB and ns.charDB.quests, limit, firstSeenAt)
+end
+
+-- Ids of the quests whose `key` names the creature: "g" starts, "e" ends.
+function Quests.OfCreature(creatureID, key)
+    local out = {}
+    for questID, quest in pairs(ns.charDB and ns.charDB.quests or {}) do
+        if quest[key] == creatureID then
+            out[#out + 1] = questID
+        end
+    end
+
+    table.sort(out)
+    return out
+end
+
+-- Merges the known fields into the quest record of every scope. Returns true
+-- when something was new.
+function Quests.Learn(questID, fields)
+    local changed = false
+    for _, scope in ipairs(ns.recordScopes) do
+        local quests = scope.bundle.quests
+        local quest = quests[questID]
+        if not quest then
+            quest = { turnins = 0 }
+            quests[questID] = quest
+            changed = true
+        end
+        if not quest.s then
+            quest.s = time()
+            changed = true
+        end
+
+        for key, value in pairs(fields) do
+            if quest[key] ~= value then
+                quest[key] = value
+                changed = true
+            end
+        end
+    end
+
+    return changed
+end
+
+-- The creature or object whose quest window is open. Creatures get their
+-- precise position; the name is only returned for objects.
+local function questPartner()
+    local guid, name = Compat.UnitIdentity("questnpc")
+    if not guid then
+        return nil
+    end
+
+    if guid:find("^Creature%-") then
+        local creatureID = Compat.CreatureIDFromGUID(guid)
+        if creatureID then
+            ns.Services.Bestiary.Record("questnpc")
+            ns.Services.Locations.MarkCreature(creatureID, true)
+        end
+        return creatureID
+    elseif guid:find("^GameObject%-") then
+        return nil, name
+    end
+
+    return nil
+end
+
+local function openQuestID()
+    local questID = GetQuestID()
+    if not ns.recordScopes or not questID or Compat.IsSecret(questID) or questID == 0 then
+        return nil
+    end
+
+    return questID
+end
+
+local function openTitle()
+    local title = GetTitleText()
+    if Compat.IsSecret(title) or title == "" then
+        return nil
+    end
+
+    return title
+end
+
+-- The offer window names who or what starts the quest.
+function Quests.Offered(startItemID)
+    local questID = openQuestID()
+    if not questID then
+        return
+    end
+
+    local fields = { n = openTitle(), m = Compat.CurrentMapID() }
+    if startItemID and not Compat.IsSecret(startItemID) and startItemID > 0 then
+        fields.i = startItemID
+    else
+        fields.g, fields.gn = questPartner()
+    end
+
+    local changed = Quests.Learn(questID, fields)
+    local spot = fields.gn and ns.Services.Locations.Here()
+    if spot then
+        for _, scope in ipairs(ns.recordScopes) do
+            ns.Services.Locations.Add(scope.bundle.quests[questID], spot, true)
+        end
+    end
+    if changed then
+        ns.DataChanged()
+    end
+end
+
+-- The progress and reward windows name who takes the quest.
+function Quests.AtEnder()
+    local questID = openQuestID()
+    if not questID then
+        return
+    end
+
+    local creatureID, name = questPartner()
+    if Quests.Learn(questID, { n = openTitle(), e = creatureID, en = name }) then
+        ns.DataChanged()
+    end
+end
+
+-- Objectives read "3/8 Name" or "Name: 3/8" depending on the client.
+function Quests.ObjectiveName(text)
+    return text:match("^%d+/%d+%s+(.+)$") or text:match("^(.-)%s*:%s*%d+/%d+$")
+end
+
+local function readObjectives(questID)
+    local out = {}
+    for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+        local text = objective.text
+        if text and not Compat.IsSecret(text) and text ~= "" then
+            out[#out + 1] = { text = Quests.ObjectiveName(text) or text, count = objective.numRequired }
+        end
+    end
+
+    return #out > 0 and out or nil
+end
+
+-- Learns the quests that are already in the log, including those accepted
+-- before they were recorded.
+function Quests.ScanLog()
+    if not ns.recordScopes then
+        return
+    end
+
+    local changed = false
+    for index = 1, (C_QuestLog.GetNumQuestLogEntries()) do
+        local info = C_QuestLog.GetInfo(index)
+        if info and not info.isHeader and not info.isHidden and not Compat.IsSecret(info.title) then
+            changed = Quests.Learn(info.questID, { n = info.title, l = info.level }) or changed
+
+            for _, scope in ipairs(ns.recordScopes) do
+                local quest = scope.bundle.quests[info.questID]
+                if not quest.o then
+                    quest.o = readObjectives(info.questID)
+                    changed = changed or quest.o ~= nil
+                end
+            end
+        end
+    end
+
+    if changed then
+        ns.DataChanged()
+    end
+end
+
 local function registerHooks()
     if type(hooksecurefunc) ~= "function" or type(GetQuestReward) ~= "function" then
         return
@@ -219,7 +421,20 @@ end
 
 ns.On("PLAYER_LOGIN", Quests, registerHooks)
 
+ns.On("QUEST_DETAIL", Quests, function(_, startItemID)
+    Quests.Offered(startItemID)
+end)
+
+ns.On("QUEST_ACCEPTED", Quests, function(_, questID)
+    if ns.recordScopes and Quests.Learn(questID, { t = time() }) then
+        ns.DataChanged()
+    end
+end)
+
+ns.On("QUEST_PROGRESS", Quests, Quests.AtEnder)
+
 ns.On("QUEST_COMPLETE", Quests, function()
+    Quests.AtEnder()
     Quests.Offer()
 end)
 

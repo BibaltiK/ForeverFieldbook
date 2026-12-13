@@ -2,16 +2,52 @@
 
 ## v1.60.1-0.3.0 - Unreleased
 
+- Added a quests tab: offered and accepted quests with their status, level,
+  starter and ender, objectives, needed items, received rewards and places.
+  Creatures list the quests they start and end, quests in the compendium open
+  their entry, and the overview shows the newest quests.
+- Creatures, quest givers and gathered items now remember the places where they
+  were met, with coordinates. "Show on map" opens the world map with a pin for
+  every place; a right-click on a place or a click on a pin sets a waypoint.
+- Added a search tab that searches all categories at once.
+- Search boxes now have an x at the right edge that clears them.
+- Added a back button that returns to the entry that was open before.
+- Notes can be linked to a creature, item, quest or recipe with "Add note". The
+  record lists its notes and the note opens its record.
+- The bestiary now shows the merchant value of the loot and the total value per
+  kill, and can be sorted by it. Both count from this version on.
+- The Fieldbook window is now at least 920 x 520 in size, so all tabs and buttons
+  have room.
 - The compendium now lists the sources and uses of an item in separate,
-  collapsible groups with their own scroll list: merchants with their prices,
-  creatures that drop it, quests and recipes.
+  collapsible groups with their own scroll list: merchants with their prices
+  and creatures that drop it, both by zone, quests and recipes.
+- Added a button to every grouped list and detail view that collapses or expands
+  all groups at once.
+- Quest items are now marked in the compendium, in creature loot, merchant stock
+  and recipes, and form their own group when grouping by origin. Items that start
+  a quest and ordinary items that a quest asks for have their own marks; the
+  compendium lists the quests that need an item. Drop chances of quest items are
+  shown without a reliability color, because they often drop only during the
+  quest.
+- Known items now refresh their name and quality on every new find.
+- The bestiary can now be filtered to creatures with looted money and sorted by
+  the average money per kill, which the list then shows.
+- The bestiary now counts the money looted from each creature, in total and on
+  average per kill. Only money that
+  reaches the player counts, so a group records the own share. Corpses that only
+  held money now also count as kills when they are looted.
+- Creature details are easier to read: labels and values stand in aligned
+  columns, money shows coin icons, and dates say today or yesterday.
 - Entries in detail views are now clickable like on the overview: loot and
   merchant stock open the item, merchants and creatures that drop an item open
   the creature, and recipes open the recipe. Recipe results and reagents are now
   a list with icons, item tooltips and the same links.
 - Recipe items that are not in the compendium yet are greyed out.
 - Creatures that drop an item now show their drop chance and are sorted by it,
-  highest first.
+  highest first; zones are ordered by their best chance.
+- Drop chances in the compendium and bestiary are now colored by how reliable
+  they are: red below 15 drops, yellow from 15 and green from 60. The tooltip
+  names the drops and kills behind the value.
 - Fixed creature records naming only the first name of the character that first
   saw, last saw or last killed the creature; the surname is now stored as well.
 - Fixed merchant stock being incomplete or missing until the merchant was opened

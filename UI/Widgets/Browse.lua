@@ -83,8 +83,15 @@ function Widgets.CreateBrowseBar(parent, options)
             showValue = true,
             sections = options.groupSections,
         })
-        bar.group:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -8)
+        -- Leaves room for the button that collapses or expands all groups.
+        bar.group:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", -28, -8)
         bar.group:SetPoint("LEFT", bar, "CENTER", 4, 0)
+    end
+
+    -- Adds the button that collapses or expands every group of the list.
+    function bar:AttachList(list)
+        self.groupToggle = Widgets.CreateGroupToggle(self, list, options.onChanged)
+        self.groupToggle:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -8)
     end
 
     function bar:Sync()
@@ -100,8 +107,13 @@ function Widgets.CreateBrowseBar(parent, options)
 end
 
 -- Appends a collapsible header per group followed by its rows. `groups` is a
--- list of { key, title, rows }. Collapsed state lives in ns.db.collapsed.
+-- list of { key, title, rows }; nested groups also set `indent`.
+-- Collapsed state lives in ns.db.collapsed. `data.groupKeys` collects the keys
+-- of all groups, including nested ones below a collapsed header.
 function Widgets.AppendGroups(data, groups, prefix)
+    local groupKeys = data.groupKeys or {}
+    data.groupKeys = groupKeys
+
     for index = 1, #groups do
         local group = groups[index]
         local groupKey = prefix .. group.key
@@ -112,9 +124,19 @@ function Widgets.AppendGroups(data, groups, prefix)
             header = true,
             groupKey = groupKey,
             text = group.title,
+            indent = group.indent,
             color = { Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3] },
+            collapsed = collapsed,
             value = collapsed and "+" or "-",
         }
+
+        groupKeys[#groupKeys + 1] = groupKey
+        local nestedKeys = group.rows.groupKeys
+        if nestedKeys then
+            for keyIndex = 1, #nestedKeys do
+                groupKeys[#groupKeys + 1] = nestedKeys[keyIndex]
+            end
+        end
 
         if not collapsed then
             for rowIndex = 1, #group.rows do
@@ -133,4 +155,56 @@ function Widgets.ToggleGroup(groupKey)
     local collapsed = not ns.db.collapsed[groupKey]
     ns.db.collapsed[groupKey] = collapsed or nil
     return not collapsed
+end
+
+local function hasOpenGroup(data)
+    for index = 1, #data do
+        if data[index].header and not data[index].collapsed then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- Button that collapses all groups of a list, or expands them when no visible
+-- group is open. `onToggle` rebuilds the list. The caller anchors the button.
+function Widgets.CreateGroupToggle(parent, list, onToggle)
+    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    button:SetSize(24, 22)
+
+    function button:Sync()
+        local groupKeys = list.data.groupKeys
+        self.collapses = hasOpenGroup(list.data)
+        self:SetText(self.collapses and "-" or "+")
+        self:SetEnabled(groupKeys ~= nil and #groupKeys > 0)
+    end
+
+    button:SetScript("OnClick", function(self)
+        local groupKeys = list.data.groupKeys
+        if not ns.db or not groupKeys then
+            return
+        end
+
+        local collapsed = self.collapses and true or nil
+        for index = 1, #groupKeys do
+            ns.db.collapsed[groupKeys[index]] = collapsed
+        end
+
+        GameTooltip:Hide()
+        onToggle()
+        list:ScrollToTop()
+    end)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.collapses and ns.L["Collapse all groups"] or ns.L["Expand all groups"])
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    list.groupToggle = button
+    button:Sync()
+    return button
 end

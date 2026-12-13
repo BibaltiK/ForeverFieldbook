@@ -23,6 +23,9 @@ local function createDefaultRow(parent, rowHeight)
     row.icon:SetPoint("LEFT", 5, 0)
     row.icon:Hide()
 
+    row.questMark = row:CreateTexture(nil, "OVERLAY")
+    row.questMark:Hide()
+
     row.text = Theme.CreateText(row, "GameFontHighlight")
     row.text:SetPoint("LEFT", 6, 0)
     row.text:SetPoint("RIGHT", row, "RIGHT", -96, 0)
@@ -36,7 +39,7 @@ local function createDefaultRow(parent, rowHeight)
     function row:SetEntry(entry)
         self.entry = entry
         self.text:SetText(entry.text or "")
-        self.highlight:SetShown(entry.target ~= nil)
+        self.highlight:SetShown(entry.target ~= nil or entry.spot ~= nil)
 
         if entry.unknown then
             self.text:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
@@ -46,21 +49,26 @@ local function createDefaultRow(parent, rowHeight)
             self.text:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
         end
 
+        local indent = entry.indent or 0
         self.text:ClearAllPoints()
         if entry.icon then
             self.icon:SetTexture(entry.icon)
             self.icon:SetDesaturated(entry.unknown == true)
             self.icon:SetAlpha(entry.unknown and 0.5 or 1)
+            self.icon:SetPoint("LEFT", 5 + indent, 0)
             self.icon:Show()
-            self.text:SetPoint("LEFT", rowHeight + 2, 0)
+            self.text:SetPoint("LEFT", rowHeight + 2 + indent, 0)
         else
             self.icon:Hide()
-            self.text:SetPoint("LEFT", 6, 0)
+            self.text:SetPoint("LEFT", 6 + indent, 0)
         end
+        Widgets.SetQuestMark(self.questMark, self.icon, entry.icon and entry.questKind)
         -- Rows without a value (headers, plain entries) use the full width.
         self.text:SetPoint("RIGHT", self, "RIGHT", entry.value and -96 or -8, 0)
 
         self.value:SetText(entry.value or "")
+        local valueColor = entry.valueColor or Theme.colors.muted
+        self.value:SetTextColor(valueColor[1], valueColor[2], valueColor[3])
     end
 
     function row:SetSelected(selected)
@@ -68,11 +76,25 @@ local function createDefaultRow(parent, rowHeight)
     end
 
     row:SetScript("OnEnter", function(self)
-        if self.entry and self.entry.itemID then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetItemByID(self.entry.itemID)
-            GameTooltip:Show()
+        local entry = self.entry
+        if not entry or not (entry.itemID or entry.note) then
+            return
         end
+
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if entry.itemID then
+            GameTooltip:SetItemByID(entry.itemID)
+        else
+            GameTooltip:SetText(entry.text)
+        end
+        if entry.questKind then
+            local accent = Theme.colors.accent
+            GameTooltip:AddLine(Widgets.QuestMarkLabel(entry.questKind), accent[1], accent[2], accent[3])
+        end
+        if entry.note then
+            GameTooltip:AddLine(entry.note, entry.noteColor[1], entry.noteColor[2], entry.noteColor[3])
+        end
+        GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function()
         GameTooltip:Hide()
@@ -112,9 +134,20 @@ function Widgets.CreateScrollList(parent, options)
             local row = list.factory(content, rowHeight)
             row:SetHeight(rowHeight)
             row:Hide()
-            row:SetScript("OnClick", function(self)
-                if self.entry and list.onSelect then
-                    list.onSelect(self.entry)
+            row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            row:SetScript("OnClick", function(self, button)
+                local entry = self.entry
+                if not entry then
+                    return
+                end
+
+                if button == "RightButton" then
+                    -- Only places react to a right-click.
+                    if entry.spot then
+                        ns.Services.Locations.SetWaypoint(entry.spot, entry.spot.label)
+                    end
+                elseif list.onSelect then
+                    list.onSelect(entry)
                 end
             end)
             list.slots[#list.slots + 1] = row
@@ -162,6 +195,9 @@ function Widgets.CreateScrollList(parent, options)
 
     function list:SetData(data)
         self.data = data
+        if self.groupToggle then
+            self.groupToggle:Sync()
+        end
         resizeContent()
     end
 
@@ -191,17 +227,27 @@ function Widgets.CreateScrollList(parent, options)
 end
 
 -- List for detail views. Rows with `moduleID` and `target` open that record in
--- its tab; group headers collapse and call `onToggle` to rebuild the data.
+-- its tab; rows with a `spot` show it on the map; group headers collapse and call `onToggle` to rebuild the data. Lists
+-- without groups omit `onToggle`.
 function Widgets.CreateLinkList(parent, onToggle)
-    return Widgets.CreateScrollList(parent, {
+    local list = Widgets.CreateScrollList(parent, {
         rowHeight = ns.Constants.layout.rowHeight,
         onSelect = function(entry)
             if entry.header then
                 Widgets.ToggleGroup(entry.groupKey)
                 onToggle()
+            elseif entry.spot then
+                ns.UI.MapPins.Show(entry.spots, entry.spot)
             elseif entry.target then
                 ns.UI.Book:Select(entry.moduleID, entry.target)
             end
         end,
     })
+
+    if onToggle then
+        local toggle = Widgets.CreateGroupToggle(list.scroll, list, onToggle)
+        toggle:SetPoint("BOTTOMRIGHT", list.scroll, "TOPRIGHT", -8, 4)
+    end
+
+    return list
 end

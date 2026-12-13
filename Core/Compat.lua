@@ -40,6 +40,16 @@ function Compat.ItemInfo(itemID)
     return { id = itemID, name = name, link = link, quality = quality, icon = icon }
 end
 
+-- The price a merchant pays for the item in copper, or nil while it is not loaded.
+function Compat.SellPrice(itemID)
+    local price = select(11, C_Item.GetItemInfo(itemID))
+    if price == nil or Compat.IsSecret(price) then
+        return nil
+    end
+
+    return price
+end
+
 -- Reads the icon without a server query, so it is available for uncached items.
 function Compat.ItemIcon(itemID)
     if not itemID then
@@ -135,7 +145,8 @@ function Compat.IsAttackable(unit)
     return Compat.Boolean(UnitCanAttack("player", unit)) == true
 end
 
--- Returns itemID, name and quality of a loot slot, or nil for coins and currency.
+-- Returns itemID, name, quality and the quest flags (isQuestItem, questID,
+-- isActive) of a loot slot, or nil for coins and currency.
 function Compat.LootSlotItem(slot)
     local link = GetLootSlotLink(slot)
     if link == nil or Compat.IsSecret(link) then
@@ -147,7 +158,7 @@ function Compat.LootSlotItem(slot)
         return nil
     end
 
-    local _, name, _, _, quality = GetLootSlotInfo(slot)
+    local _, name, _, _, quality, _, isQuestItem, questID, isActive = GetLootSlotInfo(slot)
     if Compat.IsSecret(name) then
         name = nil
     end
@@ -155,7 +166,25 @@ function Compat.LootSlotItem(slot)
         quality = nil
     end
 
-    return itemID, name, quality
+    if Compat.IsSecret(questID) then
+        questID = nil
+    end
+
+    return itemID, name, quality, Compat.Boolean(isQuestItem), questID, Compat.Boolean(isActive)
+end
+
+function Compat.IsMoneySlot(slot)
+    return GetLootSlotType(slot) == Enum.LootSlotType.Money
+end
+
+-- The player's money in copper, or nil while it is not readable.
+function Compat.PlayerMoney()
+    local money = GetMoney()
+    if Compat.IsSecret(money) then
+        return nil
+    end
+
+    return money
 end
 
 -- Flat list of guid, quantity pairs for a loot slot.
@@ -183,6 +212,22 @@ function Compat.CurrentMapID()
     end
 
     return mapID
+end
+
+-- Returns the map id and the player's position on it from 0 to 1, or nil.
+function Compat.PlayerPosition()
+    local mapID = Compat.CurrentMapID()
+    local position = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+    if not position then
+        return nil
+    end
+
+    local x, y = position:GetXY()
+    if not x or not y or Compat.IsSecret(x) or Compat.IsSecret(y) then
+        return nil
+    end
+
+    return mapID, x, y
 end
 
 function Compat.MapName(mapID)

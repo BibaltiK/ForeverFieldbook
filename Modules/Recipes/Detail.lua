@@ -19,6 +19,7 @@ local function itemRow(key, itemID, count)
         moduleID = "compendium",
         target = known and itemID or nil,
         unknown = not known,
+        questKind = ns.Services.QuestItems.Kind(itemID),
         text = Items.Name(itemID) or (L["Item #%d"]):format(itemID),
         icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
         value = count and "x" .. count,
@@ -69,7 +70,9 @@ function RecipesDetail.Build(parent)
         object:SetEntry(object.entry)
     end)
     items.scroll:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -10)
-    items.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 8)
+    items.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
+
+    local buttons = ns.Widgets.CreateRecordButtons(panel, "recipes")
 
     local function showEmpty()
         name:SetText(L["No selection"])
@@ -78,6 +81,7 @@ function RecipesDetail.Build(parent)
         body:SetText("")
         items:SetData({})
         items.scroll:Hide()
+        buttons:SetRecord(nil)
     end
 
     function object:SetEntry(entry)
@@ -88,7 +92,9 @@ function RecipesDetail.Build(parent)
             return
         end
 
-        name:SetText(entry.name or (L["Recipe #%d"]):format(entry.id))
+        local displayName = entry.name or (L["Recipe #%d"]):format(entry.id)
+        name:SetText(displayName)
+        buttons:SetRecord(entry.id, displayName)
         name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
         status:SetText(
             ("%s   %s"):format(entry.profession or L["Unknown profession"], entry.known and L["learned"] or L["seen"])
@@ -104,6 +110,7 @@ function RecipesDetail.Build(parent)
         if #reagents > 0 then
             groups[#groups + 1] = { key = "reagents", title = L["Reagents"], rows = reagents }
         end
+        ns.Widgets.LinkRows.AddGroup(groups, "notes", L["Notes: %d"], ns.Widgets.LinkRows.Notes("recipes", entry.id))
 
         local data = {}
         ns.Widgets.AppendGroups(data, groups, "recipeitems:")
@@ -116,6 +123,7 @@ function RecipesDetail.Build(parent)
 
     object.panel = panel
     object.items = items
+    object.buttons = buttons
     showEmpty()
 
     return object
