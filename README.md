@@ -49,8 +49,10 @@ choice of grouping and filters is saved per account.
   you create them. Switching never deletes or changes data.
 - **Compendium** – account-wide list of every item that has dropped, been
   rewarded by a quest or been sold by a merchant, with total finds across all
-  characters, the mobs that drop it, the quests that reward it and the merchants
-  that sell it with their prices.
+  characters. The detail view lists the merchants that sell the item with their
+  prices, the mobs that drop it with the highest drop chance first, the quests
+  that reward it and the recipes that need it in collapsible groups. Entries in
+  the detail views of the compendium, bestiary and recipes open their record.
 
 Quest rewards are counted when a turn-in is confirmed (`QUEST_TURNED_IN`). The
 chosen option is taken from the reward dialogue; fixed rewards are always

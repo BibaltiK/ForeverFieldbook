@@ -95,6 +95,21 @@ function Compat.UnitIdentity(unit)
     return guid, name
 end
 
+-- WoW Forever characters have a first name and a surname. UnitName returns the
+-- surname as its second value there.
+function Compat.PlayerFullName()
+    local name, surname = UnitName("player")
+    if Compat.IsSecret(name) or type(name) ~= "string" then
+        return nil
+    end
+
+    if Compat.IsSecret(surname) or type(surname) ~= "string" or surname == "" then
+        return name
+    end
+
+    return name .. _G.Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR .. surname
+end
+
 -- Returns nil for unknown (skull, level -1) or unreadable levels.
 function Compat.UnitLevel(unit)
     local level = UnitLevel(unit)

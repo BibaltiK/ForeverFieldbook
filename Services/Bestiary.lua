@@ -70,15 +70,6 @@ local function countSighting(guid)
     return true
 end
 
-local function playerName()
-    local name = UnitName("player")
-    if type(name) ~= "string" or ns.Compat.IsSecret(name) then
-        return nil
-    end
-
-    return name
-end
-
 local function applySighting(entry, name, mapID, level, classification, counted, now, who)
     entry.lastSeen = now
     entry.lastSeenBy = who
@@ -134,7 +125,7 @@ function Bestiary.Record(unit)
     local classification = ns.Compat.UnitClassification(unit)
     local counted = countSighting(guid)
     local now = time()
-    local who = playerName()
+    local who = ns.Compat.PlayerFullName()
 
     for _, scope in ipairs(ns.recordScopes) do
         local entry = ensure(scope.bestiary, creatureID, attackable)
@@ -165,7 +156,7 @@ function Bestiary.RecordKill(creatureID)
         return
     end
 
-    local who = playerName()
+    local who = ns.Compat.PlayerFullName()
     for _, scope in ipairs(ns.recordScopes) do
         local mob = ensure(scope.bestiary, creatureID, true)
         if scope.character and not mob.kills then

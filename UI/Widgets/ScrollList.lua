@@ -12,6 +12,12 @@ local function createDefaultRow(parent, rowHeight)
     row.selectedTexture:SetColorTexture(1.0, 0.82, 0.22, 0.12)
     row.selectedTexture:Hide()
 
+    -- Only rows that open another entry react to the mouse.
+    row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
+    row.highlight:SetAllPoints()
+    row.highlight:SetColorTexture(1, 1, 1, 0.05)
+    row.highlight:Hide()
+
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(rowHeight - 10, rowHeight - 10)
     row.icon:SetPoint("LEFT", 5, 0)
@@ -30,8 +36,11 @@ local function createDefaultRow(parent, rowHeight)
     function row:SetEntry(entry)
         self.entry = entry
         self.text:SetText(entry.text or "")
+        self.highlight:SetShown(entry.target ~= nil)
 
-        if entry.color then
+        if entry.unknown then
+            self.text:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
+        elseif entry.color then
             self.text:SetTextColor(entry.color[1], entry.color[2], entry.color[3])
         else
             self.text:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
@@ -40,6 +49,8 @@ local function createDefaultRow(parent, rowHeight)
         self.text:ClearAllPoints()
         if entry.icon then
             self.icon:SetTexture(entry.icon)
+            self.icon:SetDesaturated(entry.unknown == true)
+            self.icon:SetAlpha(entry.unknown and 0.5 or 1)
             self.icon:Show()
             self.text:SetPoint("LEFT", rowHeight + 2, 0)
         else
@@ -177,4 +188,20 @@ function Widgets.CreateScrollList(parent, options)
     end
 
     return list
+end
+
+-- List for detail views. Rows with `moduleID` and `target` open that record in
+-- its tab; group headers collapse and call `onToggle` to rebuild the data.
+function Widgets.CreateLinkList(parent, onToggle)
+    return Widgets.CreateScrollList(parent, {
+        rowHeight = ns.Constants.layout.rowHeight,
+        onSelect = function(entry)
+            if entry.header then
+                Widgets.ToggleGroup(entry.groupKey)
+                onToggle()
+            elseif entry.target then
+                ns.UI.Book:Select(entry.moduleID, entry.target)
+            end
+        end,
+    })
 end

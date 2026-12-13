@@ -2,31 +2,44 @@ local _, ns = ...
 
 local L = ns.L
 local Theme = ns.UI.Theme
+local Constants = ns.Constants
 local Items = ns.Services.Items
 local LootCodec = ns.Services.LootCodec
 
 local RecipesDetail = {}
 ns.Modules.RecipesDetail = RecipesDetail
 
-local function itemName(itemID)
-    return Items.Name(itemID) or (L["Item #%d"]):format(itemID)
+-- Only items recorded in the compendium can be opened there. The others have
+-- not been found yet and are greyed out.
+local function itemRow(key, itemID, count)
+    local known = Items.Get(itemID) ~= nil
+    return {
+        key = key .. ":" .. itemID,
+        itemID = itemID,
+        moduleID = "compendium",
+        target = known and itemID or nil,
+        unknown = not known,
+        text = Items.Name(itemID) or (L["Item #%d"]):format(itemID),
+        icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
+        value = count and "x" .. count,
+    }
 end
 
-local function reagentLines(reagents)
-    local lines = {}
+local function reagentRows(reagents)
+    local rows = {}
     for itemID, count in pairs(LootCodec.Decode(reagents)) do
-        lines[#lines + 1] = { name = itemName(itemID), count = count }
+        rows[#rows + 1] = itemRow("reagent", itemID, count)
     end
 
-    table.sort(lines, function(left, right)
-        return left.name < right.name
+    table.sort(rows, function(left, right)
+        if left.text ~= right.text then
+            return left.text < right.text
+        end
+
+        return left.itemID < right.itemID
     end)
 
-    for index = 1, #lines do
-        lines[index] = ("%s x%d"):format(lines[index].name, lines[index].count)
-    end
-
-    return lines
+    return rows
 end
 
 function RecipesDetail.Build(parent)
@@ -47,19 +60,28 @@ function RecipesDetail.Build(parent)
     status:SetJustifyH("LEFT")
 
     local body = Theme.CreateText(panel, "GameFontHighlightSmall", "")
-    body:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -16)
+    body:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
     body:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     body:SetJustifyH("LEFT")
     body:SetJustifyV("TOP")
+
+    local items = ns.Widgets.CreateLinkList(panel, function()
+        object:SetEntry(object.entry)
+    end)
+    items.scroll:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -10)
+    items.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 8)
 
     local function showEmpty()
         name:SetText(L["No selection"])
         name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
         status:SetText("")
         body:SetText("")
+        items:SetData({})
+        items.scroll:Hide()
     end
 
     function object:SetEntry(entry)
+        local recipeChanged = not entry or not self.entry or self.entry.id ~= entry.id
         self.entry = entry
         if not entry then
             showEmpty()
@@ -72,26 +94,28 @@ function RecipesDetail.Build(parent)
             ("%s   %s"):format(entry.profession or L["Unknown profession"], entry.known and L["learned"] or L["seen"])
         )
 
-        local lines = {}
+        body:SetText(ns.db and ns.db.options.showIDs and "ID: " .. entry.id or "")
+
+        local groups = {}
         if entry.outputID then
-            lines[#lines + 1] = (L["Result: %s"]):format(itemName(entry.outputID))
+            groups[1] = { key = "result", title = L["Result"], rows = { itemRow("result", entry.outputID) } }
         end
-        local reagents = reagentLines(entry.reagents)
+        local reagents = reagentRows(entry.reagents)
         if #reagents > 0 then
-            lines[#lines + 1] = ""
-            lines[#lines + 1] = L["Reagents"]
-            for index = 1, #reagents do
-                lines[#lines + 1] = reagents[index]
-            end
-        end
-        if ns.db and ns.db.options.showIDs then
-            lines[#lines + 1] = "ID: " .. entry.id
+            groups[#groups + 1] = { key = "reagents", title = L["Reagents"], rows = reagents }
         end
 
-        body:SetText(table.concat(lines, "\n"))
+        local data = {}
+        ns.Widgets.AppendGroups(data, groups, "recipeitems:")
+        items.scroll:SetShown(#data > 0)
+        items:SetData(data)
+        if recipeChanged then
+            items:ScrollToTop()
+        end
     end
 
     object.panel = panel
+    object.items = items
     showEmpty()
 
     return object

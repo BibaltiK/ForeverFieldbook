@@ -55,7 +55,7 @@ end
 
 helpers.test("Page text turns client line breaks and the player token into display text", function()
     local entry = { pages = { [1] = "Zeile eins$BZeile zwei|nZeile drei $N" } }
-    helpers.assertEqual(Books.PageText(entry, 1), "Zeile eins\nZeile zwei\nZeile drei Waldwolf")
+    helpers.assertEqual(Books.PageText(entry, 1), "Zeile eins\nZeile zwei\nZeile drei Anna")
     helpers.assertEqual(Books.PageText(entry, 2), "")
 end)
 

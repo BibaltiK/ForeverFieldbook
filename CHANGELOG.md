@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.60.1-0.3.0 - Unreleased
+
+- The compendium now lists the sources and uses of an item in separate,
+  collapsible groups with their own scroll list: merchants with their prices,
+  creatures that drop it, quests and recipes.
+- Entries in detail views are now clickable like on the overview: loot and
+  merchant stock open the item, merchants and creatures that drop an item open
+  the creature, and recipes open the recipe. Recipe results and reagents are now
+  a list with icons, item tooltips and the same links.
+- Recipe items that are not in the compendium yet are greyed out.
+- Creatures that drop an item now show their drop chance and are sorted by it,
+  highest first.
+- Fixed creature records naming only the first name of the character that first
+  saw, last saw or last killed the creature; the surname is now stored as well.
+- Fixed merchant stock being incomplete or missing until the merchant was opened
+  a second or third time. Items the client loads late are now added while the
+  window is open, and a partial read no longer replaces a fuller record.
+
 ## v1.60.1-0.2.0
 
 - Added an overview tab that the Fieldbook now always opens on instead of the

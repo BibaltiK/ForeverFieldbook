@@ -159,7 +159,6 @@ local function createRow(card, moduleID, y)
     row.icon:SetSize(ICON_SIZE, ICON_SIZE)
     row:SetPoint("TOPLEFT", PADDING, y)
     row:SetPoint("TOPRIGHT", -PADDING, y)
-    addHighlight(row)
     row:SetScript("OnClick", function(self)
         if self.entry then
             ns.UI.Book:Select(moduleID, self.entry.target)

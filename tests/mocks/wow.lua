@@ -674,7 +674,12 @@ function mock.Install()
     _G.UnitIsNPC = function()
         return true
     end
-    _G.UnitName = function()
+    _G.Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " } }
+    _G.UnitName = function(unit)
+        if unit == "player" then
+            return "Anna", "Muster"
+        end
+
         return "Waldwolf"
     end
     _G.UnitGUID = function(unit)
@@ -744,6 +749,10 @@ function mock.Install()
         [2] = { name = "Test Toy", numAvailable = 3, price = 300, itemID = 777 },
     }
 
+    mock.merchantStock = merchantStock
+    _G.GetMerchantNumItems = function()
+        return #merchantStock
+    end
     _G.C_MerchantFrame = {
         GetItemInfo = function(index)
             return merchantStock[index]

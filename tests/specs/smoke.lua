@@ -77,8 +77,8 @@ helpers.test("Bestiary records target, mouseover and nameplates on demand", func
     local entry = ns.Services.Bestiary.Get("mob", 1234)
     helpers.assertTrue(entry ~= nil, "creature entry")
     helpers.assertEqual(entry.sightings, 1, "one sighting per creature instance")
-    helpers.assertTrue(entry.firstSeenBy ~= nil, "first sighting names the character")
-    helpers.assertTrue(entry.lastSeenBy ~= nil, "last sighting names the character")
+    helpers.assertEqual(entry.firstSeenBy, "Anna Muster", "first sighting stores the full name")
+    helpers.assertEqual(entry.lastSeenBy, "Anna Muster", "last sighting stores the full name")
     helpers.assertEqual(entry.name, "Waldwolf")
     helpers.assertTrue(entry.maps[1], "map recorded")
 
@@ -528,6 +528,98 @@ helpers.test("Opening a merchant records its stock and limited items", function(
     helpers.assertEqual(ns.Services.Items.Get(777).f, findsBefore, "vendor items do not count as finds")
 end)
 
+helpers.test("Compendium detail groups merchants and drops by drop chance", function()
+    local mobs = ns.bestiaryDB.mobs
+    local function addMob(creatureID, name, kills, drops)
+        mobs[creatureID] =
+            { name = name, kills = kills, loot = "12345:" .. drops, firstSeen = 1, sightings = 1, maps = {} }
+    end
+    addMob(8001, "Aal", 10, 1)
+    addMob(8002, "Zecke", 4, 3)
+    addMob(8003, "Adler", nil, 1)
+    ns.DataChanged()
+
+    local detail = ns.Modules.CompendiumDetail.Build(frame)
+    detail:SetEntry({ id = 12345, name = "Test Item" })
+
+    local function positions()
+        local byKey = {}
+        for index, row in ipairs(detail.sources.data) do
+            byKey[row.key] = index
+        end
+        return byKey
+    end
+
+    local at = positions()
+    local data = detail.sources.data
+    helpers.assertEqual(at["group:itemsource:vendor"], 1, "merchant group first")
+    helpers.assertEqual(data[at["offer:3456"]].value, "12S 50K", "price column")
+    helpers.assertTrue(at["offer:3456"] < at["group:itemsource:drop"], "drops follow the merchants")
+    helpers.assertTrue(at["group:itemsource:drop"] < at["drop:8002"], "drops below their header")
+    helpers.assertTrue(at["drop:8002"] < at["drop:8001"], "higher chance first")
+    helpers.assertTrue(at["drop:8001"] < at["drop:8003"], "unknown chance last")
+    helpers.assertEqual(data[at["drop:8002"]].value, "75.0%", "chance column")
+    helpers.assertEqual(data[at["drop:8003"]].value, "?", "no kills, no chance")
+
+    detail.sources.onSelect(data[at["group:itemsource:drop"]])
+    helpers.assertEqual(positions()["drop:8002"], nil, "group collapses")
+    detail.sources.onSelect(detail.sources.data[positions()["group:itemsource:drop"]])
+    helpers.assertTrue(positions()["drop:8002"] ~= nil, "group opens again")
+
+    mobs[8001], mobs[8002], mobs[8003] = nil, nil, nil
+    detail.panel:Hide()
+    ns.DataChanged()
+end)
+
+helpers.test("Merchant items that load late are read while the window is open", function()
+    local originalGUID = _G.UnitGUID
+    local originalCanAttack = _G.UnitCanAttack
+    local guid = "Creature-0-1-0-0-3457-0000000009"
+    _G.UnitGUID = function(unit)
+        return unit == "npc" and guid or originalGUID(unit)
+    end
+    _G.UnitCanAttack = function()
+        return false
+    end
+
+    local function stockOf(creatureID)
+        local npc = ns.Services.Bestiary.Get("npc", creatureID)
+        return npc and npc.vendor and npc.vendor.stock
+    end
+
+    local first = mock.merchantStock[1]
+    local name = first.name
+    first.name = nil
+    mock.Fire("MERCHANT_SHOW")
+    helpers.assertEqual(stockOf(3457), "777:3:300", "loaded items after an unloaded one are read")
+
+    first.name = name
+    mock.Fire("GET_ITEM_INFO_RECEIVED", 12345, true)
+    mock.RunTimers()
+    helpers.assertEqual(stockOf(3457), "12345:-1:1250,777:3:300", "late item is added")
+
+    mock.merchantStock[2].numAvailable = 2
+    mock.Fire("MERCHANT_UPDATE")
+    mock.RunTimers()
+    helpers.assertEqual(stockOf(3457), "12345:-1:1250,777:3:300", "complete stock is read once per visit")
+    mock.merchantStock[2].numAvailable = 3
+    mock.Fire("MERCHANT_CLOSED")
+
+    first.name = nil
+    mock.Fire("MERCHANT_SHOW")
+    helpers.assertEqual(stockOf(3457), "12345:-1:1250,777:3:300", "partial read keeps the fuller record")
+    mock.Fire("MERCHANT_CLOSED")
+
+    guid = "Creature-0-1-0-0-3458-0000000010"
+    first.name = name
+    mock.Fire("MERCHANT_UPDATE")
+    mock.RunTimers()
+    helpers.assertEqual(stockOf(3458), nil, "nothing is read after closing")
+
+    _G.UnitGUID = originalGUID
+    _G.UnitCanAttack = originalCanAttack
+end)
+
 helpers.test("Unit tooltip shows recorded kills once per clear", function()
     mock.Fire("PLAYER_LOGIN")
     local callback = mock.tooltipCallbacks[2]
@@ -710,6 +802,63 @@ helpers.test("Overview rows reveal their entry in the matching tab", function()
         ns.itemsDB.items[8000 + index] = nil
     end
     ns.db.filters.bestiary = "mob"
+end)
+
+helpers.test("Detail rows open the linked entry in its tab", function()
+    local mobs = ns.bestiaryDB.mobs
+    mobs[8001] = { name = "Aal", kills = 2, loot = "12345:1,99999:1", firstSeen = 1, sightings = 1, maps = {} }
+    ns.itemsDB.items[12345] = ns.itemsDB.items[12345] or { n = "Test Item", f = 1, s = 1 }
+    ns.itemsDB.items[777] = nil
+    ns.recipesDB.recipes[9001] = { n = "Friedenstrank", o = 12345, r = "777:2" }
+    ns.DataChanged()
+
+    local function click(list, key)
+        for _, row in ipairs(list.data) do
+            if row.key == key then
+                list.onSelect(row)
+                return row
+            end
+        end
+        error("no detail row " .. key)
+    end
+
+    local function selected(key)
+        -- Other tabs may use the same key, so look for the selected row itself.
+        return mock.Find(frame, function(widget)
+            local entry = rawget(widget, "entry")
+            return entry ~= nil and entry.key == key and widget.selectedTexture:IsShown()
+        end) ~= nil
+    end
+
+    local compendium = ns.Modules.CompendiumDetail.Build(frame)
+    compendium:SetEntry({ id = 12345, name = "Test Item" })
+    click(compendium.sources, "drop:8001")
+    helpers.assertTrue(selected("mob:8001"), "drop opens the creature")
+
+    local bestiary = ns.Modules.BestiaryDetail.Build(frame)
+    bestiary:SetEntry({ kind = "mob", id = 8001, kills = 2, loot = mobs[8001].loot })
+    click(bestiary.lootList, "loot:12345")
+    helpers.assertTrue(selected("item:12345"), "loot opens the item")
+    helpers.assertEqual(click(bestiary.lootList, "loot:99999").target, nil, "unrecorded item is no link")
+
+    local recipes = ns.Modules.RecipesDetail.Build(frame)
+    recipes:SetEntry({ id = 9001, name = "Friedenstrank", outputID = 12345, reagents = "777:2" })
+    local reagent = click(recipes.items, "reagent:777")
+    helpers.assertEqual(reagent.value, "x2", "reagent amount")
+    helpers.assertEqual(reagent.target, nil, "unrecorded reagent is no link")
+    helpers.assertEqual(reagent.unknown, true, "unrecorded reagent is greyed out")
+    helpers.assertEqual(recipes.items.data[2].unknown, false, "recorded result is not greyed out")
+
+    ns.UI.Book:Select("compendium", 8001)
+    helpers.assertTrue(not selected("item:12345"), "selection cleared")
+    click(recipes.items, "result:12345")
+    helpers.assertTrue(selected("item:12345"), "result opens the item")
+
+    mobs[8001] = nil
+    compendium.panel:Hide()
+    bestiary.panel:Hide()
+    recipes.panel:Hide()
+    ns.DataChanged()
 end)
 
 helpers.test("Options panel registers with Settings and toggles options", function()

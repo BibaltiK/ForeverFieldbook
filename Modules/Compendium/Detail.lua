@@ -16,15 +16,37 @@ local function creatureName(creatureID)
     return (npc and npc.name) or (L["Unknown creature #%d"]):format(creatureID)
 end
 
-local function sourceNames(itemID)
-    local names = {}
+-- Creatures that drop the item, highest drop chance first. Creatures without
+-- recorded kills have no known chance and come last.
+local function dropRows(itemID)
+    local rows = {}
     local sources = Items.Sources(itemID)
     for index = 1, #sources do
-        names[#names + 1] = creatureName(sources[index])
+        local creatureID = sources[index]
+        local mob = Bestiary.Get("mob", creatureID)
+        local kills = mob and mob.kills or 0
+        local drops = mob and LootCodec.Decode(mob.loot)[itemID] or 0
+        local chance = kills > 0 and drops / kills * 100 or nil
+        rows[index] = {
+            key = "drop:" .. creatureID,
+            moduleID = "bestiary",
+            target = creatureID,
+            text = creatureName(creatureID),
+            icon = Constants.icons.bestiary,
+            value = chance and ("%.1f%%"):format(chance) or "?",
+            chance = chance or -1,
+        }
     end
 
-    table.sort(names)
-    return names
+    table.sort(rows, function(left, right)
+        if left.chance ~= right.chance then
+            return left.chance > right.chance
+        end
+
+        return left.text < right.text
+    end)
+
+    return rows
 end
 
 -- Sorted by price, cheapest first. Offers without a known price come last.
@@ -48,28 +70,71 @@ local function sortedOffers(itemID)
     return offers
 end
 
-local function recipeLine(recipeID, itemID)
-    local recipe = ns.recipesDB.recipes[recipeID] or {}
-    local name = recipe.n or (L["Recipe #%d"]):format(recipeID)
-    local profession = recipe.p or L["Unknown profession"]
-    local status = ns.characterDB.meta.recipesKnown[recipeID] and L["learned"] or L["seen"]
-    local amount = LootCodec.Decode(recipe.r)[itemID] or 1
-    return ("%s x%d (%s, %s)"):format(name, amount, profession, status)
-end
+local function offerRows(offers)
+    local rows = {}
+    for index = 1, #offers do
+        local offer = offers[index]
+        local text = creatureName(offer.creatureID)
+        if offer.available and offer.available >= 0 then
+            text = text .. " (" .. (L["Limited: %d"]):format(offer.available) .. ")"
+        end
 
-local function questLine(reward)
-    local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(reward.questID)
-    local name = title or (L["Quest #%d"]):format(reward.questID)
-    return name .. "   x" .. reward.count
-end
-
-local function offerLine(offer)
-    local line = creatureName(offer.creatureID) .. "   " .. Vendor.FormatPrice(offer.price)
-    if offer.available and offer.available >= 0 then
-        line = line .. "   (" .. (L["Limited: %d"]):format(offer.available) .. ")"
+        rows[index] = {
+            key = "offer:" .. offer.creatureID,
+            moduleID = "bestiary",
+            target = offer.creatureID,
+            text = text,
+            icon = Constants.icons.collection,
+            value = Vendor.FormatPrice(offer.price),
+        }
     end
 
-    return line
+    return rows
+end
+
+local function questRows(itemID)
+    local rows = {}
+    local quests = Items.Quests(itemID)
+    for index = 1, #quests do
+        local reward = quests[index]
+        local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(reward.questID)
+        rows[index] = {
+            key = "quest:" .. reward.questID,
+            text = title or (L["Quest #%d"]):format(reward.questID),
+            icon = Constants.icons.notes,
+            value = "x" .. reward.count,
+        }
+    end
+
+    return rows
+end
+
+local function recipeRows(itemID)
+    local rows = {}
+    local recipes = Items.Recipes(itemID)
+    for index = 1, #recipes do
+        local recipeID = recipes[index]
+        local recipe = ns.recipesDB.recipes[recipeID] or {}
+        local name = recipe.n or (L["Recipe #%d"]):format(recipeID)
+        local profession = recipe.p or L["Unknown profession"]
+        local status = ns.characterDB.meta.recipesKnown[recipeID] and L["learned"] or L["seen"]
+        rows[index] = {
+            key = "recipe:" .. recipeID,
+            moduleID = "recipes",
+            target = recipeID,
+            text = ("%s (%s, %s)"):format(name, profession, status),
+            icon = Constants.icons.recipe,
+            value = "x" .. (LootCodec.Decode(recipe.r)[itemID] or 1),
+        }
+    end
+
+    return rows
+end
+
+local function addGroup(groups, key, title, rows)
+    if #rows > 0 then
+        groups[#groups + 1] = { key = key, title = title:format(#rows), rows = rows }
+    end
 end
 
 function CompendiumDetail.Build(parent)
@@ -104,6 +169,13 @@ function CompendiumDetail.Build(parent)
     body:SetJustifyH("LEFT")
     body:SetJustifyV("TOP")
 
+    -- Where the item comes from and what it is used for, one group per kind.
+    local sources = ns.Widgets.CreateLinkList(panel, function()
+        object:SetEntry(object.entry)
+    end)
+    sources.scroll:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -10)
+    sources.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 8)
+
     local function showEmpty()
         icon:SetTexture(Constants.icons.item)
         icon:SetDesaturated(true)
@@ -112,9 +184,12 @@ function CompendiumDetail.Build(parent)
         name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
         status:SetText("")
         body:SetText("")
+        sources:SetData({})
+        sources.scroll:Hide()
     end
 
     function object:SetEntry(entry)
+        local itemChanged = not entry or not self.entry or self.entry.id ~= entry.id
         self.entry = entry
         if not entry then
             showEmpty()
@@ -142,24 +217,6 @@ function CompendiumDetail.Build(parent)
         local offers = sortedOffers(entry.id)
         if #offers > 0 then
             lines[#lines + 1] = (L["Vendor price: %s"]):format(Vendor.FormatPrice(offers[1].price))
-            lines[#lines + 1] = (L["Sold by: %d"]):format(#offers)
-            for index = 1, #offers do
-                lines[#lines + 1] = offerLine(offers[index])
-            end
-        end
-
-        local drops = sourceNames(entry.id)
-        if #drops > 0 then
-            lines[#lines + 1] = (L["Dropped by: %d"]):format(#drops)
-            lines[#lines + 1] = table.concat(drops, "\n")
-        end
-
-        local quests = Items.Quests(entry.id)
-        if #quests > 0 then
-            lines[#lines + 1] = (L["Quest rewards: %d"]):format(#quests)
-            for index = 1, #quests do
-                lines[#lines + 1] = questLine(quests[index])
-            end
         end
 
         local item = Items.Get(entry.id)
@@ -167,19 +224,25 @@ function CompendiumDetail.Build(parent)
             lines[#lines + 1] = (L["Gathered from: %s"]):format(item.o)
         end
 
-        local recipes = Items.Recipes(entry.id)
-        if #recipes > 0 then
-            lines[#lines + 1] = (L["Needed for: %d"]):format(#recipes)
-            for index = 1, #recipes do
-                lines[#lines + 1] = recipeLine(recipes[index], entry.id)
-            end
-        end
+        local groups = {}
+        addGroup(groups, "vendor", L["Sold by: %d"], offerRows(offers))
+        addGroup(groups, "drop", L["Dropped by: %d"], dropRows(entry.id))
+        addGroup(groups, "quest", L["Quest rewards: %d"], questRows(entry.id))
+        addGroup(groups, "recipe", L["Needed for: %d"], recipeRows(entry.id))
 
-        if #drops == 0 and #offers == 0 and #quests == 0 and #recipes == 0 and not (item and item.o) then
+        if #groups == 0 and not (item and item.o) then
             lines[#lines + 1] = L["No known source"]
         end
 
         body:SetText(table.concat(lines, "\n"))
+
+        local data = {}
+        ns.Widgets.AppendGroups(data, groups, "itemsource:")
+        sources.scroll:SetShown(#data > 0)
+        sources:SetData(data)
+        if itemChanged then
+            sources:ScrollToTop()
+        end
     end
 
     iconButton:SetScript("OnEnter", function(self)
@@ -198,6 +261,7 @@ function CompendiumDetail.Build(parent)
     end)
 
     object.panel = panel
+    object.sources = sources
     showEmpty()
 
     return object

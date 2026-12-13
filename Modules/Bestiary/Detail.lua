@@ -35,6 +35,8 @@ local function lootRows(loot, kills)
         rows[#rows + 1] = {
             key = "loot:" .. itemID,
             itemID = itemID,
+            moduleID = "compendium",
+            target = item and itemID,
             text = (item and item.n) or (L["Item #%d"]):format(itemID),
             icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
             value = kills > 0 and string.format("%.1f%%", drops / kills * 100) or "",
@@ -107,6 +109,8 @@ local function vendorRows(vendor)
         rows[#rows + 1] = {
             key = "stock:" .. stock.itemID,
             itemID = stock.itemID,
+            moduleID = "compendium",
+            target = item and stock.itemID,
             text = name,
             icon = ns.Compat.ItemIcon(stock.itemID) or Constants.icons.item,
             value = Vendor.FormatPrice(stock.price),
@@ -156,9 +160,7 @@ function BestiaryDetail.Build(parent)
     local lootTitle = Theme.CreateText(panel, "GameFontNormal", L["Loot"])
     lootTitle:SetPoint("TOPLEFT", zones, "BOTTOMLEFT", 0, -14)
 
-    local lootList = ns.Widgets.CreateScrollList(panel, {
-        rowHeight = Constants.layout.rowHeight,
-    })
+    local lootList = ns.Widgets.CreateLinkList(panel)
     lootList.scroll:SetPoint("TOPLEFT", lootTitle, "BOTTOMLEFT", 0, -6)
     lootList.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 50)
     lootList:SetEmptyText(L["No loot recorded"])
@@ -264,6 +266,7 @@ function BestiaryDetail.Build(parent)
 
     object.panel = panel
     object.model = model
+    object.lootList = lootList
     showEmpty()
 
     return object

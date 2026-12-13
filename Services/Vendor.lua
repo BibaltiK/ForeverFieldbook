@@ -7,8 +7,12 @@ local Bestiary = ns.Services.Bestiary
 local Items = ns.Services.Items
 local Compat = ns.Compat
 
-local MAX_STOCK = 500
 local MAJORITY = 0.5
+local RETRY_DELAY = 0.2
+
+-- True while the merchant window is open and its stock is not fully read.
+local pending = false
+local requested = {}
 
 local function merchantCreatureID()
     local guid = Compat.UnitIdentity("npc")
@@ -37,36 +41,64 @@ local function dominantClass(counts, total)
     return nil
 end
 
+-- Number of stock entries already recorded for the creature.
+local function recordedCount(creatureID)
+    local entry = Bestiary.Get("npc", creatureID) or Bestiary.Get("mob", creatureID)
+    return entry and entry.vendor and #Vendor.Stock(entry.vendor.stock) or 0
+end
+
+-- Returns the item's id, name, stock and price, or nil while the client has not
+-- loaded it. Its data is requested once per visit, so a failing item cannot
+-- cause a request loop.
+local function readItem(index)
+    local itemID = GetMerchantItemID(index)
+    if not itemID or Compat.IsSecret(itemID) then
+        return nil
+    end
+
+    local info = C_MerchantFrame.GetItemInfo(index)
+    if not info or Compat.IsSecret(info.name) or not info.name or info.name == "" then
+        if not requested[itemID] then
+            requested[itemID] = true
+            C_Item.RequestLoadItemDataByID(itemID)
+        end
+        return nil
+    end
+
+    local available = info.numAvailable
+    if Compat.IsSecret(available) or not available then
+        available = -1
+    end
+
+    local price = info.price
+    if Compat.IsSecret(price) or not price then
+        price = 0
+    end
+
+    return itemID, info.name, available, price
+end
+
+-- Returns true once every offered item has been read and stored.
 function Vendor.Capture()
     if not ns.recordScopes then
-        return
+        return false
     end
 
     local creatureID = merchantCreatureID()
+    local total = GetMerchantNumItems()
+    if not creatureID or not total or Compat.IsSecret(total) or total == 0 then
+        return false
+    end
+
     local stock = {}
     local classCounts = {}
     local classTotal = 0
 
-    for index = 1, MAX_STOCK do
-        local info = C_MerchantFrame.GetItemInfo(index)
-        if not info or Compat.IsSecret(info.name) or not info.name then
-            break
-        end
-
-        local itemID = GetMerchantItemID(index)
-        if itemID and not Compat.IsSecret(itemID) then
-            local available = info.numAvailable
-            if Compat.IsSecret(available) or not available then
-                available = -1
-            end
-
-            local price = info.price
-            if Compat.IsSecret(price) or not price then
-                price = 0
-            end
-
+    for index = 1, total do
+        local itemID, name, available, price = readItem(index)
+        if itemID then
             stock[#stock + 1] = itemID .. ":" .. available .. ":" .. price
-            Items.Record(itemID, info.name, nil, 0)
+            Items.Record(itemID, name, nil, 0)
 
             local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(itemID)
             if classID then
@@ -77,9 +109,14 @@ function Vendor.Capture()
     end
 
     ns.Debug(ns.L["Merchant"], ns.L["%d items"]:format(#stock), ns.ChatColors.merchant)
-    if creatureID and #stock > 0 then
+
+    -- A partial read must not replace a fuller record from an earlier visit.
+    local complete = #stock == total
+    if #stock > 0 and (complete or #stock > recordedCount(creatureID)) then
         Bestiary.SetVendor(creatureID, table.concat(stock, ","), dominantClass(classCounts, classTotal))
     end
+
+    return complete
 end
 
 -- Parses "itemID:available:price" entries. Older "itemID:available" entries
@@ -136,6 +173,29 @@ function Vendor.ClassName(classID)
     return C_Item.GetItemClassInfo(classID)
 end
 
+local function capturePending()
+    if pending then
+        pending = not Vendor.Capture()
+    end
+end
+
+-- Item data arrives after the window opens. Reading stops once the stock is
+-- complete, so later purchases or filter changes do not shrink the record.
+local function retry()
+    if pending then
+        ns.Debounce("vendor-capture", RETRY_DELAY, capturePending)
+    end
+end
+
 ns.On("MERCHANT_SHOW", Vendor, function()
-    Vendor.Capture()
+    wipe(requested)
+    pending = true
+    capturePending()
+end)
+
+ns.On("MERCHANT_UPDATE", Vendor, retry)
+ns.On("GET_ITEM_INFO_RECEIVED", Vendor, retry)
+
+ns.On("MERCHANT_CLOSED", Vendor, function()
+    pending = false
 end)
