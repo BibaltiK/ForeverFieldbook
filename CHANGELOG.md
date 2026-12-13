@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.60.1-0.2.0
+
+- Added an overview tab that the Fieldbook now always opens on instead of the
+  last used tab. It shows the three newest entries of every category, the five
+  most seen creatures and the five most found items; clicking an entry opens it
+  in its tab. `/ff dashboard` opens it directly.
+- Newly acquired mounts and pets, newly recorded recipes and newly learned
+  recipes are now stored with their date, so the overview can list the newest.
+- Fixed notes getting a new change date when they were only viewed.
+- Extended the tests to the overview, its rankings and unchanged notes, and
+  documented the overview in the README.
+
 ## v1.60.1-0.1.0
 
 - Initial release of Forever Fieldbook for WoW Forever 1.60.1 (Interface 16001).

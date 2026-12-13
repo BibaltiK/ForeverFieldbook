@@ -160,11 +160,81 @@ function Collection.Build(out, filter)
     return out
 end
 
-local function invalidate()
+local function findByKey(list, key)
+    for index = 1, #list do
+        if list[index].key == key then
+            return list[index]
+        end
+    end
+
+    return nil
+end
+
+local function acquiredAt(timestamp)
+    return timestamp
+end
+
+local function trackedAt(tracked)
+    return tracked.added
+end
+
+-- Newest mounts, pets and tracked items as { score, entry }. The journals report
+-- no dates, so only mounts and pets acquired while the addon ran are known.
+function Collection.Newest(limit)
+    local charDB = ns.charDB
+    if not charDB then
+        return {}
+    end
+
+    local acquired = ns.Util.CollectTop({}, charDB.acquired, limit, acquiredAt)
+    local tracked = ns.Util.CollectTop({}, charDB.tracked, limit, trackedAt)
+    local out = {}
+
+    if #acquired > 0 then
+        Collection.EnsureLoaded()
+    end
+    for index = 1, #acquired do
+        local key = acquired[index].id
+        local entry = findByKey(Collection.mounts, key) or findByKey(Collection.pets, key)
+        if entry then
+            out[#out + 1] = { score = acquired[index].score, entry = entry }
+        end
+    end
+    for index = 1, #tracked do
+        out[#out + 1] = { score = tracked[index].score, entry = trackedEntry(tracked[index].id) }
+    end
+
+    table.sort(out, function(left, right)
+        if left.score ~= right.score then
+            return left.score > right.score
+        end
+        return left.entry.key < right.entry.key
+    end)
+    for index = #out, limit + 1, -1 do
+        out[index] = nil
+    end
+
+    return out
+end
+
+local function recordAcquired(key)
+    if key and ns.recordScopes then
+        local now = time()
+        for _, scope in ipairs(ns.recordScopes) do
+            scope.bundle.acquired[key] = now
+        end
+    end
+
     Collection.loaded.mounts = false
     Collection.loaded.pets = false
     ns.DataChanged()
 end
 
-ns.On("NEW_MOUNT_ADDED", Collection, invalidate)
-ns.On("NEW_PET_ADDED", Collection, invalidate)
+ns.On("NEW_MOUNT_ADDED", Collection, function(_, mountID)
+    recordAcquired("mount:" .. mountID)
+end)
+
+ns.On("NEW_PET_ADDED", Collection, function(_, petGUID)
+    local speciesID = ns.Compat.PetSpeciesID(petGUID)
+    recordAcquired(speciesID and ("pet:" .. speciesID))
+end)

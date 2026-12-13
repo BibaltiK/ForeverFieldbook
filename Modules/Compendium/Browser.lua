@@ -231,6 +231,11 @@ function CompendiumBrowser.Build(parent)
         self:Rebuild()
     end
 
+    function object:Reveal(itemID)
+        self.selectedID = itemID
+        self:Rebuild()
+    end
+
     function object:Refresh()
         bar:Sync()
         self:Rebuild()

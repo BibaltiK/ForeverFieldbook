@@ -112,3 +112,39 @@ function Util.ParseItemID(text)
     local itemID = text:match("[Ii]tem:(%d+)") or text:match("^(%d+)$")
     return itemID and tonumber(itemID) or nil
 end
+
+-- Inserts the highest scored records into `out` as { id, score, record }, best
+-- first and capped at `limit`. Records without a positive score are skipped.
+-- `out` is not wiped, so several stores can be merged into one ranking.
+---@param out table
+---@param records table?
+---@param limit number
+---@param scoreOf fun(record: any, id: any): number?
+---@return table
+function Util.CollectTop(out, records, limit, scoreOf)
+    if not records then
+        return out
+    end
+
+    for id, record in pairs(records) do
+        local score = scoreOf(record, id) or 0
+        if score > 0 then
+            local position = #out + 1
+            while position > 1 do
+                local other = out[position - 1]
+                -- Equal scores fall back to the id, so the order is stable.
+                if other.score > score or (other.score == score and other.id < id) then
+                    break
+                end
+                position = position - 1
+            end
+
+            if position <= limit then
+                table.insert(out, position, { id = id, score = score, record = record })
+                out[limit + 1] = nil
+            end
+        end
+    end
+
+    return out
+end

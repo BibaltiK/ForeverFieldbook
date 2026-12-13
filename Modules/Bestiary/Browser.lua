@@ -335,6 +335,12 @@ function BestiaryBrowser.Build(parent)
         self:Rebuild()
     end
 
+    function object:Reveal(creatureID)
+        self:SetFilter(Bestiary.Get("mob", creatureID) and "mob" or "npc")
+        self.selectedID = creatureID
+        self:Rebuild()
+    end
+
     function object:Refresh()
         bar:Sync()
         self:Rebuild()

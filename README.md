@@ -9,6 +9,10 @@ resolved through the addon namespace; no Ace3 or other libraries are bundled.
 
 ## Features
 
+The Fieldbook opens on the **Overview**: the three newest entries of every category,
+plus the five most seen creatures and the five most found items. Clicking an entry
+opens it in its tab.
+
 Every list has a search box, a **Filter** dropdown and a **Group by** dropdown in
 the style of the client's list windows. Group headers collapse and expand; the
 choice of grouping and filters is saved per account.
@@ -68,6 +72,7 @@ can be disabled under the options ("Show kills in tooltip").
 | Command | Action |
 | --- | --- |
 | `/ff` | Toggle the Fieldbook |
+| `/ff dashboard` | Open the overview |
 | `/ff notes` | Open the notes tab |
 | `/ff collection` | Open the collection tab |
 | `/ff bestiary` | Open the bestiary tab |
@@ -79,8 +84,7 @@ The Fieldbook can also be opened from the addon compartment.
 
 ## Data
 
-- `ForeverFieldbookDB` (account): window position/size, filters, options and the
-  last opened tab.
+- `ForeverFieldbookDB` (account): window position/size, filters and options.
 - `ForeverFieldbookItemsDB` (account): compendium entries (`n` name, `q`
   quality, `f` total finds).
 - `ForeverFieldbookCharDB` (per character): notes, tracked items and the opened

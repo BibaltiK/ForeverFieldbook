@@ -269,6 +269,11 @@ local function build(parent)
         editor:Flush()
     end
 
+    function view:Reveal(noteID)
+        list:Select(noteID)
+        editor:SetNote(noteID)
+    end
+
     return view
 end
 

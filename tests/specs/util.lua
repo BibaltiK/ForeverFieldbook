@@ -49,3 +49,20 @@ helpers.test("FormatTime renders stable timestamps", function()
     helpers.assertEqual(Util.FormatTime(stamp, "%Y-%m-%d"), os.date("%Y-%m-%d", stamp))
     helpers.assertEqual(Util.FormatTime(nil), "")
 end)
+
+helpers.test("CollectTop ranks by score, breaks ties by id and respects the limit", function()
+    local function scoreOf(record)
+        return record.v
+    end
+
+    local top = Util.CollectTop({}, { { v = 2 }, { v = 9 }, { v = 2 }, { v = 5 }, {}, { v = 0 } }, 3, scoreOf)
+    helpers.assertEqual(#top, 3)
+    helpers.assertEqual(top[1].id, 2)
+    helpers.assertEqual(top[2].id, 4)
+    helpers.assertEqual(top[3].id, 1, "lower id wins the tie")
+
+    Util.CollectTop(top, { [20] = { v = 7 } }, 3, scoreOf)
+    helpers.assertEqual(#top, 3, "merged stores keep the limit")
+    helpers.assertEqual(top[2].id, 20)
+    helpers.assertEqual(#Util.CollectTop({}, nil, 3, scoreOf), 0, "missing store")
+end)

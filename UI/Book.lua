@@ -131,7 +131,8 @@ local function flushCurrentView()
     end
 end
 
-function Book:Select(moduleID)
+-- `target` is an optional record id the module's view reveals after opening.
+function Book:Select(moduleID, target)
     local modules = ns.SortedModules()
     if #modules == 0 then
         return
@@ -147,9 +148,6 @@ function Book:Select(moduleID)
     end
 
     currentID = module.id
-    if ns.db then
-        ns.db.lastTab = module.id
-    end
 
     local host, view = moduleView(module)
     for hostID, otherHost in pairs(hosts) do
@@ -162,6 +160,9 @@ function Book:Select(moduleID)
     end
     if module.refresh then
         module.refresh(view)
+    end
+    if target and view.Reveal then
+        view:Reveal(target)
     end
     if status then
         status:Refresh()
@@ -187,9 +188,7 @@ end
 function Book:Open(moduleID)
     buildFrame()
     frame:Show()
-
-    local fallback = (ns.db and ns.db.lastTab) or "notes"
-    self:Select(moduleID or currentID or fallback)
+    self:Select(moduleID or "dashboard")
 end
 
 function Book:Close()
@@ -229,7 +228,7 @@ local function handleSlash(input)
     elseif ns.moduleByID[command] then
         Book:Open(command)
     else
-        print(L["Usage: /ff [notes|collection|bestiary|books|compendium|settings]"])
+        print(L["Usage: /ff [dashboard|notes|collection|bestiary|books|compendium|settings]"])
     end
 end
 

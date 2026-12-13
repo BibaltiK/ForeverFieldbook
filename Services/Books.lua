@@ -650,3 +650,11 @@ frame:SetScript("OnEvent", function(_, event)
         finalize()
     end
 end)
+
+local function lastReadAt(entry)
+    return entry.lastRead
+end
+
+function Books.Newest(limit)
+    return ns.Util.CollectTop({}, store(), limit, lastReadAt)
+end

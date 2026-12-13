@@ -292,6 +292,28 @@ function Bestiary.SortedIDs(kind, out)
     return out
 end
 
+local function firstSeenAt(entry)
+    return entry.firstSeen
+end
+
+local function totalSightings(entry)
+    return entry.sightings
+end
+
+-- Ranks mobs and npcs together; a creature id exists in only one of the stores.
+local function topCreatures(limit, scoreOf)
+    local out = ns.Util.CollectTop({}, storeFor("mob"), limit, scoreOf)
+    return ns.Util.CollectTop(out, storeFor("npc"), limit, scoreOf)
+end
+
+function Bestiary.Newest(limit)
+    return topCreatures(limit, firstSeenAt)
+end
+
+function Bestiary.MostSeen(limit)
+    return topCreatures(limit, totalSightings)
+end
+
 function Bestiary.TrackNameplates()
     return ns.db ~= nil and ns.db.options.trackNameplates == true
 end

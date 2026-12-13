@@ -188,6 +188,11 @@ function BooksBrowser.Build(parent)
         self:Rebuild()
     end
 
+    function object:Reveal(key)
+        self.selectedKey = key
+        self:Rebuild()
+    end
+
     function object:Refresh()
         bar:Sync()
         self:Rebuild()

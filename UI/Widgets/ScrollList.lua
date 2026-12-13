@@ -56,6 +56,17 @@ local function createDefaultRow(parent, rowHeight)
         self.selectedTexture:SetShown(selected and true or false)
     end
 
+    row:SetScript("OnEnter", function(self)
+        if self.entry and self.entry.itemID then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetItemByID(self.entry.itemID)
+            GameTooltip:Show()
+        end
+    end)
+    row:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
     return row
 end
 
@@ -94,16 +105,6 @@ function Widgets.CreateScrollList(parent, options)
                 if self.entry and list.onSelect then
                     list.onSelect(self.entry)
                 end
-            end)
-            row:SetScript("OnEnter", function(self)
-                if self.entry and self.entry.itemID then
-                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                    GameTooltip:SetItemByID(self.entry.itemID)
-                    GameTooltip:Show()
-                end
-            end)
-            row:SetScript("OnLeave", function()
-                GameTooltip:Hide()
             end)
             list.slots[#list.slots + 1] = row
         end

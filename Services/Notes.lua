@@ -39,11 +39,18 @@ function Notes.Update(noteID, fields)
         return false
     end
 
-    note.title = fields.title or note.title
-    note.body = fields.body or note.body
-    if fields.tags then
-        note.tags = fields.tags
+    local title = fields.title or note.title
+    local body = fields.body or note.body
+    local tags = fields.tags or note.tags or {}
+
+    -- The editor flushes on every note or tab change; only edits count as updates.
+    if title == note.title and body == note.body and table.concat(tags, ",") == table.concat(note.tags or {}, ",") then
+        return true
     end
+
+    note.title = title
+    note.body = body
+    note.tags = tags
     note.updated = time()
 
     ns.DataChanged()
@@ -97,4 +104,12 @@ function Notes.SortedIDs(out, mode)
     end
 
     return out
+end
+
+local function updatedAt(note)
+    return note.updated
+end
+
+function Notes.Newest(limit)
+    return ns.Util.CollectTop({}, store(), limit, updatedAt)
 end

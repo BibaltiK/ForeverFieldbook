@@ -11,7 +11,6 @@ helpers.test("Account reset restores defaults in place", function()
         version = 1,
         options = { showIDs = true, trackNameplates = true },
         window = { width = 10 },
-        lastTab = "bestiary",
         filters = { collection = "pets", bestiary = "npc" },
     }
 
@@ -22,7 +21,6 @@ helpers.test("Account reset restores defaults in place", function()
     helpers.assertEqual(ns.db.options.showIDs, false)
     helpers.assertEqual(ns.db.options.trackNameplates, false)
     helpers.assertEqual(ns.db.window.width, 940)
-    helpers.assertEqual(ns.db.lastTab, "notes")
     helpers.assertEqual(ns.db.filters.collection, "all")
     helpers.assertEqual(ns.db.filters.bestiary, "mob")
 end)

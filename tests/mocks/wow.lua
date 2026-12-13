@@ -834,6 +834,9 @@ function mock.Install()
         GetPetInfoByIndex = function()
             return 1, 55, true, nil, 25, false, false, "Test Pet", "Interface\\Icons\\INV_Misc_QuestionMark"
         end,
+        GetPetInfoByPetID = function()
+            return 55
+        end,
     }
 
     _G.C_ToyBox = {

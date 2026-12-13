@@ -188,6 +188,19 @@ function Compat.MapName(mapID)
     return name
 end
 
+function Compat.PetSpeciesID(petGUID)
+    if petGUID == nil or Compat.IsSecret(petGUID) then
+        return nil
+    end
+
+    local speciesID = C_PetJournal.GetPetInfoByPetID(petGUID)
+    if speciesID == nil or Compat.IsSecret(speciesID) then
+        return nil
+    end
+
+    return speciesID
+end
+
 function Compat.ToyInfo(itemID)
     if not itemID or not C_ToyBox or not C_ToyBox.GetToyInfo then
         return nil

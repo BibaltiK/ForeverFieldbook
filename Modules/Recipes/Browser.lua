@@ -207,6 +207,11 @@ function RecipesBrowser.Build(parent)
         end
     end
 
+    function object:Reveal(recipeID)
+        self.selectedID = recipeID
+        self:Rebuild()
+    end
+
     function object:Refresh()
         bar:Sync()
         self:Rebuild()

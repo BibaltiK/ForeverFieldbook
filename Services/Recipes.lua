@@ -79,7 +79,7 @@ function Recipes.Capture()
         local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeID, false)
         if type(schematic) == "table" and schematic.outputItemID then
             local info = C_TradeSkillUI.GetRecipeInfo(recipeID)
-            local entry = recipes[recipeID] or {}
+            local entry = recipes[recipeID] or { s = time() }
             entry.n = recipeName(info, schematic)
             entry.p = profession
             entry.o = schematic.outputItemID
@@ -98,6 +98,26 @@ function Recipes.Capture()
         ns.DataChanged()
     end
 end
+
+-- The date a recipe was learned by this character, or first recorded otherwise.
+local function addedAt(recipe, recipeID)
+    return ns.characterDB.meta.recipesLearned[recipeID] or recipe.s
+end
+
+function Recipes.Newest(limit)
+    return ns.Util.CollectTop({}, ns.recipesDB and ns.recipesDB.recipes, limit, addedAt)
+end
+
+ns.On("NEW_RECIPE_LEARNED", Recipes, function(_, recipeID)
+    if not ns.characterDB or not recipeID or Compat.IsSecret(recipeID) then
+        return
+    end
+
+    local meta = ns.characterDB.meta
+    meta.recipesKnown[recipeID] = true
+    meta.recipesLearned[recipeID] = time()
+    ns.DataChanged()
+end)
 
 ns.On("TRADE_SKILL_SHOW", Recipes, function()
     Recipes.Capture()

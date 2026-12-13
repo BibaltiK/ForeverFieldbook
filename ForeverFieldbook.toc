@@ -2,7 +2,7 @@
 ## Title: Forever Fieldbook
 ## Notes: Field journal for the Forever client: notes, collection, bestiary, library, compendium, recipes.
 ## Author: bibaltik
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: ForeverFieldbookDB, ForeverFieldbookItemsDB, ForeverFieldbookSharedDB, ForeverFieldbookRecipesDB
 ## SavedVariablesPerCharacter: ForeverFieldbookCharDB, ForeverFieldbookBestiaryDB, ForeverFieldbookCharItemsDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
@@ -53,6 +53,7 @@ Modules\Compendium\Detail.lua
 Modules\Compendium\Browser.lua
 Modules\Recipes\Detail.lua
 Modules\Recipes\Browser.lua
+Modules\Dashboard.lua
 Modules\Toolbar.lua
 UI\Book.lua
 UI\UnitTooltip.lua

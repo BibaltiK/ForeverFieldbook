@@ -191,6 +191,17 @@ helpers.test("Notes can be created, edited and deleted through the UI", function
     helpers.assertEqual(ns.Services.Notes.Get(noteID), nil)
 end)
 
+helpers.test("Saving an unchanged note keeps its date", function()
+    local Notes = ns.Services.Notes
+    local id = Notes.Create({ title = "Alt", body = "Text", tags = { "a", "b" } })
+    Notes.Get(id).updated = 1
+    Notes.Update(id, { title = "Alt", body = "Text", tags = { "a", "b" } })
+    helpers.assertEqual(Notes.Get(id).updated, 1, "viewing is not an edit")
+    Notes.Update(id, { tags = { "a" } })
+    helpers.assertTrue(Notes.Get(id).updated > 1, "changed tags count as an edit")
+    Notes.Delete(id)
+end)
+
 helpers.test("Tracked items survive a collection rebuild", function()
     ns.Services.Collection.Track(12345)
     mock.Fire("GET_ITEM_INFO_RECEIVED", 12345)
@@ -607,6 +618,98 @@ helpers.test("Quest rewards count the confirmed choice and automatic items at tu
     helpers.assertEqual(ns.Services.Items.Quests(777)[1].questID, 5000, "quest source")
 
     mock.quest = { questID = 0, choices = {}, rewards = {} }
+end)
+
+-- Rows of the overview carry their record id as `target`.
+local function dashboardRows(moduleID)
+    local header = mock.Find(frame, function(widget)
+        return rawget(widget, "dashboardModule") == moduleID
+    end)
+    local rows = {}
+    for _, child in ipairs(header:GetParent().__children) do
+        if rawget(child, "entry") and child:IsShown() then
+            rows[#rows + 1] = child
+        end
+    end
+    return rows, header
+end
+
+helpers.test("The Fieldbook always opens on the overview with newest and most frequent entries", function()
+    for index = 1, 7 do
+        ns.bestiaryDB.npcs[7000 + index] =
+            { name = "NPC " .. index, sightings = 100 + index, firstSeen = 4000000000 + index, maps = {} }
+        ns.itemsDB.items[8000 + index] = { n = "Fund " .. index, q = 2, f = 500 + index, s = 4000000000 - index }
+    end
+    ns.Services.Notes.Create({ title = "Neue Notiz" })
+    mock.Fire("NEW_MOUNT_ADDED", 1)
+    mock.Fire("NEW_PET_ADDED", "BattlePet-0-0001")
+    mock.Fire("NEW_RECIPE_LEARNED", 9001)
+
+    ns.UI.Book:Select("recipes")
+    ns.UI.Book:Close()
+    ns.UI.Book:Open()
+    mock.RunTimers()
+
+    local creatures = dashboardRows("bestiary")
+    helpers.assertEqual(#creatures, 8, "three newest and five most seen creatures")
+    helpers.assertEqual(creatures[1].entry.target, 7007, "newest creature")
+    helpers.assertEqual(creatures[4].entry.target, 7007, "most seen creature")
+    helpers.assertEqual(creatures[8].entry.value, "103", "fifth most seen creature")
+
+    local items = dashboardRows("compendium")
+    helpers.assertEqual(#items, 8, "three newest and five most found items")
+    helpers.assertEqual(items[1].entry.target, 8001, "newest item")
+    helpers.assertEqual(items[4].entry.target, 8007, "most found item")
+
+    helpers.assertEqual(#dashboardRows("collection"), 3, "mount, pet and tracked item")
+    helpers.assertEqual(dashboardRows("recipes")[1].entry.target, 9001, "newest recipe")
+    helpers.assertTrue(#dashboardRows("notes") >= 1, "newest note")
+end)
+
+helpers.test("Overview rows reveal their entry in the matching tab", function()
+    local function click(moduleID, target)
+        ns.UI.Book:Select("dashboard")
+        for _, row in ipairs(dashboardRows(moduleID)) do
+            if row.entry.target == target then
+                row.__scripts.OnClick(row)
+                return
+            end
+        end
+        error("no overview row for " .. tostring(target))
+    end
+
+    local function selected(key)
+        local row = mock.FindRowByKey(frame, key)
+        return row ~= nil and row.selectedTexture:IsShown()
+    end
+
+    click("bestiary", 7007)
+    helpers.assertTrue(selected("npc:7007"), "npc selected")
+    helpers.assertEqual(ns.db.filters.bestiary, "npc", "kind follows the creature")
+    click("compendium", 8007)
+    helpers.assertTrue(selected("item:8007"), "item selected")
+    click("recipes", 9001)
+    helpers.assertTrue(selected("recipe:9001"), "recipe selected")
+
+    local noteRow = dashboardRows("notes")[1]
+    noteRow.__scripts.OnClick(noteRow)
+    helpers.assertTrue(selected("note:" .. noteRow.entry.target), "note selected")
+
+    -- A filter that hides the entry is cleared.
+    ns.UI.Book:Select("collection")
+    mock.MenuItem(ns.L["Type"], "tracked").setSelected("tracked")
+    click("collection", "mount:1")
+    helpers.assertTrue(selected("mount:1"), "mount selected")
+    helpers.assertEqual(ns.db.filters.collection, "all", "hiding filter cleared")
+
+    local _, header = dashboardRows("books")
+    header.__scripts.OnClick(header)
+
+    for index = 1, 7 do
+        ns.bestiaryDB.npcs[7000 + index] = nil
+        ns.itemsDB.items[8000 + index] = nil
+    end
+    ns.db.filters.bestiary = "mob"
 end)
 
 helpers.test("Options panel registers with Settings and toggles options", function()

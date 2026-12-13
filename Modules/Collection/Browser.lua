@@ -259,6 +259,24 @@ function CollectionBrowser.Build(parent)
         self:Rebuild()
     end
 
+    function object:Reveal(key)
+        self.selectedKey = key
+        self:Rebuild()
+        if self.selectedKey then
+            return
+        end
+
+        -- Rebuild drops a selection that the active filters or search hide.
+        status = "all"
+        if ns.db then
+            ns.db.filters.collectionStatus = status
+        end
+        search:Clear()
+        self.selectedKey = key
+        self:SetFilter("all")
+        bar:Sync()
+    end
+
     function object:Refresh()
         bar:Sync()
         self:Rebuild()

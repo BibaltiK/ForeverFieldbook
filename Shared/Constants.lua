@@ -19,6 +19,7 @@ function Constants.QualityColor(quality)
 end
 
 Constants.icons = {
+    dashboard = "Interface\\Icons\\INV_Misc_Map_01",
     notes = "Interface\\Icons\\INV_Misc_Book_09",
     collection = "Interface\\Icons\\INV_Misc_Bag_10",
     bestiary = "Interface\\Icons\\Ability_Hunter_BeastTaming",

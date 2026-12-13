@@ -21,7 +21,6 @@ local function accountDefaults()
             width = 940,
             height = 620,
         },
-        lastTab = "notes",
         minimap = {
             angle = 220,
         },
@@ -45,12 +44,13 @@ local function accountDefaults()
 end
 
 -- Data that follows the active mode: notes, opened writings, tracked collection
--- items and quests.
+-- items, quests and the dates of newly acquired mounts and pets.
 local function bundleDefaults()
     return {
         notes = {},
         nextNoteID = 1,
         tracked = {},
+        acquired = {},
         quests = {},
         books = {},
     }
@@ -62,6 +62,7 @@ local function characterDefaults()
     defaults.version = DB_VERSION
     defaults.meta = {
         recipesKnown = {},
+        recipesLearned = {},
         modeHint = false,
     }
     return defaults
@@ -215,6 +216,7 @@ function ns.ResetRecipesData()
 
     resetInto(ns.recipesDB, recipesDefaults())
     ns.characterDB.meta.recipesKnown = {}
+    ns.characterDB.meta.recipesLearned = {}
     return true
 end
 
