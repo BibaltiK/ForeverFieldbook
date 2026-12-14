@@ -12,6 +12,8 @@ local Locations = ns.Services.Locations
 local Quests = ns.Services.Quests
 local LinkRows = ns.Widgets.LinkRows
 local Vendor = ns.Services.Vendor
+local BestiaryAbilities = ns.Modules.BestiaryAbilities
+local RecordText = ns.Widgets.RecordText
 
 local BestiaryDetail = {}
 ns.Modules.BestiaryDetail = BestiaryDetail
@@ -77,22 +79,6 @@ local RARITY_LABELS = {
     minus = "Minor",
 }
 
-local CHARACTER_COLOR = ("|cff%02x%02x%02x"):format(
-    math.floor(Theme.colors.muted[1] * 255),
-    math.floor(Theme.colors.muted[2] * 255),
-    math.floor(Theme.colors.muted[3] * 255)
-)
-
--- Appends the character that made the record when it is known.
-local function recordText(timestamp, character)
-    local text = ns.Util.FormatRecentTime(timestamp)
-    if character then
-        text = text .. "   " .. CHARACTER_COLOR .. character .. "|r"
-    end
-
-    return text
-end
-
 function BestiaryDetail.LevelText(entry)
     if not entry.levelMin then
         return nil
@@ -149,13 +135,13 @@ end
 local function historyFacts(entry)
     local facts = {}
     if entry.firstSeen then
-        facts[#facts + 1] = { L["First seen"], recordText(entry.firstSeen, entry.firstSeenBy) }
+        facts[#facts + 1] = { L["First seen"], RecordText(entry.firstSeen, entry.firstSeenBy) }
     end
     if entry.lastSeen then
-        facts[#facts + 1] = { L["Last seen"], recordText(entry.lastSeen, entry.lastSeenBy) }
+        facts[#facts + 1] = { L["Last seen"], RecordText(entry.lastSeen, entry.lastSeenBy) }
     end
     if entry.lastKill then
-        facts[#facts + 1] = { L["Last kill"], recordText(entry.lastKill, entry.lastKillBy) }
+        facts[#facts + 1] = { L["Last kill"], RecordText(entry.lastKill, entry.lastKillBy) }
     end
     if ns.db and ns.db.options.showIDs then
         facts[#facts + 1] = { "ID", tostring(entry.id) }
@@ -193,6 +179,8 @@ end
 local function detailGroups(entry, spots)
     local groups = {}
     if entry.kind == "mob" then
+        LinkRows.AddGroup(groups, "abilities", L["Abilities: %d"], BestiaryAbilities.AbilityRows(entry))
+        LinkRows.AddGroup(groups, "casts", L["Observed casts"], BestiaryAbilities.CastRows(entry))
         LinkRows.AddGroup(groups, "loot", L["Loot: %d"], lootRows(entry.loot, entry.kills or 0))
     elseif entry.vendor then
         LinkRows.AddGroup(groups, "stock", L["Stock: %d"], vendorRows(entry.vendor))

@@ -1953,15 +1953,22 @@ helpers.test("The library lists an opened writing and shows its pages", function
     row.__scripts.OnClick(row)
     mock.RunTimers()
 
-    local body
+    local texts = {}
     for index = 1, #mock.frames do
         local widget = mock.frames[index]
-        if rawget(widget, "__template") == "InputScrollFrameTemplate" and widget.EditBox:GetText() ~= "" then
-            body = widget
+        if widget:IsShown() then
+            texts[widget:GetText() or ""] = true
         end
     end
-    helpers.assertTrue(body ~= nil, "page body")
-    helpers.assertEqual(body.EditBox:GetText(), "Seite eins", "first page shown")
+    helpers.assertTrue(texts["Seite eins"], "first page shown")
+    helpers.assertTrue(texts["Seite zwei"], "second page shown below")
+    helpers.assertTrue(texts["Seite 2 von 2"], "page number between them")
+
+    local view = ns.Widgets.CreatePageView(frame)
+    view:SetPages({ "a", "b", "c" })
+    helpers.assertEqual(view:CurrentPage(), 1, "starts at the first page")
+    view.scroll:SetVerticalScroll(view.pages[3].top)
+    helpers.assertEqual(view:CurrentPage(), 3, "page at the upper edge")
 end)
 
 helpers.test("Full reset clears notes, tracked items and options", function()
@@ -2900,6 +2907,250 @@ helpers.test("A sighting records the creature type", function()
     helpers.assertEqual(typed, 1, "type id")
 end)
 
+helpers.test("Spell texts name their effects in English and German", function()
+    local function effects(text)
+        local ids = {}
+        for id in pairs(ns.Services.SpellEffects.FromText(text)) do
+            ids[#ids + 1] = id
+        end
+        table.sort(ids)
+        return table.concat(ids, ",")
+    end
+
+    local texts = {
+        { "Stuns the target for 3 sec.", "stun" },
+        { "Betäubt das Ziel 3 Sek. lang.", "stun" },
+        { "Hält 2 Stunden lang an.", "" },
+        { "Inflicts 12 Nature damage every 3 sec. for 15 sec.", "dot" },
+        { "Verursacht alle 3 Sek. 12 Naturschaden.", "dot" },
+        { "Verursacht 40 Feuerschaden.", "" },
+        { "Reduces the target's movement speed by 50% for 8 sec.", "slow" },
+        { "Verringert das Bewegungstempo des Ziels um 50%.", "slow" },
+        { "Immobilizes an enemy for 5 sec.", "root" },
+        { "Macht das Ziel bewegungsunfähig.", "root" },
+        { "Heals an ally for 100.", "heal" },
+        { "Heilt das Ziel alle 3 Sek. um 10.", "hot" },
+        { "Der Feind ist verflucht.", "" },
+        { "Der Feind flieht voller Furcht.", "fear" },
+        { "Reduces healing received by 50%.", "" },
+        { "Verringert die Rüstung des Ziels um 90.", "vulnerability" },
+        { "Increases attack speed by 30%. Enraged.", "enrage" },
+        { "Entwaffnet das Ziel.", "disarm" },
+    }
+    for _, case in ipairs(texts) do
+        helpers.assertEqual(effects(case[1]), case[2], case[1])
+    end
+end)
+
+helpers.test("Fights record the abilities of mobs", function()
+    ns.Services.Bestiary.Record("target")
+    local mob = ns.bestiaryDB.mobs[1234]
+    mob.abilities, mob.casts = nil, nil
+    local guid = UnitGUID("target")
+
+    -- The client keeps spell ids of creatures secret, so casts are only counted.
+    local isSecret = _G.issecretvalue
+    _G.issecretvalue = function(value)
+        return value == "secret"
+    end
+    mock.inCombat = true
+    mock.Fire("UNIT_SPELLCAST_START", "target", "secret", "secret")
+    mock.Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "secret", "secret")
+    mock.Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "secret", "secret")
+    helpers.assertEqual(mob.casts.cast, 1, "casts")
+    helpers.assertEqual(mob.casts.instant, 1, "instant abilities")
+    helpers.assertEqual(mob.abilities, nil, "no secret spells")
+    mock.Fire("UNIT_SPELLCAST_CHANNEL_START", "target", "guid", 501)
+    helpers.assertTrue(mob.abilities[501].cast, "readable cast")
+    _G.issecretvalue = isSecret
+
+    -- A debuff is read after the fight, even if its caster is dead by then.
+    local isPlayer = _G.UnitIsPlayer
+    _G.UnitIsPlayer = function(unit)
+        return unit == "player"
+    end
+    mock.auras["player:HARMFUL"] = {
+        { spellId = 502, isHarmful = true, dispelName = "Poison", auraInstanceID = 7 },
+        { spellId = 503, isHarmful = true, auraInstanceID = 8 },
+        { spellId = 1604, isHarmful = true, auraInstanceID = 7 },
+    }
+    mock.auraCasters[7] = guid
+    mock.Fire("ADDON_RESTRICTION_STATE_CHANGED", 0, 1)
+    helpers.assertEqual(mob.abilities[502], nil, "auras are hidden in combat")
+
+    -- The meter names attackers only and is secret during the fight.
+    mock.meter = {
+        [10] = {
+            { sourceCreatureID = 1234, name = "Waldwolf", sourceGUID = guid },
+            { sourceCreatureID = 77, name = "Zwilling" },
+            { sourceCreatureID = 78, name = "Zwilling" },
+        },
+        [7] = {
+            {
+                sourceGUID = "Player-0-1-0-0-0000000001",
+                name = "Anna",
+                spells = {
+                    { spellID = 504, combatSpellDetails = { unitName = "Waldwolf", isMob = true } },
+                    { spellID = 6603, combatSpellDetails = { unitName = "Waldwolf", isMob = true } },
+                    { spellID = 505, combatSpellDetails = { unitName = "Zwilling", isMob = true } },
+                    { spellID = 506, combatSpellDetails = { unitName = "Waldwolf", isMob = false } },
+                },
+            },
+        },
+        [2] = {
+            { sourceCreatureID = 1234, name = "Waldwolf", sourceGUID = guid, spells = { { spellID = 507 } } },
+        },
+    }
+    mock.Fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 7, 1)
+    mock.RunTimers()
+    helpers.assertEqual(mob.abilities[504], nil, "the meter waits for the end of the fight")
+
+    mock.inCombat = false
+    mock.Fire("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
+    mock.Fire("PLAYER_REGEN_ENABLED")
+    mock.RunTimers()
+    local known = {}
+    for spellID in pairs(mob.abilities) do
+        known[#known + 1] = spellID
+    end
+    table.sort(known)
+    helpers.assertEqual(table.concat(known, ","), "501,502,504,507", "recorded spells")
+    helpers.assertEqual(mob.abilities[502].dispel, "poison", "dispel type")
+    helpers.assertTrue(mob.abilities[502].debuff and mob.abilities[504].damage and mob.abilities[507].heal)
+
+    -- A buff the mob gives itself.
+    mock.Fire("UNIT_AURA", "target", {
+        isFullUpdate = false,
+        addedAuras = { { spellId = 508, isHarmful = false, sourceUnit = "target" } },
+    })
+    helpers.assertTrue(mob.abilities[508].buff, "buff")
+
+    _G.UnitIsPlayer = isPlayer
+    mock.auras, mock.auraCasters, mock.meter = {}, {}, {}
+end)
+
+helpers.test("The death recap and loss of control name abilities", function()
+    local mob = ns.bestiaryDB.mobs[1234]
+    mob.abilities = nil
+    local guid = UnitGUID("target")
+    mock.recap = {
+        { event = "SPELL_DAMAGE", spellId = 601, sourceGUID = guid },
+        { event = "SWING_DAMAGE", sourceGUID = guid },
+        { event = "SPELL_DAMAGE", spellId = 88163, sourceGUID = guid },
+        { event = "SPELL_DAMAGE", spellId = 602, sourceGUID = "Player-0-1-0-0-0000000002" },
+        { event = "ENVIRONMENTAL_DAMAGE" },
+    }
+    mock.Fire("PLAYER_DEAD")
+    mock.RunTimers()
+    helpers.assertTrue(mob.abilities[601].damage, "spell of the recap")
+    helpers.assertEqual(next(mob.abilities, 601), nil, "nothing else")
+    mock.recap = {}
+
+    -- Without a readable aura, the only fighting enemy caused the effect.
+    local isSecret, unitExists = _G.issecretvalue, _G.UnitExists
+    local plates = { nameplate1 = true, nameplate2 = true }
+    _G.UnitExists = function(unit)
+        return plates[unit] == true
+    end
+    mock.inCombat = true
+    mock.lossOfControl = { spellID = 603, locType = "STUN_MECHANIC", auraInstanceID = 9 }
+    mock.Fire("LOSS_OF_CONTROL_ADDED", "player", 1)
+    helpers.assertEqual(mob.abilities[603], nil, "two enemies are ambiguous")
+    plates.nameplate2 = nil
+    mock.Fire("LOSS_OF_CONTROL_ADDED", "player", 1)
+    helpers.assertEqual(mob.abilities[603].control, "stun")
+    helpers.assertEqual(ns.Modules.BestiaryAbilities.Facts(mob)[1][2], "Betäubung")
+
+    _G.issecretvalue = function(value)
+        return value == mock.lossOfControl or value == "secret"
+    end
+    mock.lossOfControl = { spellID = 604, locType = "FEAR" }
+    mock.Fire("LOSS_OF_CONTROL_ADDED", "player", 1)
+    mock.lossOfControl = nil
+    helpers.assertEqual(mob.abilities[604], nil, "secret data is skipped")
+    _G.issecretvalue, _G.UnitExists = isSecret, unitExists
+    mock.inCombat = false
+    mock.RunTimers()
+end)
+
+helpers.test("The emote of a fleeing mob is remembered", function()
+    local mob = ns.bestiaryDB.mobs[1234]
+    local name, guid = UnitName("target"), UnitGUID("target")
+    local rowsOf = ns.Modules.BestiaryAbilities.AbilityRows
+    local function emote(text, sender, senderGUID)
+        mock.Fire("CHAT_MSG_MONSTER_EMOTE", text, sender, "", "", "", "", 0, 0, "", 0, 1, senderGUID)
+    end
+
+    mock.inCombat = true
+    emote("%s knurrt.", name, guid)
+    emote("%s versucht zu flüchten!", "Jemand anderes", "")
+    helpers.assertEqual(mob.flees, nil, "other emotes and creatures")
+    emote("%s versucht zu flüchten!", name, "")
+    helpers.assertTrue(mob.flees, "found by the name of the target")
+
+    mob.flees = nil
+    mock.inCombat = false
+    emote("%s attempts to run away in fear!", "Jemand anderes", guid)
+    helpers.assertTrue(mob.flees, "found by the GUID")
+    helpers.assertEqual(rowsOf(mob)[1].text, "Flüchtet bei wenig Leben")
+
+    mob.flees = nil
+    mock.RunTimers()
+end)
+
+helpers.test("The target window and the detail view show the abilities", function()
+    local TargetInfo = ns.UI.TargetInfo
+    local mob = ns.bestiaryDB.mobs[1234]
+    mob.abilities = { [502] = { debuff = true, dispel = "poison" }, [504] = { damage = true } }
+    local function findRow(spellID)
+        for _, widget in ipairs(mock.frames) do
+            local entry = rawget(widget, "entry")
+            if entry and entry.key == "spell:" .. spellID and entry.subtitle and widget:IsShown() then
+                return widget
+            end
+        end
+    end
+
+    mock.Fire("PLAYER_TARGET_CHANGED")
+    local row = findRow(502)
+    helpers.assertEqual(row.entry.subtitle, "Schwächung  ·  Gift")
+    row:GetScript("OnEnter")(row)
+    helpers.assertEqual(GameTooltip.spellID, 502, "spell tooltip")
+
+    -- The text of a spell arrives later and is requested once.
+    helpers.assertEqual(mock.requestedSpells[504], 1, "text requested")
+    mock.spellTexts[504] = "Betäubt das Ziel 2 Sek. lang."
+    mock.Fire("SPELL_DATA_LOAD_RESULT", 504, true)
+    mock.RunTimers()
+    helpers.assertEqual(findRow(504).entry.subtitle, "Schaden  ·  Betäubung")
+
+    -- The window can be dragged by its rows, also in combat.
+    local panel = row:GetParent()
+    mock.inCombat = true
+    row:GetScript("OnDragStart")(row)
+    row:GetScript("OnDragStop")(row)
+    mock.inCombat = false
+    helpers.assertEqual(ns.db.targetInfo.relativePoint, "BOTTOMLEFT", "position saved")
+    helpers.assertEqual(ns.db.targetInfo.y, 500, "top edge saved")
+
+    -- It is hidden by the option or without a target, but can still be placed.
+    ns.db.options.showTargetInfo = false
+    TargetInfo.Refresh()
+    helpers.assertFalse(panel:IsShown(), "hidden by the option")
+    SlashCmdList.FOREVERFIELDBOOK("target")
+    helpers.assertTrue(panel:IsShown(), "shown for moving")
+    panel:GetScript("OnMouseUp")(panel, "RightButton")
+    helpers.assertFalse(panel:IsShown(), "a right-click ends moving")
+    ns.db.options.showTargetInfo = true
+    TargetInfo.Refresh()
+    helpers.assertTrue(panel:IsShown(), "shown again")
+
+    local detail = ns.Modules.BestiaryDetail.Build(CreateFrame("Frame", nil, frame))
+    detail:SetEntry({ kind = "mob", id = 1234, name = mob.name, abilities = mob.abilities, casts = mob.casts })
+    helpers.assertEqual(detail.links.data[1].text, "Fähigkeiten: 2")
+    helpers.assertEqual(detail.links.data[3].value, "Betäubung")
+end)
+
 helpers.test("Every list filters by its own choices", function()
     local data = ns.charDB
     local saved = { data.quests, data.fishing, data.gathering, data.encounters, data.books }
@@ -2990,4 +3241,46 @@ helpers.test("No unimplemented widget methods were touched", function()
 
     table.sort(names)
     helpers.assertEqual(#names, 0, "unknown widget methods: " .. table.concat(names, ", "))
+end)
+
+helpers.test("Detail views show when and by whom an entry was added", function()
+    local who = ns.Compat.PlayerFullName()
+    local host = CreateFrame("Frame", nil, frame)
+    local function assertHistory(history, label, description)
+        helpers.assertEqual(history.count, 2, description)
+        helpers.assertEqual(history.rows[1].label:GetText(), label, description)
+        for index = 1, 2 do
+            local value = history.rows[index].value:GetText()
+            helpers.assertTrue(value:find(who, 1, true) ~= nil, description .. " character")
+        end
+    end
+
+    ns.Services.Items.Record(8990, "Verlaufsfund", 1, 1)
+    local item = ns.Modules.CompendiumDetail.Build(host)
+    item:SetEntry({ id = 8990, name = "Verlaufsfund" })
+    assertHistory(item.history, "Hinzugefügt", "item")
+
+    ns.Services.Items.Record(8991, "Nur gesehen", 1, 0)
+    item:SetEntry({ id = 8991, name = "Nur gesehen" })
+    helpers.assertEqual(item.history.count, 1, "never found")
+
+    local book = ns.Modules.BooksDetail.Build(host)
+    local now = os.time()
+    book:SetEntry("x", {
+        title = "X",
+        pages = { "x" },
+        reads = 1,
+        firstRead = now,
+        firstReadBy = who,
+        lastRead = now,
+        lastReadBy = who,
+    })
+    assertHistory(book.history, "Zuerst gelesen", "writing")
+
+    book:SetEntry("y", { title = "Y", pages = { "y" }, reads = 2, firstReadBy = who, lastRead = now, lastReadBy = who })
+    assertHistory(book.history, "Zuerst gelesen", "writing without its first date")
+
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.items.items[8990], scope.items.items[8991] = nil, nil
+    end
 end)

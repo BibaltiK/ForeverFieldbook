@@ -329,13 +329,15 @@ local function handleSlash(input)
         if ns.UI.Options then
             ns.UI.Options:Open()
         end
+    elseif command == "target" then
+        ns.UI.TargetInfo.TogglePlacing()
     elseif command == "debug" then
         ns.ToggleDebug()
     elseif ns.moduleByID[command] then
         Book:Open(command)
     else
         print(
-            L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|items|quests|recipes|fishing|gathering|encounters|settings]"]
+            L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|items|quests|recipes|fishing|gathering|encounters|target|settings]"]
         )
     end
 end

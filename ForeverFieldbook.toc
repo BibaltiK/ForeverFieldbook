@@ -27,6 +27,8 @@ Services\Collection.lua
 Services\LootCodec.lua
 Services\Locations.lua
 Services\Bestiary.lua
+Services\SpellEffects.lua
+Services\Abilities.lua
 Services\BooksSpoken.lua
 Services\Books.lua
 Services\Items.lua
@@ -51,6 +53,7 @@ UI\Widgets\ScrollList.lua
 UI\Widgets\Cards.lua
 UI\Widgets\DropChance.lua
 UI\Widgets\FactList.lua
+UI\Widgets\PageView.lua
 UI\Widgets\Tabs.lua
 UI\Widgets\SearchBox.lua
 UI\Widgets\FilterButtons.lua
@@ -63,6 +66,7 @@ Modules\Notes\List.lua
 Modules\Notes\Editor.lua
 Modules\Collection\Detail.lua
 Modules\Collection\Browser.lua
+Modules\Bestiary\Abilities.lua
 Modules\Bestiary\Detail.lua
 Modules\Bestiary\Browser.lua
 Modules\Books\Detail.lua
@@ -84,6 +88,7 @@ Modules\Dashboard.lua
 Modules\Toolbar.lua
 UI\Book.lua
 UI\UnitTooltip.lua
+UI\TargetInfo.lua
 UI\ObjectTooltip.lua
 UI\ItemTooltip.lua
 Options\Panel.lua

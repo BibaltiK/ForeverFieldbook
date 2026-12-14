@@ -25,6 +25,7 @@ local function refresh()
     checks.showIDs:SetChecked(ns.db ~= nil and ns.db.options.showIDs == true)
     checks.trackNameplates:SetChecked(ns.db ~= nil and ns.db.options.trackNameplates == true)
     checks.showKillTooltip:SetChecked(ns.db ~= nil and ns.db.options.showKillTooltip == true)
+    checks.showTargetInfo:SetChecked(ns.db ~= nil and ns.db.options.showTargetInfo == true)
     checks.captureAllPages:SetChecked(ns.db ~= nil and ns.db.options.captureAllPages == true)
     checks.debug:SetChecked(ns.db ~= nil and ns.db.options.debug == true)
     local hasTomTom = ns.Services.Locations.TomTom() ~= nil
@@ -180,6 +181,13 @@ function Options:Build()
     y = y - ROW_STEP
     addCheckbox(
         y,
+        "showTargetInfo",
+        L["Show abilities of the target"],
+        L["Shows a window with the recorded abilities of the targeted mob. Drag it to move it."]
+    )
+    y = y - ROW_STEP
+    addCheckbox(
+        y,
         "captureAllPages",
         L["Capture all pages when opening"],
         L["Reads every page of an opened book automatically. Turn off to record only the pages you turn to."]
@@ -220,6 +228,14 @@ function Options:Build()
         Settings.OpenToCategory(fontCategory:GetID())
     end)
     fontButton:SetPoint("TOPLEFT", 190, y)
+    local moveButton = addButton(
+        y,
+        180,
+        L["Move target window"],
+        L["Shows the window with the abilities of the target, also without a target, so you can drag it to its place. The same as /ff target."],
+        ns.UI.TargetInfo.TogglePlacing
+    )
+    moveButton:SetPoint("TOPLEFT", 380, y)
 
     y = y - ROW_STEP
     addButton(
@@ -236,15 +252,21 @@ function Options:Build()
         end
     )
 
-    y = y - ROW_STEP
-    addButton(y, 180, L["Reset library"], L["Deletes all recorded writings of this character. Notes stay."], function()
-        ns.Widgets.Confirm(L["Delete all recorded writings?"], function()
-            ns.ResetBooksData()
-            ns.DataChanged()
-            print(L["Data has been reset."])
-            refresh()
-        end)
-    end)
+    local libraryButton = addButton(
+        y,
+        180,
+        L["Reset library"],
+        L["Deletes all recorded writings of this character. Notes stay."],
+        function()
+            ns.Widgets.Confirm(L["Delete all recorded writings?"], function()
+                ns.ResetBooksData()
+                ns.DataChanged()
+                print(L["Data has been reset."])
+                refresh()
+            end)
+        end
+    )
+    libraryButton:SetPoint("TOPLEFT", 190, y)
 
     y = y - ROW_STEP
     addButton(

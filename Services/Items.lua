@@ -1,7 +1,8 @@
 local _, ns = ...
 
 -- Account-wide compendium. Entry keys are short because every item is stored
--- once: n = name, q = quality, f = total finds across all characters.
+-- once: n = name, q = quality, f = total finds across all characters, s / sb = when
+-- and by whom it was added, l / lb = the same for the last find.
 local Items = ns.Services.Items
 local LootCodec = ns.Services.LootCodec
 
@@ -26,11 +27,13 @@ function Items.Record(itemID, name, quality, quantity, silent)
     end
 
     local renamed = false
+    local now = time()
+    local who = ns.Compat.PlayerFullName()
     for _, scope in ipairs(ns.recordScopes) do
         local items = scope.items.items
         local entry = items[itemID]
         if not entry then
-            entry = { f = 0, s = time() }
+            entry = { f = 0, s = now, sb = who }
             items[itemID] = entry
             if scope.character and not silent then
                 ns.Announce(ns.L["New item"], name or ns.L["Item #%d"]:format(itemID), ns.ChatColors.item)
@@ -45,6 +48,10 @@ function Items.Record(itemID, name, quality, quantity, silent)
         end
 
         entry.f = entry.f + quantity
+        if quantity > 0 then
+            entry.l = now
+            entry.lb = who
+        end
         if name and entry.n ~= name then
             entry.n = name
             renamed = true

@@ -263,6 +263,80 @@ function Bestiary.AddDrop(creatureID, itemID)
     end
 end
 
+local function notifyChanged()
+    ns.Debounce("bestiary-changed", 1, ns.DataChanged)
+end
+
+-- Remembers a spell of a known mob. `kind` is "cast", "damage", "heal", "debuff"
+-- or "buff"; `dispel` is the dispel type of the aura, if it has one; `control`
+-- is the effect id of a loss of control that the client reported.
+function Bestiary.AddAbility(creatureID, spellID, kind, dispel, control)
+    if not ns.recordScopes then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local mob = scope.bestiary.mobs[creatureID]
+        if mob then
+            mob.abilities = mob.abilities or {}
+            local ability = mob.abilities[spellID]
+            if not ability then
+                ability = {}
+                mob.abilities[spellID] = ability
+                if scope.character then
+                    local creature = mob.name or ns.L["Unknown creature #%d"]:format(creatureID)
+                    local spell = ns.Compat.SpellInfo(spellID) or ns.L["Spell #%d"]:format(spellID)
+                    ns.Announce(ns.L["New ability"], creature .. ": " .. spell, ns.ChatColors.kill)
+                end
+            end
+            local isNew = not ability[kind]
+                or (dispel and ability.dispel ~= dispel)
+                or (control and ability.control ~= control)
+            if isNew then
+                ability[kind] = true
+                ability.dispel = dispel or ability.dispel
+                ability.control = control or ability.control
+                notifyChanged()
+            end
+        end
+    end
+end
+
+-- Remembers that a known mob tries to run away at low health.
+function Bestiary.SetFlees(creatureID)
+    if not ns.recordScopes then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local mob = scope.bestiary.mobs[creatureID]
+        if mob and not mob.flees then
+            mob.flees = true
+            if scope.character then
+                local creature = mob.name or ns.L["Unknown creature #%d"]:format(creatureID)
+                ns.Announce(ns.L["New ability"], creature .. ": " .. ns.L["Flees at low health"], ns.ChatColors.kill)
+            end
+            notifyChanged()
+        end
+    end
+end
+
+-- Counts a cast of a known mob. `kind` is "cast", "channel" or "instant".
+function Bestiary.CountCast(creatureID, kind)
+    if not ns.recordScopes then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local mob = scope.bestiary.mobs[creatureID]
+        if mob then
+            mob.casts = mob.casts or {}
+            mob.casts[kind] = (mob.casts[kind] or 0) + 1
+            notifyChanged()
+        end
+    end
+end
+
 function Bestiary.SetVendor(creatureID, stock, classID)
     if not ns.recordScopes then
         return

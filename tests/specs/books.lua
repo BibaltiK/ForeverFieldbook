@@ -57,6 +57,11 @@ helpers.test("Page text turns client line breaks and the player token into displ
     local entry = { pages = { [1] = "Zeile eins$BZeile zwei|nZeile drei $N" } }
     helpers.assertEqual(Books.PageText(entry, 1), "Zeile eins\nZeile zwei\nZeile drei Anna")
     helpers.assertEqual(Books.PageText(entry, 2), "")
+
+    entry.pages[2] = "<HTML><BODY>\r\n<H1>Titel</H1>\r\n<P>Eins<BR/>Zwei</P></BODY></HTML>"
+    helpers.assertEqual(Books.PageText(entry, 2), "Titel\n\nEins\nZwei", "markup")
+    entry.pages[2] = "<Ihr berührt einen Kristall.>\r\nText"
+    helpers.assertEqual(Books.PageText(entry, 2), "<Ihr berührt einen Kristall.>\nText", "brackets of the text")
 end)
 
 helpers.test("The key combines the normalized title with a djb2 checksum", function()
@@ -99,6 +104,9 @@ helpers.test("A complete writing is not paged through a second time", function()
 
     local entry = Books.Get(keyOf("Buch des Testes", "Seite eins"))
     helpers.assertEqual(entry.reads, 2, "each opening counts as one read")
+    helpers.assertEqual(entry.firstReadBy, ns.Compat.PlayerFullName(), "first reader")
+    helpers.assertEqual(entry.lastReadBy, ns.Compat.PlayerFullName(), "last reader")
+    helpers.assertTrue(entry.firstRead <= entry.lastRead)
     helpers.assertEqual(entry.partial, false, "still complete")
 end)
 
@@ -227,9 +235,6 @@ helpers.test("The Spoken bridge guards availability and starts and stops the boo
         PlaceOf = function()
             return 50
         end,
-        CompendiumHas = function(_, bookID)
-            return bookID == 50
-        end,
         HasAudio = function(_, pageID)
             return pageID ~= nil
         end,
@@ -265,6 +270,62 @@ helpers.test("The Spoken bridge guards availability and starts and stops the boo
         return false
     end
     helpers.assertFalse(BooksSpoken.Available(entry, 1))
+
+    _G.SpokenReadables = nil
+end)
+
+helpers.test("The Spoken bridge finds pages that only the client language's audio pack knows", function()
+    reset()
+
+    local entry = { title = "Blutige Notiz", pages = { "Seite eins", "Seite zwei", "Seite drei" } }
+    local packs = {
+        { language = "frFR", loose = { [10] = "french" } },
+        {
+            language = "deDE",
+            extraIndex = { ["Blutige Notiz"] = { [1] = { [10] = "german-1" } } },
+            extraLoose = { [11] = "german-2" },
+        },
+    }
+    _G.SpokenReadables = {
+        PlayerAvailable = function()
+            return true
+        end,
+        IsPartOn = function()
+            return true
+        end,
+        CompendiumHas = function()
+            return false
+        end,
+        GetAudioPacks = function()
+            return packs
+        end,
+        PackLanguage = function(_, pack)
+            return pack.language
+        end,
+        GetClientLanguage = function()
+            return "deDE"
+        end,
+        ChecksumOf = function(_, text)
+            return #text
+        end,
+        TitlePageOf = function()
+            return nil
+        end,
+        PlaceOf = function()
+            return "book"
+        end,
+        HasAudio = function()
+            return true
+        end,
+    }
+
+    local available, pageID = BooksSpoken.Available(entry, 1)
+    helpers.assertTrue(available)
+    helpers.assertEqual(pageID, "german-1")
+    entry.pages[2] = "Seite zwei!"
+    helpers.assertEqual(BooksSpoken.PageID(entry, 2), "german-2")
+    entry.pages[3] = "An unknown page"
+    helpers.assertFalse(BooksSpoken.Available(entry, 3))
 
     _G.SpokenReadables = nil
 end)

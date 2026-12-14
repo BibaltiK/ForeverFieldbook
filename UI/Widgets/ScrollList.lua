@@ -137,13 +137,15 @@ end
 -- Tooltip of any frame with an `entry`.
 function Widgets.ShowEntryTooltip(row)
     local entry = row.entry
-    if not entry or not (entry.itemID or entry.note) then
+    if not entry or not (entry.itemID or entry.spellID or entry.note) then
         return
     end
 
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     if entry.itemID then
         GameTooltip:SetItemByID(entry.itemID)
+    elseif entry.spellID then
+        GameTooltip:SetSpellByID(entry.spellID)
     else
         GameTooltip:SetText(entry.text)
     end

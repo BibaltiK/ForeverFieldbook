@@ -134,6 +134,7 @@ function LinkRows.Spell(spellID, value)
     local name, icon = ns.Compat.SpellInfo(spellID)
     return {
         key = "spell:" .. spellID,
+        spellID = spellID,
         text = name or (L["Spell #%d"]):format(spellID),
         icon = icon or Constants.icons.recipe,
         value = value,

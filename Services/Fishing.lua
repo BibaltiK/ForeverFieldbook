@@ -43,17 +43,19 @@ function Fishing.RecordCatch(itemIDs)
     local spot = Locations.Here()
     local skill = Compat.ProfessionSkill(Enum.Profession.Fishing)
     local now = time()
+    local who = Compat.PlayerFullName()
 
     for _, scope in ipairs(ns.recordScopes) do
         local places = scope.bundle.fishing
         local place = places[key]
         if not place then
-            place = { mapID = mapID, subzone = subzone, catches = 0, firstSeen = now }
+            place = { mapID = mapID, subzone = subzone, catches = 0, firstSeen = now, firstSeenBy = who }
             places[key] = place
         end
 
         place.catches = place.catches + 1
         place.lastSeen = now
+        place.lastSeenBy = who
         for index = 1, #itemIDs do
             place.loot = LootCodec.Add(place.loot, itemIDs[index], 1)
         end

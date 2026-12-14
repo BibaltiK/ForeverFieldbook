@@ -42,12 +42,28 @@ local function playerName()
     return name
 end
 
+-- Some writings are HTML pages. Only their line breaks are kept. Other texts can
+-- contain angle brackets of their own, so they are left alone.
+local function stripMarkup(text)
+    if not text:find("^%s*<[Hh][Tt][Mm][Ll]") then
+        return text
+    end
+
+    text = text:gsub("%s+", " ")
+    text = text:gsub("<[Bb][Rr]%s*/?>", "\n")
+    text = text:gsub("</[Pp]>", "\n"):gsub("</[Hh]%d>", "\n\n")
+    text = text:gsub("<[^>]*>", ""):gsub("\n +", "\n")
+    return ns.Util.Trim(text)
+end
+
 -- $B and |n are the client's line breaks; $N is the reader's name.
 local function displayText(text)
     if type(text) ~= "string" then
         return ""
     end
 
+    text = stripMarkup(text)
+    text = text:gsub("\r\n?", "\n")
     text = text:gsub("%$[Bb]", "\n")
     text = text:gsub("|n", "\n")
 
@@ -543,7 +559,7 @@ local function onReady(current)
     end
 end
 
-local function writeSession(books, key, title, first, current, now, mapID)
+local function writeSession(books, key, title, first, current, now, who, mapID)
     local entry = books[key]
     if not entry then
         entry = {
@@ -552,6 +568,8 @@ local function writeSession(books, key, title, first, current, now, mapID)
             checksum = checksum(first),
             pages = {},
             reads = 0,
+            firstRead = now,
+            firstReadBy = who,
             maps = {},
             finished = false,
             partial = true,
@@ -564,6 +582,7 @@ local function writeSession(books, key, title, first, current, now, mapID)
     entry.checksum = checksum(first)
     entry.reads = (entry.reads or 0) + 1
     entry.lastRead = now
+    entry.lastReadBy = who
 
     for page, text in pairs(current.pages) do
         if type(page) == "number" and page >= 1 and page <= MAX_PAGES and type(text) == "string" then
@@ -599,9 +618,10 @@ local function saveSession(current)
 
     local key = Books.KeyOf(title, first)
     local now = time()
+    local who = Compat.PlayerFullName()
     local mapID = current.mapID or Compat.CurrentMapID()
     for _, scope in ipairs(ns.recordScopes) do
-        writeSession(scope.bundle.books, key, title, first, current, now, mapID)
+        writeSession(scope.bundle.books, key, title, first, current, now, who, mapID)
     end
 
     ns.DataChanged()

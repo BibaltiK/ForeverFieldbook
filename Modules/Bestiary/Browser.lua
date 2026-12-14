@@ -279,6 +279,9 @@ function BestiaryBrowser.Build(parent)
             levelMax = entry.levelMax,
             classification = entry.classification,
             creatureType = entry.creatureType,
+            abilities = entry.abilities,
+            casts = entry.casts,
+            flees = entry.flees,
         }
     end
 

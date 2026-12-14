@@ -80,8 +80,8 @@ local function placeFacts(place)
     end
 
     facts[#facts + 1] = { L["Gathered"], tostring(place.gathers) }
-    facts[#facts + 1] = { L["First gathered"], ns.Util.FormatRecentTime(place.firstSeen) }
-    facts[#facts + 1] = { L["Last gathered"], ns.Util.FormatRecentTime(place.lastSeen) }
+    facts[#facts + 1] = { L["First gathered"], ns.Widgets.RecordText(place.firstSeen, place.firstSeenBy) }
+    facts[#facts + 1] = { L["Last gathered"], ns.Widgets.RecordText(place.lastSeen, place.lastSeenBy) }
     for _, kind in ipairs(Gathering.kinds) do
         if Gathering.Count(place, kind.id) > 0 then
             facts[#facts + 1] = { L[kind.label], ns.Widgets.SkillText(kind.profession) }

@@ -9,6 +9,7 @@ local function accountDefaults()
         options = {
             showIDs = false,
             showKillTooltip = true,
+            showTargetInfo = true,
             debug = false,
             trackNameplates = false,
             captureAllPages = true,
@@ -27,6 +28,11 @@ local function accountDefaults()
         },
         minimap = {
             angle = 220,
+        },
+        targetInfo = {
+            relativePoint = "CENTER",
+            x = 340,
+            y = 120,
         },
         filters = {
             collection = "all",
@@ -211,6 +217,57 @@ function ns.MigrateLegacyRecipes(character, recipesDB)
         else
             recipesDB.recipes[recipeID] = nil
         end
+    end
+end
+
+-- Adds the character to the dates of older records. Both scopes get the same
+-- timestamp when a record is made, so an account record with the date of this
+-- character's own record was made by this character. Other dates stay without one.
+local function fillAuthors(own, shared, timeField, authorField, who)
+    for id, record in pairs(own) do
+        local timestamp = record[timeField]
+        if timestamp then
+            record[authorField] = record[authorField] or who
+            local other = shared[id]
+            if other and other[timeField] == timestamp then
+                other[authorField] = other[authorField] or who
+            end
+        end
+    end
+end
+
+-- A writing that was read once was read first and last at the same time.
+local function fillFirstRead(books)
+    for _, entry in pairs(books) do
+        if not entry.firstRead and entry.reads == 1 then
+            entry.firstRead = entry.lastRead
+        end
+    end
+end
+
+-- When this character made every read of a writing, it also made the first one,
+-- even if the date of that read was never stored.
+local function fillFirstReader(own, shared, who)
+    for key, entry in pairs(own) do
+        entry.firstReadBy = entry.firstReadBy or who
+        local other = shared[key]
+        if other and not other.firstReadBy and other.reads == entry.reads then
+            other.firstReadBy = who
+        end
+    end
+end
+
+-- Only fills gaps, so it can run at every login.
+function ns.FillAuthors(own, shared, who)
+    fillFirstRead(own.bundle.books)
+    fillFirstRead(shared.bundle.books)
+    fillAuthors(own.bundle.books, shared.bundle.books, "firstRead", "firstReadBy", who)
+    fillAuthors(own.bundle.books, shared.bundle.books, "lastRead", "lastReadBy", who)
+    fillFirstReader(own.bundle.books, shared.bundle.books, who)
+    fillAuthors(own.items.items, shared.items.items, "s", "sb", who)
+    for _, key in ipairs({ "fishing", "gathering" }) do
+        fillAuthors(own.bundle[key], shared.bundle[key], "firstSeen", "firstSeenBy", who)
+        fillAuthors(own.bundle[key], shared.bundle[key], "lastSeen", "lastSeenBy", who)
     end
 end
 
@@ -409,7 +466,13 @@ ns.On("ADDON_LOADED", ns, function(_, loadedAddon)
     ns.ResolveDataMode()
 end)
 
--- The player GUID is available only after login, so the mode is resolved again.
+-- The player's GUID and name are available only after login, so the mode is
+-- resolved again.
 ns.On("PLAYER_LOGIN", ns, function()
     ns.ResolveDataMode()
+
+    local who = ns.Compat.PlayerFullName()
+    if who and ns.characterScope then
+        ns.FillAuthors(ns.characterScope, ns.accountScope, who)
+    end
 end)

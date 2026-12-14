@@ -248,6 +248,18 @@ local function recipeRows(itemID)
     return rows
 end
 
+local function historyFacts(item)
+    local facts = {}
+    if item and item.s then
+        facts[#facts + 1] = { L["Added"], ns.Widgets.RecordText(item.s, item.sb) }
+    end
+    if item and item.l then
+        facts[#facts + 1] = { L["Last found"], ns.Widgets.RecordText(item.l, item.lb) }
+    end
+
+    return facts
+end
+
 function CompendiumDetail.Build(parent)
     local object = {}
 
@@ -277,8 +289,12 @@ function CompendiumDetail.Build(parent)
     status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     status:SetJustifyH("LEFT")
 
+    local history = ns.Widgets.CreateFactList(panel, 100)
+    history.frame:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -12)
+    history.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+
     local body = Theme.CreateText(panel, "GameFontHighlightSmall", "", "details")
-    body:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -18)
+    body:SetPoint("TOPLEFT", history.frame, "BOTTOMLEFT", 0, -8)
     body:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     body:SetJustifyH("LEFT")
     body:SetJustifyV("TOP")
@@ -300,6 +316,7 @@ function CompendiumDetail.Build(parent)
         name:SetText(L["No selection"])
         name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
         status:SetText("")
+        history:SetFacts({})
         body:SetText("")
         sources:SetData({})
         sources.scroll:Hide()
@@ -338,6 +355,7 @@ function CompendiumDetail.Build(parent)
         end
 
         local item = Items.Get(entry.id)
+        history:SetFacts(historyFacts(item))
         if item and item.o then
             lines[#lines + 1] = (L["Gathered from: %s"]):format(item.o)
         end
@@ -419,6 +437,7 @@ function CompendiumDetail.Build(parent)
     end)
 
     object.panel = panel
+    object.history = history
     object.sources = sources
     object.buttons = buttons
     showEmpty()

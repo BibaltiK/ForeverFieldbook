@@ -6,6 +6,24 @@ local Theme = ns.UI.Theme
 local ROW_HEIGHT = 16
 local FONT_HEIGHT = 10
 
+local CHARACTER_COLOR = ("|cff%02x%02x%02x"):format(
+    math.floor(Theme.colors.muted[1] * 255),
+    math.floor(Theme.colors.muted[2] * 255),
+    math.floor(Theme.colors.muted[3] * 255)
+)
+
+-- Date of a record for a fact list, followed by the character that made the
+-- record when it is known. Either of them can be missing.
+function Widgets.RecordText(timestamp, character)
+    local text = ns.Util.FormatRecentTime(timestamp)
+    if character then
+        local name = CHARACTER_COLOR .. character .. "|r"
+        text = text ~= "" and (text .. "   " .. name) or name
+    end
+
+    return text
+end
+
 -- Two aligned columns: muted labels on the left, values on the right. The
 -- caller anchors `frame`; its height follows the number of facts.
 function Widgets.CreateFactList(parent, labelWidth)

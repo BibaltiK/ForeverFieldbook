@@ -234,6 +234,18 @@ function Widget:RegisterEvent(event)
     self.__events[event] = true
 end
 
+function Widget:RegisterUnitEvent(event)
+    self.__events[event] = true
+end
+
+function Widget:GetLeft()
+    return 100
+end
+
+function Widget:GetTop()
+    return 500
+end
+
 function Widget:UnregisterEvent(event)
     self.__events[event] = nil
 end
@@ -389,6 +401,14 @@ function Widget:ValidateResetState() end
 function Widget:SetWordWrap() end
 
 function Widget:SetTextColor() end
+
+function Widget:SetShadowColor() end
+
+function Widget:SetSpacing() end
+
+function Widget:GetStringHeight()
+    return 100
+end
 
 function Widget:SetText(text)
     local previous = self.__text
@@ -678,6 +698,7 @@ function mock.Install()
         GameFontHighlightSmall = 10,
         GameFontHighlightLarge = 16,
         GameFontDisableSmall = 10,
+        GameFontBlackMedium = 14,
     }) do
         _G[name] = newFont(height)
     end
@@ -714,6 +735,9 @@ function mock.Install()
     _G.C_Secrets = {
         ShouldUnitIdentityBeSecret = function()
             return false
+        end,
+        ShouldAurasBeSecret = function()
+            return mock.inCombat == true
         end,
     }
 
@@ -928,7 +952,55 @@ function mock.Install()
         Event = { OnValueChanged = "OnValueChanged" },
     }
     mock.spellNames = {}
+    mock.spellTexts = {}
+    mock.requestedSpells = {}
+    mock.auras = {}
+    mock.auraCasters = {}
+    mock.meter = {}
+    _G.UnitAffectingCombat = function()
+        return mock.inCombat == true
+    end
+    _G.C_UnitAuras = {
+        GetUnitAuras = function(unit, filter)
+            return mock.auras[unit .. ":" .. filter] or {}
+        end,
+        GetAuraCasterGUID = function(_, instanceID)
+            return mock.auraCasters[instanceID]
+        end,
+    }
+    mock.recap = {}
+    _G.C_DeathRecap = {
+        HasRecapEvents = function()
+            return #mock.recap > 0
+        end,
+        GetRecapEvents = function()
+            return mock.recap
+        end,
+    }
+    _G.C_LossOfControl = {
+        GetActiveLossOfControlData = function()
+            return mock.lossOfControl
+        end,
+    }
+    _G.C_DamageMeter = {
+        GetCombatSessionFromID = function(_, meterType)
+            return { combatSources = mock.meter[meterType] or {} }
+        end,
+        GetCombatSessionSourceFromID = function(_, meterType, guid, creatureID)
+            for _, source in ipairs(mock.meter[meterType]) do
+                if source.sourceGUID == guid and source.sourceCreatureID == creatureID then
+                    return { combatSpells = source.spells }
+                end
+            end
+        end,
+    }
     _G.C_Spell = {
+        GetSpellDescription = function(spellID)
+            return mock.spellTexts[spellID] or ""
+        end,
+        RequestLoadSpellData = function(spellID)
+            mock.requestedSpells[spellID] = (mock.requestedSpells[spellID] or 0) + 1
+        end,
         GetSpellInfo = function(spellID)
             return spellID ~= 999
                     and { name = mock.spellNames[spellID] or "Zauber " .. spellID, iconID = 135987, spellID = spellID }
@@ -1301,6 +1373,7 @@ function mock.Install()
         ItemClass = { Recipe = 9, Questitem = 12 },
         CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 },
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },
+        DamageMeterType = { HealingDone = 2, DamageTaken = 7, EnemyDamageTaken = 10 },
     }
 
     mock.tooltipCallbacks = {}
@@ -1346,6 +1419,9 @@ function mock.Install()
         end,
         SetItemByID = function(self, itemID)
             self.itemID = itemID
+        end,
+        SetSpellByID = function(self, spellID)
+            self.spellID = spellID
         end,
         SetMountBySpellID = function(self, spellID)
             self.spellID = spellID

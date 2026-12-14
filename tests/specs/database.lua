@@ -77,3 +77,35 @@ helpers.test("Legacy bestiary entries migrate to npcs and leave the character da
     ns.MigrateLegacyBestiary(character, bestiary)
     helpers.assertEqual(bestiary.npcs[123].sightings, 4, "second run keeps data")
 end)
+
+helpers.test("Older records get the character that made them", function()
+    local function scope(firstSeen, reads)
+        return {
+            bundle = {
+                books = { a = { reads = reads, lastRead = 20 } },
+                fishing = { b = { firstSeen = firstSeen, lastSeen = 30 } },
+                gathering = {},
+            },
+            items = { items = { [1] = { s = firstSeen } } },
+        }
+    end
+    local own, shared = scope(10, 1), scope(5, 2)
+
+    ns.FillAuthors(own, shared, "Anna")
+
+    helpers.assertEqual(own.bundle.books.a.firstRead, 20, "read once")
+    helpers.assertEqual(own.bundle.books.a.firstReadBy, "Anna")
+    helpers.assertEqual(shared.bundle.books.a.firstRead, nil, "first of several reads is unknown")
+    helpers.assertEqual(shared.bundle.books.a.firstReadBy, nil, "another character read it too")
+    helpers.assertEqual(shared.bundle.books.a.lastReadBy, "Anna", "same date, same character")
+    helpers.assertEqual(own.bundle.fishing.b.firstSeenBy, "Anna")
+    helpers.assertEqual(shared.bundle.fishing.b.firstSeenBy, nil, "another character was first")
+    helpers.assertEqual(shared.bundle.fishing.b.lastSeenBy, "Anna")
+    helpers.assertEqual(own.items.items[1].sb, "Anna")
+    helpers.assertEqual(shared.items.items[1].sb, nil)
+
+    own, shared = scope(10, 2), scope(10, 2)
+    ns.FillAuthors(own, shared, "Anna")
+    helpers.assertEqual(shared.bundle.books.a.firstRead, nil, "date stays unknown")
+    helpers.assertEqual(shared.bundle.books.a.firstReadBy, "Anna", "every read is by this character")
+end)

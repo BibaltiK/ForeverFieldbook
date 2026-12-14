@@ -213,6 +213,127 @@ function Compat.HelpfulAura(aura)
     return spellID, duration, source
 end
 
+-- False while the client hides auras, which is mainly during combat.
+local function aurasReadable()
+    return not C_Secrets.ShouldAurasBeSecret()
+end
+
+local EMPTY = {}
+
+-- All auras of a unit that match the filter, or an empty list while hidden.
+function Compat.UnitAuras(unit, filter)
+    if not aurasReadable() or not Compat.Boolean(UnitExists(unit)) then
+        return EMPTY
+    end
+
+    return readable(C_UnitAuras.GetUnitAuras(unit, filter)) or EMPTY
+end
+
+-- Returns spell id, whether the aura is harmful, and its dispel name.
+---@return number? spellID
+---@return boolean? isHarmful
+---@return string? dispelName
+function Compat.AuraSpell(aura)
+    if Compat.IsSecret(aura) then
+        return nil
+    end
+
+    local spellID, harmful = readable(aura.spellId), Compat.Boolean(aura.isHarmful)
+    if not spellID or harmful == nil then
+        return nil
+    end
+
+    return spellID, harmful, readable(aura.dispelName)
+end
+
+-- The GUID of the unit that cast an aura. It is known even when the caster died.
+function Compat.AuraCaster(unit, aura)
+    local source = readable(aura.sourceUnit)
+    local guid = source and Compat.UnitIdentity(source)
+    if guid then
+        return guid
+    end
+
+    local instanceID = readable(aura.auraInstanceID)
+    if not instanceID or not aurasReadable() then
+        return nil
+    end
+
+    return readable(C_UnitAuras.GetAuraCasterGUID(unit, instanceID))
+end
+
+function Compat.InCombat(unit)
+    return Compat.Boolean(UnitAffectingCombat(unit)) == true
+end
+
+-- The units of a damage meter session. `meterType` is a key of
+-- Enum.DamageMeterType. All values are secret during combat.
+function Compat.MeterSources(sessionID, meterType)
+    local session = readable(C_DamageMeter.GetCombatSessionFromID(sessionID, Enum.DamageMeterType[meterType]))
+    return session and readable(session.combatSources) or EMPTY
+end
+
+-- Returns creature id and name of a unit from MeterSources.
+function Compat.MeterCreature(source)
+    return readable(source.sourceCreatureID), readable(source.name)
+end
+
+-- The spells a unit from MeterSources used or, for damage taken, was hit by.
+function Compat.MeterSpells(sessionID, meterType, source)
+    local guid, creatureID = readable(source.sourceGUID), readable(source.sourceCreatureID)
+    if not guid and not creatureID then
+        return EMPTY
+    end
+
+    local details = readable(
+        C_DamageMeter.GetCombatSessionSourceFromID(sessionID, Enum.DamageMeterType[meterType], guid, creatureID)
+    )
+    return details and readable(details.combatSpells) or EMPTY
+end
+
+-- Returns the spell id and, if the other side is a creature, its name.
+function Compat.MeterSpell(spell)
+    local unit = readable(spell.combatSpellDetails)
+    local isCreature = unit and Compat.Boolean(unit.isMob) == true
+    return readable(spell.spellID), isCreature and readable(unit.unitName) or nil
+end
+
+-- Returns spell id, type and the data of a loss of control of the player. The
+-- client documents them as always secret, so this can be nil every time.
+function Compat.LossOfControl(index)
+    local data = readable(C_LossOfControl.GetActiveLossOfControlData(index))
+    local spellID = data and readable(data.spellID)
+    if not data or not spellID then
+        return nil
+    end
+
+    return spellID, readable(data.locType), data
+end
+
+-- The last damage events before the player died.
+function Compat.DeathRecapEvents()
+    if Compat.Boolean(C_DeathRecap.HasRecapEvents()) ~= true then
+        return EMPTY
+    end
+
+    return readable(C_DeathRecap.GetRecapEvents()) or EMPTY
+end
+
+-- Returns spell id and the GUID of the attacker, or nil for melee hits, falls
+-- and the like.
+function Compat.DeathRecapSpell(recapEvent)
+    if Compat.IsSecret(recapEvent) then
+        return nil
+    end
+
+    local spellID, attacker = readable(recapEvent.spellId), readable(recapEvent.sourceGUID)
+    if not spellID or not attacker then
+        return nil
+    end
+
+    return spellID, attacker
+end
+
 -- Battlegrounds and arenas, where groups consist of strangers.
 function Compat.InPvPInstance()
     local _, instanceType = IsInInstance()
@@ -228,6 +349,16 @@ function Compat.SpellInfo(spellID)
     end
 
     return readable(info.name), readable(info.iconID)
+end
+
+-- Returns nil while the text is not loaded and for spells without a text.
+function Compat.SpellDescription(spellID)
+    return readable(C_Spell.GetSpellDescription(spellID))
+end
+
+-- SPELL_DATA_LOAD_RESULT follows once the text is loaded.
+function Compat.RequestSpell(spellID)
+    C_Spell.RequestLoadSpellData(spellID)
 end
 
 -- Returns nil for unknown (skull, level -1) or unreadable levels.

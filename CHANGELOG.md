@@ -1,7 +1,18 @@
 # Changelog
 
-## v1.60.1-0.4.0 - Unreleased
+## v1.60.1-0.4.0
 
+- The bestiary records the abilities of mobs: spells that hurt or heal, debuffs and buffs,
+  with what they do (stun, slow, fear, damage over time, ...) and how they can be
+  dispelled. The client hides most of this during a fight, so it is read when the fight
+  ends. Casts of your target are counted live. Spells that deal damage are only found while
+  the damage meter of the client is turned on. Your death recap and control effects on
+  you add abilities too, as far as the client lets addons read them. Mobs that try to run
+  away are marked with "Flees at low health".
+- A new window shows the recorded abilities of the targeted mob. Drag it to move it at any
+  time, also in combat. `/ff target` or the button in the options shows it without a target
+  for moving. It can be turned off in the options.
+- Spells in the bestiary and in encounters show their tooltip.
 - The **Filter** menus offer more filters, each with several choices at once: creature
   type, rarity and zone in the bestiary, quality and origin for items, the zone for
   quests, resources, fishing places and the library, the profession for recipes and the
@@ -14,6 +25,16 @@
   level. Resources can be grouped by profession.
 - The library sorts by title or by the last read writing, independent of the kind of
   writing shown.
+- The library, items, resources and fishing places show when and by which character an entry
+  was added and last read, found, gathered or caught, like the bestiary. Older entries get
+  their character at its next login, as far as the records allow it. The overview counts new
+  writings of today.
+- The library shows writings in larger, dark letters on parchment that uses the whole width.
+  All pages are on one sheet to scroll through, so there are no page buttons anymore.
+  **Read aloud** starts at the page you scrolled to. Writings stored as web pages show
+  their text without the format commands.
+- Fixed the missing **Read aloud** button in the library for writings that Spoken Readables
+  only knows from the audio pack of your language.
 
 ## v1.60.1-0.3.0
 

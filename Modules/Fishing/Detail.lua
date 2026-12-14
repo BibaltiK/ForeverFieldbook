@@ -41,8 +41,8 @@ local function placeFacts(place)
     end
 
     facts[#facts + 1] = { L["Catches"], tostring(place.catches) }
-    facts[#facts + 1] = { L["First catch"], ns.Util.FormatRecentTime(place.firstSeen) }
-    facts[#facts + 1] = { L["Last catch"], ns.Util.FormatRecentTime(place.lastSeen) }
+    facts[#facts + 1] = { L["First catch"], ns.Widgets.RecordText(place.firstSeen, place.firstSeenBy) }
+    facts[#facts + 1] = { L["Last catch"], ns.Widgets.RecordText(place.lastSeen, place.lastSeenBy) }
     if place.skillMin then
         local range = place.skillMin == place.skillMax and tostring(place.skillMin)
             or ("%d-%d"):format(place.skillMin, place.skillMax)

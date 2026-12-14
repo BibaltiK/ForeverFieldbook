@@ -126,17 +126,19 @@ function Gathering.RecordGather(gather, sourceID, name, itemIDs)
     local spot = Locations.Here()
     local skill = Compat.ProfessionSkill(professions[gather.kind])
     local now = time()
+    local who = Compat.PlayerFullName()
 
     for _, scope in ipairs(ns.recordScopes) do
         local places = scope.bundle.gathering
         local place = places[key]
         if not place then
-            place = { mapID = mapID, subzone = subzone, gathers = 0, firstSeen = now, sources = {} }
+            place = { mapID = mapID, subzone = subzone, gathers = 0, firstSeen = now, firstSeenBy = who, sources = {} }
             places[key] = place
         end
 
         place.gathers = place.gathers + 1
         place.lastSeen = now
+        place.lastSeenBy = who
         addToSource(place, sourceKey, gather, name, itemIDs, skill, spot)
     end
 

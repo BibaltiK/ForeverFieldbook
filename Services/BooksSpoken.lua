@@ -31,6 +31,70 @@ local function call(method, ...)
     return first, second
 end
 
+local function indexed(index, title, number, checksum)
+    local byNumber = type(index) == "table" and index[title]
+    local byChecksum = byNumber and byNumber[number]
+    return byChecksum and byChecksum[checksum] or nil
+end
+
+-- Looks a page up in one index the way the player does for the page on screen:
+-- by title, page number and checksum, then by a checksum no other page shares.
+-- The "extra" tables hold the pages that only an audio pack knows.
+local function findPage(index, title, number, checksum)
+    return indexed(index.index, title, number, checksum)
+        or (index.loose and index.loose[checksum])
+        or indexed(index.extraIndex, title, number, checksum)
+        or (index.extraLoose and index.extraLoose[checksum])
+        or nil
+end
+
+local function findInPacks(packs, language, title, number, checksum)
+    for _, pack in ipairs(packs) do
+        if call("PackLanguage", pack) == language then
+            local pageID = findPage(pack, title, number, checksum)
+            if pageID then
+                return pageID
+            end
+        end
+    end
+
+    return nil
+end
+
+-- The page's own text in the client's language. TitlePageOf only knows the
+-- English texts, so on other clients the audio pack of that language answers.
+local function exactPageID(title, number, text)
+    local packs = call("GetAudioPacks")
+    local language = call("GetClientLanguage")
+    local corpus = call("Data")
+
+    local checksums = {}
+    for _, variant in ipairs({ text, (call("TokenedText", text)) }) do
+        checksums[#checksums + 1] = call("ChecksumOf", variant)
+        checksums[#checksums + 1] = call("MarkedChecksumOf", variant)
+    end
+
+    if type(packs) == "table" and language then
+        for _, checksum in ipairs(checksums) do
+            local pageID = findInPacks(packs, language, title, number, checksum)
+            if pageID then
+                return pageID
+            end
+        end
+    end
+
+    if type(corpus) == "table" then
+        for _, checksum in ipairs(checksums) do
+            local pageID = findPage(corpus, title, number, checksum)
+            if pageID then
+                return pageID
+            end
+        end
+    end
+
+    return nil
+end
+
 function BooksSpoken.PageID(entry, pageIndex)
     if not entry or not pageIndex then
         return nil
@@ -46,7 +110,11 @@ function BooksSpoken.PageID(entry, pageIndex)
         text = ""
     end
 
-    return call("TitlePageOf", title, pageIndex, text)
+    if text == "" then
+        return nil
+    end
+
+    return exactPageID(title, pageIndex, text) or call("TitlePageOf", title, pageIndex, text)
 end
 
 function BooksSpoken.BookID(entry, pageIndex)
@@ -86,8 +154,10 @@ function BooksSpoken.Available(entry, pageIndex)
         return false
     end
 
+    -- The player's compendium is not asked: it does not list writings that only an
+    -- audio pack knows, although they can be played.
     local bookID = call("PlaceOf", pageID)
-    if not bookID or call("CompendiumHas", bookID) ~= true then
+    if not bookID then
         return false
     end
 

@@ -46,6 +46,23 @@ all filters and keeps the sort order.
   record their merchant type (the dominant item class of their stock) and their
   stock with sell prices; limited items are highlighted with the remaining
   amount. The **Merchants** filter groups merchants by their type.
+- **Abilities** – mobs also record their spells, debuffs and buffs, with their effects
+  (control, combat) and dispel type. A window shows them for the targeted mob. It can be
+  dragged at any time, `/ff target` shows it for moving without a target, and it can be
+  turned off in the options. The client closes the combat log to addons and hides the
+  casts and auras of creatures during combat, so there are several sources: casts of the
+  target are counted live, usually without the name of the spell; auras that are still
+  active are read when the fight ends; spells that dealt damage or healed come from the
+  client's own damage meter, which must be turned on for that. An effect that does no
+  damage and ends before the fight does is therefore only part of the cast count.
+  After your death, the death recap adds the spells that hit you. Control effects on you
+  (stun, fear, silence, ...) are read when they start, but the client documents them as
+  hidden; the debug mode prints whether they could be read. They count for their caster
+  or, if that is unknown, for the only enemy with a nameplate that is fighting.
+  Attackers that share their name with another creature of the same fight are skipped.
+  A mob is marked as fleeing once its emote ("... attempts to run away in fear!") appears
+  in a fight; only the English and German texts are recognized.
+  Effects are read from the spell text, in English and German.
 - **Places** – creatures and gathered items remember where they were met, up to
   20 places each. The player's position is used, so a sighting is approximate;
   looting, trading and quest windows make the place precise. A click on a place
@@ -60,11 +77,11 @@ all filters and keeps the sort order.
   and places. Quests that are already in the log are added without their starter.
 - **Library** – records every book and writing you open in the client. All pages
   are captured automatically (can be turned off), and complete writings are not
-  paged through again on later visits. List, search the page text and read a
-  writing with first/previous/next/last page navigation. Mail and letters are
+  paged through again on later visits. List, search the page text and read all
+  pages of a writing on one sheet of parchment. Mail and letters are
   ignored, and the automatic page turns step aside while the DialogueUI book
   frame is open. When the optional **Spoken Readables** addon is installed, a
-  **Read aloud** button starts narration at the page you are viewing.
+  **Read aloud** button starts narration at the page you scrolled to.
 - **Recipes** – recorded when you learn a recipe or open a profession window: the
   result item, the reagents with their amounts, and whether the recipe is learned.
   Only learned recipes and those whose recipe item is in the items tab are listed,
@@ -151,6 +168,7 @@ can be disabled under the options ("Show records in tooltip").
 | `/ff fishing` | Open the fishing tab |
 | `/ff resources` | Open the resources tab (`/ff gathering` works too) |
 | `/ff encounters` | Open the encounters tab |
+| `/ff target` | Show the target window for moving it, or finish moving |
 | `/ff settings` | Open the options |
 
 The Fieldbook can also be opened from the addon compartment.
@@ -181,7 +199,9 @@ The Fieldbook can also be opened from the addon compartment.
   stored as the compact string `itemID:drops,...`, where `drops` is the number
   of corpses that dropped the item. The drop chance shown in the bestiary is
   `drops / kills`. `money` is the looted money in copper,
-  `moneyKills` the kills since money is counted; `lootValue` and `valueKills` do
+  `moneyKills` the kills since money is counted; `abilities` is keyed by spell id with the
+  observed kinds (`cast`, `damage`, `heal`, `debuff`, `buff`), `dispel` and `control`; `casts` counts
+  `cast`, `channel` and `instant`; `flees` is set for mobs that run away; `lootValue` and `valueKills` do
   the same for the merchant value of the loot. `spots` lists places as
   `mapID:x:y,...` in tenths of a percent. Refers to item entries by item id.
 

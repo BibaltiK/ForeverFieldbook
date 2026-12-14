@@ -45,8 +45,11 @@ local function shortFirstSeenAt(record)
     return record.s
 end
 
--- The records of every tab whose entries are found while playing. Writings keep
--- only the date of the last reading, so none of them counts as new.
+local function firstReadAt(record)
+    return record.firstRead
+end
+
+-- The records of every tab whose entries are found while playing.
 local tabRecords = {
     compendium = function()
         return ns.itemsDB and ns.itemsDB.items, shortFirstSeenAt
@@ -58,7 +61,7 @@ local tabRecords = {
         return ns.recipesDB and ns.recipesDB.recipes, ns.Services.Recipes.AddedAt
     end,
     books = function()
-        return ns.charDB and ns.charDB.books, nil
+        return ns.charDB and ns.charDB.books, firstReadAt
     end,
     fishing = function()
         return ns.charDB and ns.charDB.fishing, firstSeenAt
