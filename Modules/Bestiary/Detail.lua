@@ -15,6 +15,10 @@ local Vendor = ns.Services.Vendor
 local BestiaryDetail = {}
 ns.Modules.BestiaryDetail = BestiaryDetail
 
+local MODEL_HEIGHT = 170
+-- What the model gains with every point of a larger font.
+local MODEL_GROWTH = 9
+
 local function zoneList(entry)
     if not entry.maps then
         return {}
@@ -88,9 +92,9 @@ local function recordText(timestamp, character)
     return text
 end
 
-local function levelText(entry)
+function BestiaryDetail.LevelText(entry)
     if not entry.levelMin then
-        return "?"
+        return nil
     elseif entry.levelMin == entry.levelMax then
         return tostring(entry.levelMin)
     end
@@ -98,9 +102,9 @@ local function levelText(entry)
     return entry.levelMin .. "-" .. entry.levelMax
 end
 
-local function rarityText(classification)
-    local label = RARITY_LABELS[classification]
-    return label and L[label] or "?"
+function BestiaryDetail.RarityText(entry)
+    local label = RARITY_LABELS[entry.classification]
+    return label and L[label] or nil
 end
 
 local function addCoins(facts, label, copper)
@@ -111,8 +115,8 @@ end
 
 local function creatureFacts(entry)
     local facts = {
-        { L["Level"], levelText(entry) },
-        { L["Rarity"], rarityText(entry.classification) },
+        { L["Level"], BestiaryDetail.LevelText(entry) or "?" },
+        { L["Rarity"], BestiaryDetail.RarityText(entry) or "?" },
     }
     if entry.vendor then
         facts[#facts + 1] = { L["Merchant"], Vendor.ClassName(entry.vendor.class) or L["General merchant"] }
@@ -200,18 +204,24 @@ function BestiaryDetail.Build(parent)
     panel:SetPoint("BOTTOMRIGHT")
 
     local model = CreateFrame("PlayerModel", nil, panel)
-    model:SetSize(140, 170)
     model:SetPoint("TOPLEFT", 16, -16)
     model:SetCamDistanceScale(1.7)
     model:SetPortraitZoom(1)
     model:Hide()
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "")
+    -- The name, status and facts beside the model must end above its lower edge.
+    local function resizeModel()
+        model:SetSize(140, MODEL_HEIGHT + MODEL_GROWTH * math.max(0, Theme.FontOffset("details")))
+    end
+    Theme.OnFontsChanged(resizeModel)
+    resizeModel()
+
+    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
     name:SetPoint("TOPLEFT", model, "TOPRIGHT", 14, -6)
     name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     name:SetJustifyH("LEFT")
 
-    local status = Theme.CreateMutedText(panel, "")
+    local status = Theme.CreateMutedText(panel, "", "details")
     status:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -8)
     status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     status:SetJustifyH("LEFT")
@@ -225,7 +235,7 @@ function BestiaryDetail.Build(parent)
     history.frame:SetPoint("TOPLEFT", model, "BOTTOMLEFT", 0, -12)
     history.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
 
-    local zones = Theme.CreateMutedText(panel, "")
+    local zones = Theme.CreateMutedText(panel, "", "details")
     zones:SetPoint("TOPLEFT", history.frame, "BOTTOMLEFT", 0, -10)
     zones:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     zones:SetJustifyH("LEFT")

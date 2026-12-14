@@ -63,6 +63,21 @@ function Gathering.Count(place, kind)
     return count
 end
 
+-- The most frequent source of a place with a known spot, for one profession or
+-- for "all".
+function Gathering.MainSource(place, kind)
+    local main, mainKey
+    for key, source in pairs(place.sources) do
+        if source.spots and (kind == "all" or source.kind == kind) then
+            if not main or source.count > main.count or (source.count == main.count and key < mainKey) then
+                main, mainKey = source, key
+            end
+        end
+    end
+
+    return main
+end
+
 -- Returns the last gathering spell once, so a loot window that is opened again
 -- does not count twice.
 function Gathering.TakePending()

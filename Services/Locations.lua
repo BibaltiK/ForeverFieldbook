@@ -23,6 +23,11 @@ function Locations.Decode(text)
     return spots
 end
 
+-- One spot that stands for the record, or nil.
+function Locations.First(record)
+    return Locations.Decode(record.spots)[1]
+end
+
 -- Coordinates in percent, as players write them.
 function Locations.Format(spot)
     return ("%.1f, %.1f"):format(spot.x / 10, spot.y / 10)

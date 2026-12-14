@@ -7,14 +7,15 @@ local Bestiary = ns.Services.Bestiary
 local Search = ns.Services.Search
 local Vendor = ns.Services.Vendor
 local Grouping = ns.Grouping
+local BestiaryDetail = ns.Modules.BestiaryDetail
 
 local BestiaryBrowser = {}
 ns.Modules.BestiaryBrowser = BestiaryBrowser
 
 local kindDefinitions = {
-    { id = "mob", label = "Mobs", store = "mob" },
-    { id = "npc", label = "NPCs", store = "npc" },
-    { id = "vendor", label = "Merchants", store = "npc" },
+    { id = "mob", label = "Mobs", store = "mob", icon = Constants.icons.bestiary },
+    { id = "npc", label = "NPCs", store = "npc", icon = Constants.icons.npc },
+    { id = "vendor", label = "Merchants", store = "npc", icon = Constants.icons.vendor },
 }
 
 local statusDefinitions = {
@@ -27,6 +28,7 @@ local statusDefinitions = {
 
 local sortDefinitions = {
     { id = "name", label = "A-Z" },
+    { id = "newest", label = "Newest" },
     { id = "average_money", label = "Average money per kill" },
     { id = "total_value", label = "Total value per kill" },
 }
@@ -173,7 +175,8 @@ function BestiaryBrowser.Build(parent)
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -224,18 +227,22 @@ function BestiaryBrowser.Build(parent)
     end
 
     local function creatureRow(definition, creatureID, entry, displayName)
-        local value
+        local value = L["Seen %d times"]:format(entry.sightings or 0)
         local valueOf = definition.id == "mob" and Bestiary.valueOf[sortMode]
         if valueOf then
             -- Show what the list is sorted by.
             local perKill = valueOf(entry)
             value = perKill and C_CurrencyInfo.GetCoinTextureString(perKill, 12) or "-"
-        elseif definition.id == "mob" then
-            value = ("%d / %d"):format(entry.kills or 0, entry.sightings or 0)
+        elseif definition.id == "mob" and (entry.kills or 0) > 0 then
+            value = L["%d |4kill:kills;"]:format(entry.kills)
         elseif definition.id == "vendor" then
-            value = #Vendor.Stock(entry.vendor.stock)
-        else
-            value = entry.sightings or 0
+            value = L["%d |4offer:offers;"]:format(#Vendor.Stock(entry.vendor.stock))
+        end
+
+        local level = BestiaryDetail.LevelText(entry)
+        local description = BestiaryDetail.RarityText(entry)
+        if definition.id == "vendor" then
+            description = Vendor.ClassName(entry.vendor.class) or L["General merchant"]
         end
 
         return {
@@ -243,7 +250,11 @@ function BestiaryBrowser.Build(parent)
             creatureID = creatureID,
             entry = detailEntry(definition.store, creatureID, entry),
             text = displayName,
-            value = tostring(value),
+            subtitle = ns.Util.JoinParts(level and L["Level %s"]:format(level), description),
+            icon = definition.icon,
+            portrait = creatureID,
+            borderColor = Constants.rarityColors[entry.classification],
+            value = value,
         }
     end
 
@@ -276,7 +287,7 @@ function BestiaryBrowser.Build(parent)
         for index = 1, #groupNames do
             ordered[index] = groups[groupNames[index]]
         end
-        ns.Widgets.AppendGroups(data, ordered, "vendor:")
+        ns.Widgets.AppendGroups(data, ordered, "vendor:", true)
     end
 
     local function groupOf(entry)
@@ -315,7 +326,7 @@ function BestiaryBrowser.Build(parent)
         table.sort(ordered, function(left, right)
             return left.sort < right.sort
         end)
-        ns.Widgets.AppendGroups(data, ordered, grouping .. ":")
+        ns.Widgets.AppendGroups(data, ordered, grouping .. ":", true)
     end
 
     local function appendEntries(data, definition, needle)
@@ -370,6 +381,21 @@ function BestiaryBrowser.Build(parent)
         self:Rebuild()
     end
 
+    -- Lists the kind of the newest creature without changing the saved view.
+    function object:ShowNewest(enabled)
+        local filters = ns.db.filters
+        local newest = enabled and Bestiary.Newest(1)[1]
+        if newest then
+            filter = Bestiary.Get("mob", newest.id) and "mob" or "npc"
+        else
+            filter = filters.bestiary
+        end
+        status = enabled and "all" or filters.bestiaryStatus
+        sortMode = enabled and "newest" or definitionFor(sortDefinitions, filters.bestiarySort, 1).id
+        grouping = enabled and "none" or filters.bestiaryGroup
+        ns.Widgets.UpdateFilterButtons(kindButtons, filter)
+    end
+
     function object:Reveal(creatureID)
         self:SetFilter(Bestiary.Get("mob", creatureID) and "mob" or "npc")
         self.selectedID = creatureID
@@ -397,6 +423,7 @@ ns.RegisterModule({
     title = L["Bestiary"],
     icon = Constants.icons.bestiary,
     order = 30,
+    section = "World",
     build = BestiaryBrowser.Build,
     refresh = function(view)
         view:Refresh()

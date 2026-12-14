@@ -7,6 +7,8 @@ local mock = {
     named = {},
     timers = {},
     unknownMethods = {},
+    mapNames = {},
+    displayIDs = {},
     popups = {},
 }
 
@@ -42,6 +44,7 @@ local function newWidget(kind, name, parent, template)
         __children = {},
         __level = 1,
         __verticalScroll = 0,
+        __displayID = 0,
         __scrollChild = false,
     }
 
@@ -320,14 +323,26 @@ function Widget:SetTexture(texture)
 end
 
 function Widget:GetTexture()
-    return self.__texture
+    return rawget(self, "__texture")
 end
 
-function Widget:SetAtlas() end
+function Widget:SetAtlas(atlas)
+    self.__atlas = atlas
+end
+
+function Widget:GetAtlas()
+    return self.__atlas
+end
 
 function Widget:SetColorTexture() end
 
-function Widget:SetTexCoord() end
+function Widget:SetGradient() end
+
+function Widget:SetDrawLayer() end
+
+function Widget:SetTexCoord(left, right, top, bottom)
+    self.__texCoord = { left, right, top, bottom }
+end
 
 function Widget:SetDesaturated() end
 
@@ -335,7 +350,13 @@ function Widget:SetAlpha() end
 
 function Widget:SetBlendMode() end
 
-function Widget:SetFontObject() end
+function Widget:SetFontObject(fontObject)
+    self.__fontObject = fontObject
+end
+
+function Widget:GetFontObject()
+    return rawget(self, "__fontObject")
+end
 
 function Widget:SetAutoFocus() end
 
@@ -427,6 +448,14 @@ function Widget:SetPortraitZoom() end
 
 function Widget:SetCreature(creatureID)
     self.__creatureID = creatureID
+    -- Like the client, unknown creatures leave the previous model in place.
+    self.__displayID = mock.displayIDs[creatureID] or self.__displayID
+end
+
+function Widget:ClearModel() end
+
+function Widget:GetDisplayInfo()
+    return self.__displayID
 end
 
 function Widget:SetID(id)
@@ -490,6 +519,7 @@ function mock.MenuItem(title, data)
             local titles = {}
             local items = {}
             local root = {}
+            function root:SetScrollMode() end
             function root:CreateTitle(text)
                 titles[text] = true
             end
@@ -586,6 +616,36 @@ function mock.Install()
         return newWidget(kind, name, parent, template)
     end
 
+    local function newFont(height)
+        return {
+            height = height,
+            CopyFontObject = function(self, source)
+                self.height = source.height
+            end,
+            GetFontHeight = function(self)
+                return self.height
+            end,
+            SetFontHeight = function(self, value)
+                self.height = value
+            end,
+        }
+    end
+    _G.CreateFont = function()
+        return newFont(0)
+    end
+    for name, height in pairs({
+        GameFontNormal = 12,
+        GameFontNormalSmall = 10,
+        GameFontNormalMed1 = 13,
+        GameFontNormalLarge = 16,
+        GameFontHighlight = 12,
+        GameFontHighlightSmall = 10,
+        GameFontHighlightLarge = 16,
+        GameFontDisableSmall = 10,
+    }) do
+        _G[name] = newFont(height)
+    end
+
     _G.UIParent = newWidget("Frame", "UIParent")
     _G.Minimap = newWidget("Frame", "Minimap")
     _G.Minimap:SetSize(200, 200)
@@ -598,6 +658,7 @@ function mock.Install()
 
     _G.date = os.date
     _G.time = os.time
+    _G.GetTime = os.clock
     _G.GetLocale = function()
         return "deDE"
     end
@@ -755,6 +816,16 @@ function mock.Install()
 
     _G.UNKNOWNOBJECT = "Unbekannt"
     _G.LOCALIZED_CLASS_NAMES_MALE = { MAGE = "Magier", PRIEST = "Priester" }
+    _G.SetPortraitTexture = function() end
+    _G.SetPortraitTextureFromCreatureDisplayID = function(texture, displayID)
+        texture:SetTexture("portrait:" .. displayID)
+    end
+    _G.CreateColor = function(r, g, b, a)
+        return { r = r, g = g, b = b, a = a }
+    end
+    _G.GetClassAtlas = function(className)
+        return "classicon-" .. className
+    end
     _G.C_ClassColor = {
         GetClassColor = function()
             return { r = 0.2, g = 0.4, b = 0.6 }
@@ -801,6 +872,17 @@ function mock.Install()
         return false
     end
     _G.StartDuel = function() end
+    _G.AcceptGroup = function() end
+    _G.RespondToInviteConfirmation = function() end
+    _G.C_PartyInfo = {
+        InviteUnit = function() end,
+        ConfirmInviteUnit = function() end,
+        RequestInviteFromUnit = function() end,
+    }
+    mock.callStack = ""
+    _G.debugstack = function()
+        return mock.callStack
+    end
     _G.MinimalSliderWithSteppersMixin = {
         Label = { Left = 1, Right = 2, Top = 3, Min = 4, Max = 5 },
         Event = { OnValueChanged = "OnValueChanged" },
@@ -820,12 +902,25 @@ function mock.Install()
         end,
     }
 
+    -- Maps have no art until a test adds { layer, tiles, overlays } to this table.
+    mock.mapArt = {}
+    _G.C_MapExplorationInfo = {
+        GetExploredMapTextures = function(mapID)
+            return mock.mapArt[mapID] and mock.mapArt[mapID].overlays
+        end,
+    }
     _G.C_Map = {
+        GetMapArtLayers = function(mapID)
+            return mock.mapArt[mapID] and { mock.mapArt[mapID].layer }
+        end,
+        GetMapArtLayerTextures = function(mapID)
+            return mock.mapArt[mapID] and mock.mapArt[mapID].tiles
+        end,
         GetBestMapForUnit = function()
             return 1
         end,
         GetMapInfo = function(mapID)
-            return { mapID = mapID, name = "Elwynn Forest" }
+            return { mapID = mapID, name = mock.mapNames[mapID] or "Elwynn Forest" }
         end,
         GetPlayerMapPosition = function()
             local position = mock.playerPosition
@@ -960,18 +1055,42 @@ function mock.Install()
         return "Beruf " .. index, 136245, 1, 75, 1, 0, 180 + index, 0
     end
 
+    _G.ATTACHMENTS_MAX_RECEIVE = 16
+    mock.inbox = {}
+    _G.GetInboxNumItems = function()
+        return #mock.inbox
+    end
+    _G.GetInboxHeaderInfo = function(index)
+        return nil, nil, "Auktionshaus", "Auktion gewonnen", 0, mock.inbox[index].cod or 0
+    end
+    _G.TakeInboxItem = function() end
+    _G.AutoLootMailItem = function() end
+    _G.GetInboxItem = function(index, attachment)
+        local item = mock.inbox[index][attachment]
+        if item then
+            return item.name, item.id, 1, 1, 2, true, item.isCurrency == true
+        end
+    end
+
     _G.C_TradeSkillUI = {
         GetProfessionSkillLineID = function(profession)
             return ({ [4] = 181, [6] = 186, [10] = 356, [11] = 393 })[profession]
         end,
-        GetBaseProfessionInfo = function()
+        GetProfessionInfoByRecipeID = function()
             return { professionName = "Kräuterkunde" }
         end,
-        GetAllRecipeIDs = function()
-            return { 9001 }
+        IsTradeSkillLinked = function()
+            return mock.tradeSkillLinked == true
         end,
-        GetRecipeInfo = function()
-            return { name = "Friedenstrank", learned = true }
+        IsTradeSkillGuild = function()
+            return false
+        end,
+        GetAllRecipeIDs = function()
+            return { 9001, 9002, 9003 }
+        end,
+        GetRecipeInfo = function(recipeID)
+            local names = { [9001] = "Friedenstrank", [9002] = "Fundtrank", [9003] = "Fremdtrank" }
+            return { name = names[recipeID], learned = recipeID == 9001 }
         end,
         GetRecipeSchematic = function()
             return {
@@ -1097,7 +1216,7 @@ function mock.Install()
     _G.Enum = {
         Profession = { Herbalism = 4, Mining = 6, Fishing = 10, Skinning = 11 },
         LootSlotType = { None = 0, Item = 1, Money = 2, Currency = 3 },
-        ItemClass = { Questitem = 12 },
+        ItemClass = { Recipe = 9, Questitem = 12 },
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },
     }
 
@@ -1172,6 +1291,10 @@ function mock.Install()
         }
         settings.categories[#settings.categories + 1] = category
         return category
+    end
+
+    settings.RegisterCanvasLayoutSubcategory = function(_, frame, name)
+        return settings.RegisterCanvasLayoutCategory(frame, name)
     end
 
     settings.RegisterAddOnCategory = function(category)

@@ -111,7 +111,8 @@ function EncountersBrowser.Build(parent)
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -135,8 +136,12 @@ function EncountersBrowser.Build(parent)
         for guid, entry in pairs(ns.charDB and ns.charDB.encounters or {}) do
             local count = Encounters.Count(entry, countedKind)
             if count > 0 and Encounters.Matches(entry, needle) then
-                local row = LinkRows.Encounter(guid, tostring(count))
-                row.icon = nil
+                local row = LinkRows.Encounter(guid, "x" .. count)
+                row.subtitle = ns.Util.JoinParts(
+                    entry.level and L["Level %s"]:format(entry.level),
+                    Encounters.ClassName(entry),
+                    entry.guild and "<" .. entry.guild .. ">"
+                )
                 row.guid = guid
                 row.entry = entry
                 row.count = count
@@ -192,7 +197,7 @@ function EncountersBrowser.Build(parent)
         end)
 
         local data = {}
-        ns.Widgets.AppendGroups(data, ordered, "encounters:" .. grouping .. ":")
+        ns.Widgets.AppendGroups(data, ordered, "encounters:" .. grouping .. ":", true)
         return data
     end
 
@@ -231,7 +236,8 @@ ns.RegisterModule({
     id = "encounters",
     title = L["Encounters"],
     icon = Constants.icons.encounter,
-    order = 57,
+    order = 50,
+    section = "World",
     build = EncountersBrowser.Build,
     refresh = function(view)
         view:Refresh()

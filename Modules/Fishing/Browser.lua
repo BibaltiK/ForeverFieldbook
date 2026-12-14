@@ -93,7 +93,8 @@ function FishingBrowser.Build(parent)
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -115,12 +116,18 @@ function FishingBrowser.Build(parent)
         local rows = {}
         for key, place in pairs(ns.charDB and ns.charDB.fishing or {}) do
             if Fishing.Matches(place, needle) then
+                local title = Fishing.Title(place)
+                local zone = ns.Compat.MapName(place.mapID)
                 rows[#rows + 1] = {
                     key = "fishing:" .. key,
                     placeKey = key,
                     place = place,
-                    text = Fishing.Title(place),
-                    value = tostring(place.catches),
+                    text = title,
+                    subtitle = zone ~= title and zone or nil,
+                    icon = Constants.icons.fishing,
+                    mapSpot = ns.Services.Locations.First(place),
+                    borderColor = Constants.pins.fishing.color,
+                    value = L["%d |4catch:catches;"]:format(place.catches),
                 }
             end
         end
@@ -159,7 +166,7 @@ function FishingBrowser.Build(parent)
         end)
 
         local data = {}
-        ns.Widgets.AppendGroups(data, ordered, "fishing:zone:")
+        ns.Widgets.AppendGroups(data, ordered, "fishing:zone:", true)
         return data
     end
 
@@ -198,7 +205,8 @@ ns.RegisterModule({
     id = "fishing",
     title = L["Fishing"],
     icon = Constants.icons.fishing,
-    order = 55,
+    order = 80,
+    section = "Finds",
     build = FishingBrowser.Build,
     refresh = function(view)
         view:Refresh()

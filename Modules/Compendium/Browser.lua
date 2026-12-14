@@ -121,7 +121,8 @@ function CompendiumBrowser.Build(parent)
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -149,14 +150,21 @@ function CompendiumBrowser.Build(parent)
     end
 
     local function rowFor(itemID, entry, displayName)
+        local questKind = QuestItems.Kind(itemID)
+        local quality
+        if entry.q then
+            local _, title = Grouping.QualityGroup(entry.q)
+            quality = title
+        end
         local row = {
             key = "item:" .. itemID,
             itemID = itemID,
             entry = detailEntry(itemID, entry),
             text = displayName,
             icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
-            value = tostring(entry.f or 0),
-            questKind = QuestItems.Kind(itemID),
+            subtitle = ns.Util.JoinParts(quality, questKind and ns.Widgets.QuestMarkLabel(questKind)),
+            value = "x" .. (entry.f or 0),
+            questKind = questKind,
         }
         if entry.q then
             row.color = { Constants.QualityColor(entry.q) }
@@ -213,7 +221,7 @@ function CompendiumBrowser.Build(parent)
             table.sort(ordered, function(left, right)
                 return left.sort < right.sort
             end)
-            ns.Widgets.AppendGroups(data, ordered, grouping .. ":")
+            ns.Widgets.AppendGroups(data, ordered, grouping .. ":", true)
         end
 
         scroll:SetData(data)
@@ -235,6 +243,13 @@ function CompendiumBrowser.Build(parent)
         end
 
         self:Rebuild()
+    end
+
+    -- Lists the newest items without changing the saved view.
+    function object:ShowNewest(enabled)
+        local filters = ns.db.filters
+        sortMode = enabled and "newest" or definitionFor(sortDefinitions, filters.compendium)
+        grouping = enabled and "none" or definitionFor(groupDefinitions, filters.compendiumGroup)
     end
 
     function object:Reveal(itemID)
@@ -261,7 +276,8 @@ ns.RegisterModule({
     id = "compendium",
     title = L["Items"],
     icon = Constants.icons.item,
-    order = 40,
+    order = 60,
+    section = "Finds",
     build = CompendiumBrowser.Build,
     refresh = function(view)
         view:Refresh()

@@ -343,14 +343,6 @@ local function firstFoundAt(item)
     return item.s
 end
 
-local function totalFinds(item)
-    return item.f
-end
-
 function Items.Newest(limit)
     return ns.Util.CollectTop({}, store(), limit, firstFoundAt)
-end
-
-function Items.MostFound(limit)
-    return ns.Util.CollectTop({}, store(), limit, totalFinds)
 end

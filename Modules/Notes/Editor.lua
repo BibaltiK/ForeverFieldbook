@@ -61,6 +61,10 @@ function NotesEditor.Build(parent)
     body:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", 0, -22)
     body:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 46)
     body.CharCount:Hide()
+    local textFont = Theme.Font("texts", "GameFontHighlightSmall")
+    body.EditBox:SetFontObject(textFont)
+    body.EditBox.Instructions:SetFontObject(textFont)
+    Theme.Colorize(body.EditBox.Instructions, 0.35, 0.35, 0.35)
     body.EditBox:SetMaxLetters(0)
     body.EditBox.Instructions:SetText(L["Write your notes here..."])
     body.EditBox.Instructions:Hide()
@@ -319,7 +323,8 @@ ns.RegisterModule({
     id = "notes",
     title = L["Notes"],
     icon = Constants.icons.notes,
-    order = 10,
+    order = 120,
+    section = "Records",
     build = build,
     refresh = function(view)
         view.list:Refresh()

@@ -2,7 +2,7 @@
 ## Title: Forever Fieldbook
 ## Notes: Field journal for the Forever client: notes, collection, bestiary, library, items, recipes, fishing, resources.
 ## Author: bibaltik
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariables: ForeverFieldbookDB, ForeverFieldbookItemsDB, ForeverFieldbookSharedDB, ForeverFieldbookRecipesDB
 ## SavedVariablesPerCharacter: ForeverFieldbookCharDB, ForeverFieldbookBestiaryDB, ForeverFieldbookCharItemsDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
@@ -35,14 +35,19 @@ Services\Gathering.lua
 Services\Encounters.lua
 Services\Loot.lua
 Services\Vendor.lua
+Services\Mail.lua
 Services\Quests.lua
 Services\QuestItems.lua
 Services\Recipes.lua
+Services\Overview.lua
 UI\Theme.lua
 UI\Minimap.lua
 UI\MapPins.lua
+UI\Portraits.lua
+UI\MapCrops.lua
 UI\Widgets\QuestMark.lua
 UI\Widgets\ScrollList.lua
+UI\Widgets\Cards.lua
 UI\Widgets\DropChance.lua
 UI\Widgets\FactList.lua
 UI\Widgets\Tabs.lua
@@ -80,3 +85,4 @@ UI\UnitTooltip.lua
 UI\ObjectTooltip.lua
 UI\ItemTooltip.lua
 Options\Panel.lua
+Options\Fonts.lua

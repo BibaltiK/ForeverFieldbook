@@ -129,6 +129,20 @@ function Util.Split(text, separator)
     return parts
 end
 
+-- Joins the known parts of a description and skips missing ones (nil, false or
+-- empty). Returns nil when nothing is known.
+function Util.JoinParts(...)
+    local text
+    for index = 1, select("#", ...) do
+        local part = select(index, ...)
+        if part and part ~= "" then
+            text = text and (text .. "  ·  " .. part) or part
+        end
+    end
+
+    return text
+end
+
 function Util.ParseItemID(text)
     if type(text) == "number" then
         return text

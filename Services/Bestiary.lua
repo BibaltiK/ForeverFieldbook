@@ -287,6 +287,11 @@ function Bestiary.Get(kind, creatureID)
     return store and store[creatureID] or nil
 end
 
+-- All creatures of a kind by their id.
+function Bestiary.All(kind)
+    return storeFor(kind) or {}
+end
+
 function Bestiary.CountMaps(entry)
     local count = 0
     if entry and entry.maps then
@@ -339,8 +344,12 @@ Bestiary.valueOf = {
     total_value = Bestiary.TotalValue,
 }
 
--- `mode` is "name" (default) or a key of `valueOf`: highest first, creatures
--- without a value last.
+local function firstSeenAt(entry)
+    return entry.firstSeen
+end
+
+-- `mode` is "name" (default), "newest" or a key of `valueOf`: highest first,
+-- creatures without a value last.
 function Bestiary.SortedIDs(kind, out, mode)
     wipe(out)
 
@@ -353,7 +362,7 @@ function Bestiary.SortedIDs(kind, out, mode)
         out[#out + 1] = creatureID
     end
 
-    local valueOf = Bestiary.valueOf[mode]
+    local valueOf = mode == "newest" and firstSeenAt or Bestiary.valueOf[mode]
     table.sort(out, function(left, right)
         local leftEntry, rightEntry = store[left], store[right]
         if valueOf then
@@ -375,26 +384,10 @@ function Bestiary.SortedIDs(kind, out, mode)
     return out
 end
 
-local function firstSeenAt(entry)
-    return entry.firstSeen
-end
-
-local function totalSightings(entry)
-    return entry.sightings
-end
-
 -- Ranks mobs and npcs together; a creature id exists in only one of the stores.
-local function topCreatures(limit, scoreOf)
-    local out = ns.Util.CollectTop({}, storeFor("mob"), limit, scoreOf)
-    return ns.Util.CollectTop(out, storeFor("npc"), limit, scoreOf)
-end
-
 function Bestiary.Newest(limit)
-    return topCreatures(limit, firstSeenAt)
-end
-
-function Bestiary.MostSeen(limit)
-    return topCreatures(limit, totalSightings)
+    local out = ns.Util.CollectTop({}, storeFor("mob"), limit, firstSeenAt)
+    return ns.Util.CollectTop(out, storeFor("npc"), limit, firstSeenAt)
 end
 
 function Bestiary.TrackNameplates()

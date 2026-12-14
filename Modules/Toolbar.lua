@@ -29,7 +29,13 @@ function Toolbar.Build(parent)
         self.text:SetText(text or "")
     end
 
-    function bar:Refresh()
+    -- `hideCounters` is set for tabs that show the counters themselves.
+    function bar:Refresh(hideCounters)
+        if hideCounters then
+            self:SetText("")
+            return
+        end
+
         local notes = ns.Services.Notes.Count()
         local documents = ns.Services.Books.Count()
         local mobs = ns.Services.Bestiary.Count("mob")

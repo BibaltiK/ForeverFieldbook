@@ -70,7 +70,8 @@ function NotesList.Build(parent, onSelect, onCreate)
     groupMenu:Sync()
 
     local scroll = ns.Widgets.CreateScrollList(panel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -99,10 +100,15 @@ function NotesList.Build(parent, onSelect, onCreate)
 
     local function noteRow(noteID, note)
         local title = ns.Util.Trim(note.title)
+        local tags = note.tags and table.concat(note.tags, ", ")
+        local record = note.link and ns.Widgets.LinkRows.ForLink(note.link)
         return {
             key = "note:" .. noteID,
             id = noteID,
             text = title ~= "" and title or L["Untitled"],
+            subtitle = ns.Util.JoinParts(record and record.text, tags),
+            icon = record and record.icon or Constants.icons.notes,
+            portrait = record and record.portrait,
             value = ns.Util.FormatTime(note.updated, true),
         }
     end
@@ -141,7 +147,7 @@ function NotesList.Build(parent, onSelect, onCreate)
             table.sort(ordered, function(left, right)
                 return left.sort < right.sort
             end)
-            ns.Widgets.AppendGroups(data, ordered, "tag:")
+            ns.Widgets.AppendGroups(data, ordered, "tag:", true)
         end
 
         scroll:SetData(data)

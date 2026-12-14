@@ -40,14 +40,18 @@ ns.Services = {
     Loot = {},
     LootCodec = {},
     Vendor = {},
+    Mail = {},
     QuestItems = {},
     Quests = {},
     Recipes = {},
+    Overview = {},
 }
 ns.UI = {
     Theme = {},
     Book = {},
     MapPins = {},
+    Portraits = {},
+    MapCrops = {},
     Options = {},
 }
 ns.Widgets = {}

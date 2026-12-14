@@ -33,6 +33,13 @@ local groupDefinitions = {
 
 local STATUS_ORDER = { active = "1", open = "2", done = "3" }
 
+-- The marks of the client's map and the color of the status text.
+QuestsBrowser.STATUS_STYLES = {
+    active = { atlas = "QuestTurnin", color = Theme.colors.accent },
+    open = { atlas = "QuestNormal" },
+    done = { atlas = "common-icon-checkmark", color = Theme.colors.positive },
+}
+
 local function definitionFor(list, id)
     for index = 1, #list do
         if list[index].id == id then
@@ -116,7 +123,8 @@ function QuestsBrowser.Build(parent)
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -143,12 +151,18 @@ function QuestsBrowser.Build(parent)
                 (status == "all" or status == questStatus)
                 and (Search.Matches(title, needle) or Search.Matches(tostring(questID), needle))
             then
+                local style = QuestsBrowser.STATUS_STYLES[questStatus] or {}
+                local level = quest.l and quest.l > 0 and quest.l
                 rows[#rows + 1] = {
                     key = "quest:" .. questID,
                     questID = questID,
                     quest = quest,
                     status = questStatus,
                     text = title,
+                    subtitle = ns.Util.JoinParts(level and L["Level %s"]:format(level), ns.Compat.MapName(quest.m)),
+                    iconAtlas = style.atlas,
+                    iconInset = 4,
+                    valueColor = style.color,
                     value = L[ns.Modules.QuestsDetail.STATUS_LABELS[questStatus]],
                 }
             end
@@ -198,7 +212,7 @@ function QuestsBrowser.Build(parent)
                 return left.sort < right.sort
             end)
             data = {}
-            ns.Widgets.AppendGroups(data, ordered, "quests:" .. grouping .. ":")
+            ns.Widgets.AppendGroups(data, ordered, "quests:" .. grouping .. ":", true)
         end
 
         if self.selectedID and not Quests.Get(self.selectedID) then
@@ -207,6 +221,14 @@ function QuestsBrowser.Build(parent)
         scroll:SetData(data)
         scroll:SetSelected(self.selectedID and ("quest:" .. self.selectedID))
         detail:SetQuest(self.selectedID)
+    end
+
+    -- Lists the newest quests without changing the saved view.
+    function object:ShowNewest(enabled)
+        local saved = ns.db.filters
+        status = enabled and "all" or definitionFor(statusDefinitions, saved.questsStatus)
+        sortMode = enabled and "newest" or definitionFor(sortDefinitions, saved.questsSort)
+        grouping = enabled and "none" or definitionFor(groupDefinitions, saved.questsGroup)
     end
 
     function object:Reveal(questID)
@@ -230,7 +252,8 @@ ns.RegisterModule({
     id = "quests",
     title = L["Quests"],
     icon = Constants.icons.quest,
-    order = 45,
+    order = 40,
+    section = "World",
     build = QuestsBrowser.Build,
     refresh = function(view)
         view:Refresh()

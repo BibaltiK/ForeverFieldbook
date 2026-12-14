@@ -14,11 +14,28 @@ local views = {}
 local currentID
 local backButton
 
-local MIN_WIDTH, MIN_HEIGHT = 960, 520
+-- When each tab was last left, for the number of new entries beside its name.
+-- Tabs that were not opened yet count from the start of the session.
+local sessionStart = time()
+local lastOpened = {}
+
+local MIN_WIDTH, MIN_HEIGHT = 980, 560
 local MAX_HISTORY = 50
 
 -- Opened entries to go back to, as { moduleID, target }.
 local history = {}
+
+local function markSeen()
+    if currentID then
+        -- Timestamps have whole seconds; what was shown must not count again.
+        lastOpened[currentID] = time() + 1
+    end
+end
+
+local function countNew(moduleID)
+    local _, added = ns.Services.Overview.CountTab(moduleID, lastOpened[moduleID] or sessionStart)
+    return added
+end
 
 local function saveWindow()
     if not ns.db or not frame then
@@ -68,6 +85,8 @@ local function buildFrame()
         end
     end)
 
+    frame:HookScript("OnHide", markSeen)
+
     local header = Theme.CreateMutedText(frame, "")
     header:SetPoint("TOP", frame, "TOP", 0, -30)
     local function refreshHeader()
@@ -90,7 +109,7 @@ local function buildFrame()
     end)
     tabs:SetPoint("TOPLEFT", 14, -58)
     tabs:SetPoint("BOTTOMLEFT", 14, 50)
-    tabs:SetWidth(168)
+    tabs:SetWidth(180)
 
     content = CreateFrame("Frame", nil, frame)
     content:SetPoint("TOPLEFT", tabs, "TOPRIGHT", 12, 0)
@@ -168,7 +187,9 @@ local function remember(moduleID, target)
     end
 end
 
-local function show(moduleID, target)
+-- `newest` lists the latest entries first until the tab is opened normally;
+-- false returns to the saved view and nil keeps the current one.
+local function show(moduleID, target, newest)
     local modules = ns.SortedModules()
     if #modules == 0 then
         return
@@ -193,15 +214,22 @@ local function show(moduleID, target)
     host:Show()
     if tabs then
         tabs:SetActive(module.id)
+        tabs:RefreshNew(countNew)
+    end
+    if newest ~= nil and view.ShowNewest then
+        view:ShowNewest(newest)
     end
     if module.refresh then
         module.refresh(view)
+    end
+    if newest and view.scroll then
+        view.scroll:ScrollToTop()
     end
     if target and view.Reveal then
         view:Reveal(target)
     end
     if status then
-        status:Refresh()
+        status:Refresh(module.hideCounters)
     end
     if backButton then
         backButton:SetEnabled(#history > 0)
@@ -209,9 +237,14 @@ local function show(moduleID, target)
 end
 
 -- `target` is an optional record id the module's view reveals after opening.
-function Book:Select(moduleID, target)
+-- Without one, `newest` lists the latest entries first.
+function Book:Select(moduleID, target, newest)
     remember(moduleID, target)
-    show(moduleID, target)
+    markSeen()
+    if target == nil then
+        newest = newest == true
+    end
+    show(moduleID, target, newest)
 
     local view = views[currentID]
     if view and view.Focus then
@@ -223,6 +256,7 @@ end
 function Book:Back()
     local previous = table.remove(history)
     if previous then
+        markSeen()
         show(previous.moduleID, previous.target)
     end
 end
@@ -239,15 +273,16 @@ function Book:Refresh()
     end
 
     if status then
-        status:Refresh()
+        status:Refresh(module and module.hideCounters)
     end
+    tabs:RefreshNew(countNew)
 end
 
 function Book:Open(moduleID)
     buildFrame()
     frame:Show()
     wipe(history)
-    show(moduleID or "dashboard")
+    show(moduleID or "dashboard", nil, false)
 end
 
 -- Shows the book again as it was left.

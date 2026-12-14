@@ -11,7 +11,6 @@ local L = ns.L
 -- Added to the size from the options for the chosen place.
 local HIGHLIGHT_GROWTH = 8
 local HIGHLIGHT_COLOR = { 1.0, 0.82, 0.0 }
-local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 -- Above the pins of the client, which start at about 2000.
 local PIN_LEVEL = 5000
 
@@ -39,14 +38,9 @@ end
 
 -- A round texture that leaves `inset` pixels free at the edge of the pin.
 local function createCircle(pin, layer, inset)
-    local texture = pin:CreateTexture(nil, layer)
+    local texture = ns.UI.Theme.CreateCircle(pin, layer)
     texture:SetPoint("TOPLEFT", inset, -inset)
     texture:SetPoint("BOTTOMRIGHT", -inset, inset)
-
-    local mask = pin:CreateMaskTexture()
-    mask:SetAllPoints(texture)
-    mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    texture:AddMaskTexture(mask)
 
     return texture
 end

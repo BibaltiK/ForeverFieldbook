@@ -110,7 +110,8 @@ function GatheringBrowser.Build(parent)
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -128,18 +129,44 @@ function GatheringBrowser.Build(parent)
     scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
+    -- The professions used at a place and the icon of the most frequent one.
+    local function describe(place)
+        local names = {}
+        local topID, topCount = nil, 0
+        for _, kind in ipairs(Gathering.kinds) do
+            local count = Gathering.Count(place, kind.id)
+            if count > 0 then
+                names[#names + 1] = L[kind.label]
+            end
+            if count > topCount then
+                topID, topCount = kind.id, count
+            end
+        end
+
+        local iconKind = kindID ~= "all" and kindID or topID
+        return table.concat(names, ", "), iconKind and Constants.pins[iconKind].icon or Constants.icons.gathering
+    end
+
     local function matchingRows(needle)
         local rows = {}
         for key, place in pairs(ns.charDB and ns.charDB.gathering or {}) do
             local count = Gathering.Count(place, kindID)
             if count > 0 and Gathering.Matches(place, needle) then
+                local title = Gathering.Title(place)
+                local zone = ns.Compat.MapName(place.mapID)
+                local professions, icon = describe(place)
+                local source = Gathering.MainSource(place, kindID)
                 rows[#rows + 1] = {
                     key = "gathering:" .. key,
                     placeKey = key,
                     place = place,
-                    text = Gathering.Title(place),
+                    text = title,
+                    subtitle = ns.Util.JoinParts(zone ~= title and zone, professions),
+                    icon = icon,
+                    mapSpot = source and ns.Services.Locations.First(source),
+                    borderColor = source and Constants.pins[source.kind].color,
                     count = count,
-                    value = tostring(count),
+                    value = L["%d |4gather:gathers;"]:format(count),
                 }
             end
         end
@@ -178,7 +205,7 @@ function GatheringBrowser.Build(parent)
         end)
 
         local data = {}
-        ns.Widgets.AppendGroups(data, ordered, "gathering:zone:")
+        ns.Widgets.AppendGroups(data, ordered, "gathering:zone:", true)
         return data
     end
 
@@ -217,7 +244,8 @@ ns.RegisterModule({
     id = "gathering",
     title = L["Resources"],
     icon = Constants.icons.gathering,
-    order = 56,
+    order = 70,
+    section = "Finds",
     build = GatheringBrowser.Build,
     refresh = function(view)
         view:Refresh()

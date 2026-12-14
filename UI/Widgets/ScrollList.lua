@@ -2,112 +2,280 @@ local _, ns = ...
 
 local Widgets = ns.Widgets
 local Theme = ns.UI.Theme
+local Portraits = ns.UI.Portraits
+local MapCrops = ns.UI.MapCrops
 
-local function createDefaultRow(parent, rowHeight)
+local HEADER_HEIGHT = 26
+local BAR_WIDTH, BAR_HEIGHT = 80, 6
+-- Rows with a bar share this width, so their bars line up.
+local BAR_VALUE_WIDTH = 48
+-- What that width gains with every point of a larger font.
+local BAR_VALUE_GROWTH = 3
+-- Distance of the two text lines from the center of the row.
+local LINE_OFFSET = 8
+
+local function setTextColor(label, color)
+    label:SetTextColor(color[1], color[2], color[3])
+end
+
+-- Group headers use the art of the category headers in the professions window.
+local function setHeader(row, entry)
+    local indent = entry.indent or 0
+    row.headerBar:SetPoint("TOPLEFT", indent, -1)
+    row.headerIcon:SetAtlas(entry.collapsed and "common-button-list-plus" or "common-button-list-minus", true)
+    row.value:SetPoint("RIGHT", row, "RIGHT", -30, 0)
+    row.text:SetPoint("LEFT", 10 + indent, 0)
+    row.text:SetPoint("RIGHT", row.value, "LEFT", -8, 0)
+end
+
+-- Shows the portrait, atlas, piece of the map or icon of an entry on `texture`.
+function Widgets.SetEntryIcon(texture, entry)
+    if entry.portrait then
+        Portraits.Set(texture, entry.portrait, entry.icon)
+    elseif entry.iconAtlas then
+        Portraits.Release(texture)
+        texture:SetAtlas(entry.iconAtlas)
+    else
+        Portraits.Release(texture)
+        if not (entry.mapSpot and MapCrops.Set(texture, entry.mapSpot)) then
+            texture:SetTexture(entry.icon)
+            -- Cuts off the border that is part of the icon files.
+            texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
+    end
+    texture:SetDesaturated(entry.unknown == true)
+    texture:SetAlpha(entry.unknown and 0.5 or 1)
+end
+
+local function setIcon(row, entry)
+    local shown = entry.icon ~= nil or entry.iconAtlas ~= nil
+    row.hasPortrait = entry.portrait ~= nil
+    row.icon:SetShown(shown)
+    row.iconBorder:SetShown(shown)
+    row.iconBack:SetShown(shown)
+    if not shown then
+        Portraits.Release(row.icon)
+        return
+    end
+
+    Widgets.SetEntryIcon(row.icon, entry)
+
+    local size = row.iconSize - 2 * (entry.iconInset or 0)
+    row.icon:SetSize(size, size)
+    row.iconBorder:SetPoint("LEFT", 4 + (entry.indent or 0), 0)
+
+    local border = not entry.unknown and (entry.borderColor or entry.color) or Theme.colors.border
+    row.iconBorder:SetColorTexture(border[1], border[2], border[3], 1)
+end
+
+local function setBar(row, entry)
+    local share = entry.bar and ns.Util.Clamp(entry.bar, 0, 1)
+    row.bar:SetShown(share ~= nil)
+    row.barFill:SetShown(share ~= nil and share > 0)
+    local valueWidth = BAR_VALUE_WIDTH + BAR_VALUE_GROWTH * math.max(0, Theme.FontOffset(row.fontGroup))
+    row.value:SetWidth(share and valueWidth or 0)
+    if not share then
+        return
+    end
+
+    row.bar:SetPoint("RIGHT", row, "RIGHT", -(8 + valueWidth + 6), 0)
+
+    local color = entry.valueColor or Theme.colors.muted
+    row.barFill:SetWidth(math.max(1, share * BAR_WIDTH))
+    row.barFill:SetColorTexture(color[1], color[2], color[3], 0.85)
+end
+
+local function setEntry(row, entry)
+    local header = entry.header == true
+    row.entry = entry
+    row.highlight:SetShown(header or row.selectable or entry.target ~= nil or entry.spot ~= nil)
+    row.headerBar:SetShown(header)
+    row.headerIcon:SetShown(header)
+    row.divider:SetShown(not header)
+
+    row.text:SetText(entry.text or "")
+    setTextColor(row.text, entry.unknown and Theme.colors.muted or entry.color or Theme.colors.text)
+    row.value:SetText(entry.value or "")
+    setTextColor(row.value, entry.valueColor or Theme.colors.muted)
+
+    local subtitle = entry.subtitle
+    local hasSubtitle = not header and subtitle ~= nil and subtitle ~= ""
+    row.subtitle:SetText(hasSubtitle and subtitle or "")
+    row.subtitle:SetShown(hasSubtitle)
+
+    setIcon(row, entry)
+    setBar(row, entry)
+    Widgets.SetQuestMark(row.questMark, row.icon, entry.icon and entry.questKind)
+
+    row.text:ClearAllPoints()
+    if header then
+        setHeader(row, entry)
+        return
+    end
+
+    local left = 6 + (entry.indent or 0)
+    if entry.icon or entry.iconAtlas then
+        left = left + row.iconSize + 8
+    end
+
+    -- The text ends where the value or its bar starts, whatever their width.
+    row.value:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    local rightOf, rightPoint = row, "RIGHT"
+    if entry.bar then
+        rightOf, rightPoint = row.bar, "LEFT"
+    elseif entry.value then
+        rightOf, rightPoint = row.value, "LEFT"
+    end
+
+    local y = hasSubtitle and LINE_OFFSET or 0
+    row.text:SetPoint("LEFT", left, y)
+    row.text:SetPoint("RIGHT", rightOf, rightPoint, -8, y)
+    row.subtitle:SetPoint("LEFT", left, -LINE_OFFSET)
+    row.subtitle:SetPoint("RIGHT", rightOf, rightPoint, -8, -LINE_OFFSET)
+end
+
+-- Tooltip of any frame with an `entry`.
+function Widgets.ShowEntryTooltip(row)
+    local entry = row.entry
+    if not entry or not (entry.itemID or entry.note) then
+        return
+    end
+
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    if entry.itemID then
+        GameTooltip:SetItemByID(entry.itemID)
+    else
+        GameTooltip:SetText(entry.text)
+    end
+    if entry.questKind then
+        local accent = Theme.colors.accent
+        GameTooltip:AddLine(Widgets.QuestMarkLabel(entry.questKind), accent[1], accent[2], accent[3])
+    end
+    if entry.note then
+        GameTooltip:AddLine(entry.note, entry.noteColor[1], entry.noteColor[2], entry.noteColor[3])
+    end
+    GameTooltip:Show()
+end
+
+function Widgets.HideEntryTooltip()
+    GameTooltip:Hide()
+end
+
+-- The client keeps only a limited number of portraits, so hidden rows free
+-- theirs and draw them again when they are shown.
+local function releasePortrait(row)
+    Portraits.Release(row.icon)
+end
+
+local function restorePortrait(row)
+    if row.hasPortrait then
+        setIcon(row, row.entry)
+    end
+end
+
+-- One row of a list. `SetEntry` takes a table with these optional fields:
+-- text, subtitle (second line), value and valueColor (right side), color,
+-- icon or iconAtlas, portrait (creature id, shown instead of the icon),
+-- mapSpot (a place whose piece of the map is shown instead of the icon),
+-- iconInset, borderColor, unknown (greyed out), questKind,
+-- bar (share from 0 to 1 next to the value), indent, and header with collapsed
+-- for group headers. `fontGroup` names the size option of its texts.
+function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
+    fontGroup = fontGroup or "lists"
+    local accent = Theme.colors.accent
+    local border = Theme.colors.border
+
     local row = CreateFrame("Button", nil, parent)
     row:SetHeight(rowHeight)
+    row.iconSize = iconSize or rowHeight - 10
+    row.fontGroup = fontGroup
+    row.selectable = false
+    row.hasPortrait = false
 
     row.selectedTexture = row:CreateTexture(nil, "BACKGROUND")
     row.selectedTexture:SetAllPoints()
-    row.selectedTexture:SetColorTexture(1.0, 0.82, 0.22, 0.12)
+    row.selectedTexture:SetColorTexture(accent[1], accent[2], accent[3], 0.14)
     row.selectedTexture:Hide()
 
-    -- Only rows that open another entry react to the mouse.
+    row.selectedEdge = row:CreateTexture(nil, "ARTWORK")
+    row.selectedEdge:SetWidth(2)
+    row.selectedEdge:SetPoint("TOPLEFT")
+    row.selectedEdge:SetPoint("BOTTOMLEFT")
+    row.selectedEdge:SetColorTexture(accent[1], accent[2], accent[3], 0.9)
+    row.selectedEdge:Hide()
+
+    -- Only rows that can be clicked react to the mouse.
     row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
     row.highlight:SetAllPoints()
-    row.highlight:SetColorTexture(1, 1, 1, 0.05)
+    row.highlight:SetColorTexture(accent[1], accent[2], accent[3], 0.08)
     row.highlight:Hide()
 
+    row.divider = row:CreateTexture(nil, "BACKGROUND")
+    row.divider:SetHeight(1)
+    row.divider:SetPoint("BOTTOMLEFT")
+    row.divider:SetPoint("BOTTOMRIGHT")
+    row.divider:SetColorTexture(border[1], border[2], border[3], 0.3)
+
+    row.headerBar = row:CreateTexture(nil, "BACKGROUND")
+    row.headerBar:SetPoint("BOTTOMRIGHT", 0, 1)
+    row.headerBar:SetAtlas("common-button-list-collapseExpand")
+    row.headerBar:Hide()
+
+    row.headerIcon = row:CreateTexture(nil, "ARTWORK")
+    row.headerIcon:SetPoint("CENTER", row, "RIGHT", -16, 0)
+    row.headerIcon:Hide()
+
+    -- The border is a slightly larger square behind the icon. The dark square
+    -- between them keeps it from shining through transparent icons.
+    row.iconBorder = row:CreateTexture(nil, "BORDER", nil, 0)
+    row.iconBorder:SetSize(row.iconSize + 2, row.iconSize + 2)
+    row.iconBack = row:CreateTexture(nil, "BORDER", nil, 1)
+    row.iconBack:SetPoint("TOPLEFT", row.iconBorder, "TOPLEFT", 1, -1)
+    row.iconBack:SetPoint("BOTTOMRIGHT", row.iconBorder, "BOTTOMRIGHT", -1, 1)
+    row.iconBack:SetColorTexture(0.04, 0.03, 0.02, 1)
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(rowHeight - 10, rowHeight - 10)
-    row.icon:SetPoint("LEFT", 5, 0)
-    row.icon:Hide()
+    row.icon:SetPoint("CENTER", row.iconBorder, "CENTER", 0, 0)
 
     row.questMark = row:CreateTexture(nil, "OVERLAY")
     row.questMark:Hide()
 
-    row.text = Theme.CreateText(row, "GameFontHighlight")
-    row.text:SetPoint("LEFT", 6, 0)
+    row.text = Theme.CreateText(row, "GameFontHighlight", "", fontGroup)
     row.text:SetJustifyH("LEFT")
     row.text:SetWordWrap(false)
 
-    row.value = Theme.CreateMutedText(row, "")
-    row.value:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    row.subtitle = Theme.CreateMutedText(row, "", fontGroup)
+    row.subtitle:SetJustifyH("LEFT")
+    row.subtitle:SetWordWrap(false)
+
+    row.value = Theme.CreateMutedText(row, "", fontGroup)
     row.value:SetJustifyH("RIGHT")
+    row.value:SetWordWrap(false)
 
-    function row:SetEntry(entry)
-        self.entry = entry
-        self.text:SetText(entry.text or "")
-        self.highlight:SetShown(entry.target ~= nil or entry.spot ~= nil)
+    row.bar = row:CreateTexture(nil, "BORDER")
+    row.bar:SetSize(BAR_WIDTH, BAR_HEIGHT)
+    row.bar:SetColorTexture(0.04, 0.03, 0.02, 0.9)
 
-        if entry.unknown then
-            self.text:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-        elseif entry.color then
-            self.text:SetTextColor(entry.color[1], entry.color[2], entry.color[3])
-        else
-            self.text:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
-        end
+    row.barFill = row:CreateTexture(nil, "ARTWORK")
+    row.barFill:SetHeight(BAR_HEIGHT)
+    row.barFill:SetPoint("LEFT", row.bar, "LEFT", 0, 0)
 
-        local indent = entry.indent or 0
-        self.text:ClearAllPoints()
-        if entry.icon then
-            self.icon:SetTexture(entry.icon)
-            self.icon:SetDesaturated(entry.unknown == true)
-            self.icon:SetAlpha(entry.unknown and 0.5 or 1)
-            self.icon:SetPoint("LEFT", 5 + indent, 0)
-            self.icon:Show()
-            self.text:SetPoint("LEFT", rowHeight + 2 + indent, 0)
-        else
-            self.icon:Hide()
-            self.text:SetPoint("LEFT", 6 + indent, 0)
-        end
-        Widgets.SetQuestMark(self.questMark, self.icon, entry.icon and entry.questKind)
-        -- The text ends where the value starts, whatever the length of the value.
-        if entry.value then
-            self.text:SetPoint("RIGHT", self.value, "LEFT", -8, 0)
-        else
-            self.text:SetPoint("RIGHT", self, "RIGHT", -8, 0)
-        end
-
-        self.value:SetText(entry.value or "")
-        local valueColor = entry.valueColor or Theme.colors.muted
-        self.value:SetTextColor(valueColor[1], valueColor[2], valueColor[3])
-    end
+    row.SetEntry = setEntry
 
     function row:SetSelected(selected)
-        self.selectedTexture:SetShown(selected and true or false)
+        self.selectedTexture:SetShown(selected)
+        self.selectedEdge:SetShown(selected)
     end
 
-    row:SetScript("OnEnter", function(self)
-        local entry = self.entry
-        if not entry or not (entry.itemID or entry.note) then
-            return
-        end
-
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if entry.itemID then
-            GameTooltip:SetItemByID(entry.itemID)
-        else
-            GameTooltip:SetText(entry.text)
-        end
-        if entry.questKind then
-            local accent = Theme.colors.accent
-            GameTooltip:AddLine(Widgets.QuestMarkLabel(entry.questKind), accent[1], accent[2], accent[3])
-        end
-        if entry.note then
-            GameTooltip:AddLine(entry.note, entry.noteColor[1], entry.noteColor[2], entry.noteColor[3])
-        end
-        GameTooltip:Show()
-    end)
-    row:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
+    row:SetScript("OnEnter", Widgets.ShowEntryTooltip)
+    row:SetScript("OnLeave", Widgets.HideEntryTooltip)
+    row:SetScript("OnHide", releasePortrait)
+    row:SetScript("OnShow", restorePortrait)
 
     return row
 end
 
-Widgets.CreateListRow = createDefaultRow
-
+-- `onSelect` receives the entry of a clicked row. With `selectable`, every row
+-- reacts to the mouse, not only those that open another entry.
 function Widgets.CreateScrollList(parent, options)
     local rowHeight = options.rowHeight or 30
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
@@ -121,21 +289,23 @@ function Widgets.CreateScrollList(parent, options)
         rowHeight = rowHeight,
         data = {},
         slots = {},
+        -- Top edge of every entry, because headers are lower than other rows.
+        offsets = {},
+        totalHeight = 0,
         selectedKey = nil,
         onSelect = options.onSelect,
-        factory = options.factory or createDefaultRow,
     }
 
-    list.emptyLabel = Theme.CreateMutedText(content, "")
+    list.emptyLabel = Theme.CreateMutedText(content, "", "lists")
     list.emptyLabel:SetPoint("TOPLEFT", 8, -8)
 
     local updateRows
 
     local function ensureSlots()
-        local needed = math.ceil(scroll:GetHeight() / rowHeight) + 2
+        local needed = math.ceil(scroll:GetHeight() / math.min(rowHeight, HEADER_HEIGHT)) + 2
         while #list.slots < needed do
-            local row = list.factory(content, rowHeight)
-            row:SetHeight(rowHeight)
+            local row = Widgets.CreateListRow(content, rowHeight)
+            row.selectable = options.selectable == true
             row:Hide()
             row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             row:SetScript("OnClick", function(self, button)
@@ -157,23 +327,53 @@ function Widgets.CreateScrollList(parent, options)
         end
     end
 
+    local function heightOf(entry)
+        return entry.header and HEADER_HEIGHT or rowHeight
+    end
+
+    local function measure()
+        local offsets = wipe(list.offsets)
+        local y = 0
+        for index = 1, #list.data do
+            offsets[index] = y
+            y = y + heightOf(list.data[index])
+        end
+        list.totalHeight = y
+    end
+
+    -- The last entry that starts at or above the scroll position.
+    local function firstVisible(position)
+        local low, high = 1, #list.offsets
+        while low < high do
+            local middle = math.ceil((low + high) / 2)
+            if list.offsets[middle] <= position then
+                low = middle
+            else
+                high = middle - 1
+            end
+        end
+
+        return low
+    end
+
     updateRows = function()
         ensureSlots()
 
-        local offset = scroll:GetVerticalScroll()
-        local firstIndex = math.floor(offset / rowHeight)
+        local firstIndex = firstVisible(scroll:GetVerticalScroll())
         local dataCount = #list.data
 
-        for slotIndex = 1, #list.slots do
-            local row = list.slots[slotIndex]
-            local dataIndex = firstIndex + slotIndex
+        -- An entry keeps its row while scrolling, so portraits are drawn once.
+        local slotCount = #list.slots
+        for dataIndex = firstIndex, firstIndex + slotCount - 1 do
+            local row = list.slots[(dataIndex - 1) % slotCount + 1]
             local entry = list.data[dataIndex]
 
             if entry then
-                local y = -(dataIndex - 1) * rowHeight
+                local y = -list.offsets[dataIndex]
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
                 row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, y)
+                row:SetHeight(heightOf(entry))
                 row:SetEntry(entry)
                 row:SetSelected(list.selectedKey ~= nil and entry.key == list.selectedKey)
                 row:Show()
@@ -186,11 +386,12 @@ function Widgets.CreateScrollList(parent, options)
     end
 
     local function resizeContent()
-        content:SetSize(math.max(1, scroll:GetWidth() - 20), math.max(1, #list.data * rowHeight))
+        content:SetSize(math.max(1, scroll:GetWidth() - 20), math.max(1, list.totalHeight))
         updateRows()
     end
 
     scroll:SetScript("OnSizeChanged", resizeContent)
+    Theme.OnFontsChanged(updateRows)
     scroll:EnableMouseWheel(true)
     -- The template owns OnVerticalScroll/OnMouseWheel (scrollbar sync and wheel
     -- handling), so only observe the scroll position instead of replacing it.
@@ -198,6 +399,7 @@ function Widgets.CreateScrollList(parent, options)
 
     function list:SetData(data)
         self.data = data
+        measure()
         if self.groupToggle then
             self.groupToggle:Sync()
         end
@@ -230,8 +432,8 @@ function Widgets.CreateScrollList(parent, options)
 end
 
 -- List for detail views. Rows with `moduleID` and `target` open that record in
--- its tab; rows with a `spot` show it on the map; group headers collapse and call `onToggle` to rebuild the data. Lists
--- without groups omit `onToggle`.
+-- its tab; rows with a `spot` show it on the map; group headers collapse and
+-- call `onToggle` to rebuild the data. Lists without groups omit `onToggle`.
 function Widgets.CreateLinkList(parent, onToggle)
     local list = Widgets.CreateScrollList(parent, {
         rowHeight = ns.Constants.layout.rowHeight,

@@ -9,9 +9,15 @@ resolved through the addon namespace; no Ace3 or other libraries are bundled.
 
 ## Features
 
-The Fieldbook opens on the **Overview**: the three newest entries of every category,
-plus the five most seen creatures and the five most found items. Clicking an entry
-opens it in its tab. **Back** returns to the entry that was open before.
+The Fieldbook opens on the **Overview**: how many creatures, items, quests, recipes and
+documents are recorded and how many of them are new today, the open quests,
+creatures, resources, fishing places and merchants of the current place, and the latest
+entries of all tabs. A menu switches to any other place with records. Clicking a tile
+opens its tab, with the newest entries first if any were added today, until you open the
+tab in another way. Clicking anything else opens its entry. **Back** returns to the entry that was open before.
+
+The tabs on the left are grouped by topic. A green number beside a tab shows how many
+entries were added since you last opened it in this session.
 
 Every list has a search box, a **Filter** dropdown and a **Group by** dropdown in
 the style of the client's list windows. Group headers collapse and expand, the
@@ -55,8 +61,10 @@ choice of grouping and filters is saved per account.
   ignored, and the automatic page turns step aside while the DialogueUI book
   frame is open. When the optional **Spoken Readables** addon is installed, a
   **Read aloud** button starts narration at the page you are viewing.
-- **Recipes** – recorded when you open a profession window: the result item,
-  the reagents with their amounts, and whether the recipe is learned. Recipe
+- **Recipes** – recorded when you learn a recipe or open a profession window: the
+  result item, the reagents with their amounts, and whether the recipe is learned.
+  Only learned recipes and those whose recipe item is in the items tab are listed,
+  not everything the profession can teach. Recipe
   data is account-wide; the learned state is per character. The items tab
   shows which recipes need an item.
 - **Fishing** – every place where you caught something, by zone and subzone: the
@@ -73,7 +81,9 @@ choice of grouping and filters is saved per account.
   vein counts. Chests and normal loot are not listed.
 - **Encounters** – players you interacted with; seeing someone does not count.
   A group counts each member once until you leave it, except in battlegrounds and
-  arenas. Opened trade windows, whispers in both directions, duel requests,
+  arenas. Only groups count in which you accepted the invite or invited someone
+  yourself. Groups joined or formed by layer addons such as ForeverLayerSwapCombined
+  never count, nor do players such an addon invites into your own group. Opened trade windows, whispers in both directions, duel requests,
   directed emotes and buffs count each time. Buffs are helpful auras of at least
   60 seconds that you gave or received; the same spell between the same players
   counts once in 10 minutes, and refreshing a running buff does not count. Auras
@@ -88,8 +98,11 @@ choice of grouping and filters is saved per account.
   and tracked collection items are written to the mode that is active when
   you create them. Switching never deletes or changes data.
 - **Items** – account-wide list of every item that has dropped, been
-  rewarded by a quest or been sold by a merchant, with total finds across all
-  characters. The detail view lists the merchants that sell the item by zone
+  rewarded by a quest, been sold by a merchant or arrived in your mailbox, with
+  total finds across all characters. Items seen in the auction house are not
+  recorded; a purchase is recorded once it is in the mailbox. Mailed and merchant
+  items do not count as finds, and cash on delivery items are
+  recorded once you paid for them. The detail view lists the merchants that sell the item by zone
   with their prices, the mobs that drop it by zone with the highest drop chance
   first, the quests that need or reward it and the recipes that need it in
   collapsible groups. The color of a drop chance shows how reliable it is: red
@@ -104,7 +117,8 @@ Quest rewards are counted when a turn-in is confirmed (`QUEST_TURNED_IN`). The
 chosen option is taken from the reward dialogue; fixed rewards are always
 counted. Currency and reputation rewards are not recorded.
 - **Options** – integrated into the Blizzard settings (`Settings` canvas
-  category) with bestiary and full data resets.
+  category) with bestiary and full data resets. The page "Font sizes" changes the
+  size of the texts per group: tabs, overview, lists, detail views, books and notes.
 
 Kills are counted from your own `PARTY_KILL` events, which also covers mobs that
 drop nothing. Loot is read from loot windows. A corpse counts once per session,
@@ -194,8 +208,8 @@ Services/  Search, Notes, Collection, Bestiary, Books, Items, Loot, Locations, Q
 Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Recipes/, Quests/,
            Fishing/, Gathering/, Encounters/,
            Dashboard, Search, Toolbar
-UI/        Theme, Book, MapPins, Widgets/
-Options/   Settings panel
+UI/        Theme, Book, MapPins, MapCrops, Portraits, Widgets/
+Options/   Settings panel, font sizes
 Locales/   enUS, deDE
 tests/     Runner, mock, specs
 ```

@@ -17,6 +17,7 @@ function LinkRows.Creature(creatureID, value)
         target = record and creatureID or nil,
         text = record and record.name or (L["Unknown creature #%d"]):format(creatureID),
         icon = Constants.icons.bestiary,
+        portrait = creatureID,
         value = value,
     }
 end
@@ -93,18 +94,23 @@ function LinkRows.Fishing(placeKey, value)
         target = place and placeKey or nil,
         text = place and Services.Fishing.Title(place) or L["Unknown place"],
         icon = Constants.icons.fishing,
+        mapSpot = place and Services.Locations.First(place),
+        borderColor = Constants.pins.fishing.color,
         value = value,
     }
 end
 
 function LinkRows.Gathering(placeKey, value)
     local place = Services.Gathering.Get(placeKey)
+    local source = place and Services.Gathering.MainSource(place, "all")
     return {
         key = "gathering:" .. placeKey,
         moduleID = "gathering",
         target = place and placeKey or nil,
         text = place and Services.Gathering.Title(place) or L["Unknown place"],
         icon = Constants.icons.gathering,
+        mapSpot = source and Services.Locations.First(source),
+        borderColor = source and Constants.pins[source.kind].color,
         value = value,
     }
 end
@@ -117,6 +123,7 @@ function LinkRows.Encounter(guid, value)
         target = entry and guid or nil,
         text = entry and entry.name or L["Unknown player"],
         icon = Constants.icons.encounter,
+        iconAtlas = entry and entry.class and GetClassAtlas(entry.class) or nil,
         color = entry and Services.Encounters.ClassColor(entry) or nil,
         value = value,
     }
@@ -197,6 +204,7 @@ function LinkRows.Locations(spots, byLabel)
             spots = spots,
             text = byLabel and spot.label or ns.Compat.MapName(spot.mapID) or L["No zone"],
             icon = Constants.icons.location,
+            mapSpot = spot,
             value = Services.Locations.Format(spot),
             note = L["Click: show on map"] .. "\n" .. L["Right-click: set waypoint"],
             noteColor = { 0.6, 0.6, 0.6 },

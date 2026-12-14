@@ -132,6 +132,10 @@ local function isOtherPlayer(guid)
     return guid:find("^Player%-") ~= nil and guid ~= UnitGUID("player")
 end
 
+function Compat.GuildName(unit)
+    return readable((GetGuildInfo(unit)))
+end
+
 -- Describes another player by unit, or returns nil for creatures, the player's
 -- own character and unreadable or not yet loaded identities.
 function Compat.PlayerUnit(unit)
@@ -148,7 +152,7 @@ function Compat.PlayerUnit(unit)
         class = readable(class),
         race = readable((UnitRace(unit))),
         level = Compat.UnitLevel(unit),
-        guild = readable((GetGuildInfo(unit))),
+        guild = Compat.GuildName(unit),
     }
 end
 

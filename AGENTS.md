@@ -2,13 +2,13 @@
 
 ## Target Environment
 - Target interface: 16001 (WoW Forever / Build 1.60+), Lua 5.1.
-- IMPORTANT: Use ONLY the modern mainline API (C_* namespaces)!
-- NO `GetSpellInfo` -> use `C_Spell.GetSpellInfo` instead
-- NO old `UnitAura` -> use `C_UnitAuras` instead
-- NO deprecated globals for items/bags -> use `C_Item`, `C_Container`
+- Use the mainline API. Where a `C_*` namespace replaces a deprecated global, call the namespace:
+  - `C_Spell.GetSpellInfo` instead of `GetSpellInfo`
+  - `C_UnitAuras` instead of `UnitAura`
+  - `C_Item` and `C_Container` instead of the old item and bag globals
 - Be mindful of the modern Secret/Restricted restrictions (C_Secrets, restricted CombatLog during combat).
 - **Quality Assurance:**
-  - Always verify unknown APIs and event payloads using the WoW MCP tools or `wowlua-ls` instead of guessing.
+  - Always verify unknown APIs and event payloads using the WoW MCP tools or `wowlua_ls` instead of guessing.
   - After making code changes, run `wowlua_ls check .` (if the CLI is installed) or check the LSP diagnostics for errors.
 - **Language:** Respond in German; keep code comments and identifiers in English.
 - **Lua Clean Code & Performance:**
@@ -55,6 +55,14 @@ consistent.
    - **Minor:** Increment minor and reset patch to `0`.
    - **Major:** Increment major and reset minor and patch to `0`.
 3. Insert `## <new-version> - Unreleased` at the top of `CHANGELOG.md` (directly under `# Changelog`).
+4. Set `## Version:` in `ForeverFieldbook.toc` to the same addon version in the same change.
+
+### Version consistency
+
+The addon version is the same everywhere in the project. Whenever the newest version in
+`CHANGELOG.md` changes, change `## Version:` in `ForeverFieldbook.toc` with it. The TOC holds
+only the addon version: `## v1.60.1-0.3.0` in the changelog is `## Version: 0.3.0` in the TOC.
+Before a push, check that both match.
 
 ## Changelog coverage
 
@@ -75,8 +83,8 @@ Keep all changes represented in the combined bullet list. Related adjustments
 may be combined when the final result remains clear. Extend an existing range
 when another qualifying patch follows it; keep larger change sets under their
 own headings. Do not combine released and unreleased entries. Grouping changes
-only the changelog presentation: version changes require authorization under
-Version consistency, and the range must include every version it represents.
+only the changelog presentation: version changes require the user's
+authorization, and the range must include every version it represents.
 
 Every push must include changelog coverage for **all changes since the previous
 push**, not just the latest local version or the most recent user request. Local
@@ -84,7 +92,7 @@ iteration often spans many version increments before one public push.
 
 Before committing and pushing a batch:
 
-- Verify and record the current remote `origin/main` commit as the previous-push
+- Verify and record the current remote commit of `master` as the previous-push
   baseline **before** updating it. Review all commits and intended working-tree
   changes since that baseline, including staged, unstaged and new files.
 - Cross-check that complete change set against every intervening local changelog

@@ -42,7 +42,7 @@ helpers.test("All TOC files load and initialize the databases", function()
     helpers.assertTrue(ns.charDB ~= nil, "character database")
     helpers.assertTrue(ns.bestiaryDB ~= nil, "bestiary database")
     helpers.assertTrue(ns.itemsDB ~= nil, "items database")
-    helpers.assertEqual(ns.db.version, 4)
+    helpers.assertEqual(ns.db.version, 5)
     helpers.assertEqual(ns.charDB.nextNoteID, 1)
 end)
 
@@ -403,6 +403,97 @@ helpers.test("Recipes are recorded from the profession window with reagents and 
     helpers.assertEqual(ns.Services.Items.Name(99999), nil, "unknown item has no name yet")
 end)
 
+helpers.test("Mailed items are recorded without counting as finds", function()
+    mock.inbox = {
+        { { id = 4501, name = "Rezept: Posttrank" }, { id = 4502 }, { id = 4503, name = "Marke", isCurrency = true } },
+        { cod = 100, { id = 4504, name = "Nachnahme" } },
+    }
+    mock.Fire("MAIL_INBOX_UPDATE")
+
+    local items = ns.accountItemsDB.items
+    helpers.assertEqual(items[4501].n, "Rezept: Posttrank", "name")
+    helpers.assertEqual(items[4501].f, 0, "not a find")
+    helpers.assertTrue(ns.characterItemsDB.items[4501] ~= nil, "character scope")
+    helpers.assertEqual(items[4502], nil, "name is still loading")
+    helpers.assertEqual(items[4503], nil, "currency")
+    helpers.assertEqual(items[4504], nil, "unpaid")
+
+    mock.inbox[1][2].name = "Nachgeladen"
+    mock.Fire("GET_ITEM_INFO_RECEIVED", 4502, true)
+    mock.RunTimers()
+    helpers.assertEqual(items[4502].n, "Nachgeladen", "recorded once loaded")
+
+    mock.inbox = {}
+    for _, itemID in ipairs({ 4501, 4502 }) do
+        items[itemID], ns.characterItemsDB.items[itemID] = nil, nil
+    end
+end)
+
+helpers.test("Cash on delivery items are recorded once they are paid", function()
+    local items, money = ns.accountItemsDB.items, mock.money
+    mock.money = 500
+    mock.inbox = { { cod = 100, { id = 4511, name = "Eins" }, { id = 4512, name = "Zwei" } } }
+
+    mock.hooks.TakeInboxItem(1, 1)
+    helpers.assertEqual(items[4511], nil, "not confirmed yet")
+    mock.Fire("MAIL_FAILED", 4511)
+    mock.Fire("MAIL_SUCCESS", 4511)
+    helpers.assertEqual(items[4511], nil, "payment failed")
+
+    mock.money = 50
+    mock.hooks.TakeInboxItem(1, 1)
+    mock.Fire("MAIL_SUCCESS")
+    helpers.assertEqual(items[4511], nil, "not enough money")
+
+    mock.money = 500
+    mock.hooks.TakeInboxItem(1, 1)
+    mock.inbox = {}
+    mock.Fire("MAIL_SUCCESS", 4511)
+    helpers.assertEqual(items[4511].n, "Eins", "paid item")
+    helpers.assertEqual(items[4511].f, 0, "not a find")
+    helpers.assertEqual(items[4512], nil, "item left in the mail")
+
+    mock.inbox = { { cod = 100, { id = 4512, name = "Zwei" } } }
+    mock.hooks.AutoLootMailItem(1)
+    mock.inbox = {}
+    mock.Fire("MAIL_SUCCESS")
+    helpers.assertEqual(items[4512].n, "Zwei", "whole mail taken")
+
+    mock.money = money
+    for _, itemID in ipairs({ 4511, 4512 }) do
+        items[itemID], ns.characterItemsDB.items[itemID] = nil, nil
+    end
+end)
+
+helpers.test("Only learned recipes and those with a found recipe item are recorded", function()
+    local recipes, items = ns.recipesDB.recipes, ns.accountItemsDB.items
+    helpers.assertEqual(recipes[9002], nil, "recipe without a find")
+
+    items[4401] = { n = "Rezept: Fundtrank", f = 0, s = 1 }
+    items[4402] = { n = "Notiz: Fremdtrank", f = 0, s = 1 }
+    mock.itemClasses[4401] = Enum.ItemClass.Recipe
+    mock.tradeSkillLinked = true
+    mock.Fire("TRADE_SKILL_SHOW")
+    helpers.assertEqual(recipes[9002], nil, "linked professions are ignored")
+
+    mock.tradeSkillLinked = nil
+    mock.Fire("TRADE_SKILL_SHOW")
+    helpers.assertTrue(recipes[9002] ~= nil, "recipe item found")
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[9002], nil, "found but not learned")
+    helpers.assertEqual(recipes[9003], nil, "never met")
+
+    recipes[9002], items[4401], items[4402], mock.itemClasses[4401] = nil, nil, nil, nil
+end)
+
+helpers.test("Recipes stored from the whole catalogue are removed once", function()
+    local old = { recipes = { [1] = { n = "Bekannt", p = "Falsch" }, [2] = { n = "Fremd", p = "Falsch" } } }
+    ns.MigrateLegacyRecipes({ meta = { recipesKnown = { [1] = true } } }, old)
+
+    helpers.assertEqual(old.recipes[1].n, "Bekannt", "learned recipe stays")
+    helpers.assertEqual(old.recipes[1].p, nil, "profession is read again")
+    helpers.assertEqual(old.recipes[2], nil, "unlearned recipe removed")
+end)
+
 helpers.test("Item tooltips list the recipes that need the item", function()
     GameTooltip.hooks.OnTooltipCleared(GameTooltip)
     GameTooltip.lines = {}
@@ -511,8 +602,9 @@ helpers.test("Opening a merchant records its stock and limited items", function(
     helpers.assertEqual(stock[2].available, 3, "limited amount")
     helpers.assertEqual(stock[1].available, -1, "unlimited amount")
     helpers.assertEqual(stock[1].price, 1250, "price in copper")
-    helpers.assertEqual(ns.Services.Vendor.FormatPrice(stock[1].price), "12S 50K", "formatted price")
-    helpers.assertEqual(ns.Services.Vendor.FormatPrice(stock[2].price), "3S", "silver only")
+    helpers.assertEqual(ns.Services.Vendor.FormatPrice(stock[1].price), "1250c", "formatted price")
+    helpers.assertEqual(ns.Services.Vendor.FormatPrice(stock[2].price), "300c", "coins of the client")
+    helpers.assertEqual(ns.Services.Vendor.FormatPrice(nil), "", "unknown price")
     helpers.assertEqual(ns.Services.Vendor.Stock("777:3")[1].price, nil, "older entries without price")
 
     ns.UI.Book:Select("bestiary")
@@ -566,7 +658,7 @@ helpers.test("Compendium detail groups merchants and drops by drop chance", func
     local at = positions()
     local data = detail.sources.data
     helpers.assertEqual(at["group:itemsource:vendor"], 1, "merchant group first")
-    helpers.assertEqual(data[at["offer:3456"]].value, "12S 50K", "price column")
+    helpers.assertEqual(data[at["offer:3456"]].value, "1250c", "price column")
     helpers.assertTrue(at["offer:3456"] < at["group:itemsource:drop"], "drops follow the merchants")
     helpers.assertTrue(at["group:itemsource:drop"] < at["drop:8002"], "drops below their header")
     helpers.assertTrue(at["drop:8002"] < at["drop:8001"], "higher chance first")
@@ -832,21 +924,26 @@ helpers.test("Quest rewards count the confirmed choice and automatic items at tu
     mock.quest = { questID = 0, choices = {}, rewards = {} }
 end)
 
--- Rows of the overview carry their record id as `target`.
-local function dashboardRows(moduleID)
-    local header = mock.Find(frame, function(widget)
-        return rawget(widget, "dashboardModule") == moduleID
-    end)
-    local rows = {}
-    for _, child in ipairs(header:GetParent().__children) do
-        if rawget(child, "entry") and child:IsShown() then
-            rows[#rows + 1] = child
-        end
-    end
-    return rows, header
+-- A separate overview page, so its lists can be read directly.
+local overview
+local function refreshOverview()
+    overview = overview or ns.Modules.Dashboard.Build(CreateFrame("Frame", nil, nil))
+    overview:Refresh()
+    return overview
 end
 
-helpers.test("The Fieldbook always opens on the overview with newest and most frequent entries", function()
+-- The shown recent entries, optionally only those of one tab.
+local function recentRows(moduleID)
+    local rows = {}
+    for _, card in ipairs(refreshOverview().recent) do
+        if card:IsShown() and (not moduleID or card.row.entry.moduleID == moduleID) then
+            rows[#rows + 1] = card.row
+        end
+    end
+    return rows
+end
+
+helpers.test("The Fieldbook always opens on the overview with the latest entries of all tabs", function()
     for index = 1, 7 do
         ns.bestiaryDB.npcs[7000 + index] =
             { name = "NPC " .. index, sightings = 100 + index, firstSeen = 4000000000 + index, maps = {} }
@@ -861,21 +958,162 @@ helpers.test("The Fieldbook always opens on the overview with newest and most fr
     ns.UI.Book:Close()
     ns.UI.Book:Open()
     mock.RunTimers()
+    local shown = mock.Find(frame, function(widget)
+        local entry = rawget(widget, "entry")
+        return entry ~= nil and entry.key == "creature:7007" and widget:IsShown()
+    end)
+    helpers.assertTrue(shown ~= nil, "the book shows the overview")
 
-    local creatures = dashboardRows("bestiary")
-    helpers.assertEqual(#creatures, 8, "three newest and five most seen creatures")
-    helpers.assertEqual(creatures[1].entry.target, 7007, "newest creature")
-    helpers.assertEqual(creatures[4].entry.target, 7007, "most seen creature")
-    helpers.assertEqual(creatures[8].entry.value, "103", "fifth most seen creature")
+    local rows = recentRows()
+    helpers.assertEqual(#rows, 5, "one line")
+    helpers.assertEqual(rows[1].entry.target, 7007, "newest entry first")
+    helpers.assertEqual(rows[2].entry.target, 7006, "two creatures at most")
+    helpers.assertEqual(rows[3].entry.target, 8001, "other kinds follow")
+    helpers.assertEqual(rows[3].entry.note, "Gegenstand", "the tooltip names the kind")
+    helpers.assertEqual(ns.Services.Recipes.Newest(1)[1].id, 9001, "newest recipe")
+end)
 
-    local items = dashboardRows("compendium")
-    helpers.assertEqual(#items, 8, "three newest and five most found items")
-    helpers.assertEqual(items[1].entry.target, 8001, "newest item")
-    helpers.assertEqual(items[4].entry.target, 8007, "most found item")
+helpers.test("Overview tiles count all records and those of today", function()
+    local Overview = ns.Services.Overview
+    local today = Overview.StartOfDay()
+    local total, added = Overview.Count({ { s = today - 1 }, { s = today }, {} }, today, function(record)
+        return record.s
+    end)
+    helpers.assertEqual(total, 3)
+    helpers.assertEqual(added, 1, "midnight belongs to today")
+    total, added = Overview.Count(nil, today)
+    helpers.assertTrue(total == 0 and added == 0, "no store")
 
-    helpers.assertEqual(#dashboardRows("collection"), 3, "mount, pet and tracked item")
-    helpers.assertEqual(dashboardRows("recipes")[1].entry.target, 9001, "newest recipe")
-    helpers.assertTrue(#dashboardRows("notes") >= 1, "newest note")
+    local tile = refreshOverview().tiles[1]
+    local count = ns.Services.Bestiary.Count("mob") + ns.Services.Bestiary.Count("npc")
+    helpers.assertEqual(tile.total:GetText(), tostring(count), "mobs and npcs")
+    helpers.assertTrue(tile.added:GetText() ~= "", "new creatures")
+    tile.button.__scripts.OnClick(tile.button)
+    helpers.assertTrue(ns.UI.Book:IsOpen(), "tile opens its tab")
+end)
+
+helpers.test("Tiles with new entries list the newest first until the tab is opened", function()
+    local filters, recipes = ns.db.filters, ns.recipesDB.recipes
+    local creatures, npcs = ns.bestiaryDB.mobs, ns.bestiaryDB.npcs
+    ns.bestiaryDB.npcs = {}
+    ns.recipesDB.recipes = {
+        [1] = { n = "Alt", p = "Kochkunst", s = 10 },
+        [2] = { n = "Neu", p = "Schmiedekunst", s = time() },
+    }
+    ns.bestiaryDB.mobs = {
+        [1] = { name = "Alt", firstSeen = 10 },
+        [2] = { name = "Neu", firstSeen = time() },
+    }
+    local status = filters.recipesStatus
+    filters.recipesStatus = "learned"
+
+    local book = ns.UI.Book
+    local selected
+    local select = book.Select
+    book.Select = function(self, ...)
+        selected = { ... }
+        return select(self, ...)
+    end
+    local function click(index)
+        local tile = refreshOverview().tiles[index]
+        tile.button.__scripts.OnClick(tile.button)
+    end
+
+    local view = ns.Modules.RecipesBrowser.Build(CreateFrame("Frame"))
+    view:ShowNewest(true)
+    view:Refresh()
+    helpers.assertEqual(#view.scroll.data, 2, "neither groups nor filters hide entries")
+    helpers.assertEqual(view.scroll.data[1].text, "Neu", "newest recipe first")
+    helpers.assertEqual(filters.recipesStatus, "learned", "the saved filter stays")
+    filters.recipesStatus = status
+    view:ShowNewest(false)
+    view:Refresh()
+    helpers.assertTrue(view.scroll.data[1].header, "saved grouping")
+    helpers.assertEqual(view.scroll.data[2].text, "Alt", "saved sorting")
+
+    view = ns.Modules.BestiaryBrowser.Build(CreateFrame("Frame"))
+    view:ShowNewest(true)
+    view:Refresh()
+    helpers.assertEqual(view.scroll.data[1].text, "Neu", "newest creature first")
+    view:ShowNewest(false)
+    view:Refresh()
+    helpers.assertEqual(view.scroll.data[1].text, "Alt", "A-Z")
+
+    click(4)
+    helpers.assertTrue(selected[1] == "recipes" and selected[3] == true, "new entries today")
+    ns.recipesDB.recipes[2].s = 20
+    click(4)
+    helpers.assertEqual(selected[3], false, "nothing new")
+
+    book.Select = select
+    ns.recipesDB.recipes = recipes
+    ns.bestiaryDB.mobs, ns.bestiaryDB.npcs = creatures, npcs
+end)
+
+helpers.test("The overview shows cards for the current place and any other recorded place", function()
+    local charDB, mobs = ns.charDB, ns.bestiaryDB.mobs
+    local quests, fishing, gathering = charDB.quests, charDB.fishing, charDB.gathering
+    mock.mapNames[2] = "Westfall"
+    mobs[8903] = { name = "Schmied", sightings = 3, maps = { [1] = true }, vendor = { stock = "" } }
+    mobs[8901] = { name = "Eber", kills = 900, sightings = 900, maps = { [1] = true } }
+    mobs[8902] = { name = "Fern", kills = 999, sightings = 999, maps = { [2] = true } }
+    charDB.quests = { [8911] = { n = "Hier", l = 5, m = 1, turnins = 0 }, [8912] = { n = "Dort", m = 2, turnins = 0 } }
+    charDB.fishing = { ["1:See"] = { mapID = 1, subzone = "See", catches = 4, firstSeen = 1 } }
+    charDB.gathering = {
+        ["1:A"] = { mapID = 1, subzone = "A", sources = { ["herbalism:5"] = { name = "Kraut", count = 2 } } },
+        ["1:B"] = {
+            mapID = 1,
+            subzone = "B",
+            sources = { ["herbalism:5"] = { name = "Kraut", count = 3, loot = "765:3" } },
+        },
+        ["2:C"] = { mapID = 2, subzone = "C", sources = { ["mining:6"] = { name = "Erz", count = 9 } } },
+    }
+    mock.activeQuests[8911] = true
+
+    local view = refreshOverview()
+    local cards
+    local function readCards()
+        cards = {}
+        for _, group in ipairs(view.zone.groups) do
+            for _, entry in ipairs(group.entries) do
+                cards[entry.key] = entry
+            end
+        end
+    end
+    readCards()
+    helpers.assertEqual(view.zone.groups[1].entries[1].key, "quest:8911", "open quests first")
+    helpers.assertEqual(cards["quest:8911"].note, "Stufe 5  ·  Aktiv", "quest details")
+    helpers.assertEqual(view.zone.groups[2].entries[1].key, "creature:8901", "most killed creature next")
+    helpers.assertEqual(cards["quest:8911"].badge, "5", "level at the icon")
+    helpers.assertEqual(view.zone.groups[2].title, "Kreaturen", "title of the group")
+    helpers.assertEqual(cards["creature:8902"], nil, "other place")
+    helpers.assertEqual(cards["creature:8903"].subtitle, "Allgemeiner Händler", "merchant")
+    helpers.assertEqual(cards["resource:herbalism:5"].subtitle, "5 |4Fund:Funde;", "gathers of all places")
+    helpers.assertEqual(cards["resource:herbalism:5"].target, "1:B", "opens the best place")
+    helpers.assertEqual(cards["resource:mining:6"], nil, "resource of another place")
+    helpers.assertEqual(cards["fishing:1:See"].subtitle, "4 |4Fang:Fänge;", "fishing place")
+    local summary = view.zoneSummary:GetText()
+    helpers.assertTrue(summary:find("1 |4Quest:Quests;", 1, true) ~= nil, "quests of the place")
+    helpers.assertTrue(summary:find("2 |4Sammelort:Sammelorte;", 1, true) ~= nil, "gathering places")
+    helpers.assertEqual(view.placeMenu:GetText(), "Elwynn Forest", "the menu shows the current place")
+
+    mock.MenuItem("Ort", "Westfall").setSelected("Westfall")
+    readCards()
+    helpers.assertEqual(view.placeMenu:GetText(), "Westfall", "chosen place")
+    helpers.assertTrue(cards["creature:8902"] ~= nil and cards["resource:mining:6"] ~= nil, "its records")
+    helpers.assertEqual(cards["creature:8901"], nil, "not those of the current place")
+    view:Refresh()
+    helpers.assertEqual(view.placeMenu:GetText(), "Westfall", "a refresh keeps the choice")
+
+    mobs[8902], charDB.quests[8912], charDB.gathering["2:C"] = nil, nil, nil
+    view:Refresh()
+    helpers.assertEqual(view.placeMenu:GetText(), "Elwynn Forest", "back to the current place without records")
+
+    mock.mapNames[2] = nil
+    mobs[8903] = nil
+    mock.activeQuests[8911] = nil
+    mobs[8901], mobs[8902] = nil, nil
+    charDB.quests, charDB.fishing, charDB.gathering = quests, fishing, gathering
 end)
 
 -- Other tabs may use the same key, so look for the selected row itself.
@@ -888,14 +1126,9 @@ end
 
 helpers.test("Overview rows reveal their entry in the matching tab", function()
     local function click(moduleID, target)
-        ns.UI.Book:Select("dashboard")
-        for _, row in ipairs(dashboardRows(moduleID)) do
-            if row.entry.target == target then
-                row.__scripts.OnClick(row)
-                return
-            end
-        end
-        error("no overview row for " .. tostring(target))
+        local card = overview.recent[1]
+        card:SetEntry({ moduleID = moduleID, target = target })
+        card.row.__scripts.OnClick(card.row)
     end
 
     click("bestiary", 7007)
@@ -906,9 +1139,9 @@ helpers.test("Overview rows reveal their entry in the matching tab", function()
     click("recipes", 9001)
     helpers.assertTrue(selected("recipe:9001"), "recipe selected")
 
-    local noteRow = dashboardRows("notes")[1]
-    noteRow.__scripts.OnClick(noteRow)
-    helpers.assertTrue(selected("note:" .. noteRow.entry.target), "note selected")
+    local noteID = ns.Services.Notes.Newest(1)[1].id
+    click("notes", noteID)
+    helpers.assertTrue(selected("note:" .. noteID), "note selected")
 
     -- A filter that hides the entry is cleared.
     ns.UI.Book:Select("collection")
@@ -916,9 +1149,6 @@ helpers.test("Overview rows reveal their entry in the matching tab", function()
     click("collection", "mount:1")
     helpers.assertTrue(selected("mount:1"), "mount selected")
     helpers.assertEqual(ns.db.filters.collection, "all", "hiding filter cleared")
-
-    local _, header = dashboardRows("books")
-    header.__scripts.OnClick(header)
 
     for index = 1, 7 do
         ns.bestiaryDB.npcs[7000 + index] = nil
@@ -1800,8 +2030,7 @@ helpers.test("Fishing records places with catch chances and links them everywher
     page:SetQuery("fisch 6101")
     helpers.assertTrue(rowIn(page.results, "fishing:1:Kristallsee") ~= nil, "search by fish")
 
-    ns.UI.Book:Select("dashboard")
-    helpers.assertEqual(#dashboardRows("fishing"), 2, "newest places on the overview")
+    helpers.assertEqual(#ns.Services.Fishing.Newest(5), 2, "newest places")
 
     local link = ns.Services.Notes.LinkKey("fishing", "1:Kristallsee")
     helpers.assertEqual(ns.Widgets.LinkRows.ForLink(link).target, "1:Kristallsee", "linked note")
@@ -1924,7 +2153,11 @@ helpers.test("Gathering records places with positions and links them everywhere"
     ns.db.filters.gatheringKind = "mining"
     local filtered = ns.Modules.GatheringBrowser.Build(host)
     filtered:Refresh()
-    helpers.assertEqual(rowIn(filtered.scroll, "gathering:1:Kristallsee").value, "2", "gathers of the profession")
+    helpers.assertEqual(
+        rowIn(filtered.scroll, "gathering:1:Kristallsee").value,
+        "2 |4Fund:Funde;",
+        "gathers of the profession"
+    )
     ns.db.filters.gatheringKind = "all"
 
     local item = ns.Modules.CompendiumDetail.Build(host)
@@ -1937,8 +2170,7 @@ helpers.test("Gathering records places with positions and links them everywhere"
     SlashCmdList.FOREVERFIELDBOOK("resources")
     ns.UI.Book:Select("gathering", "1:Kristallsee")
     helpers.assertTrue(selected("gathering:1:Kristallsee"), "place selected")
-    ns.UI.Book:Select("dashboard")
-    helpers.assertEqual(#dashboardRows("gathering"), 1, "newest places on the overview")
+    helpers.assertEqual(#ns.Services.Gathering.Newest(5), 1, "newest places")
     local link = ns.Services.Notes.LinkKey("gathering", "1:Kristallsee")
     helpers.assertEqual(ns.Widgets.LinkRows.ForLink(link).target, "1:Kristallsee", "linked note")
 
@@ -1985,6 +2217,8 @@ helpers.test("Encounters count interactions with other players", function()
     end
 
     -- Groups
+    mock.hooks.AcceptGroup()
+    roster()
     mock.grouped = true
     players.party1, players.party2 = berta, pet
     players.party3 = { guid = dora.guid, name = "Unbekannt" }
@@ -1997,9 +2231,52 @@ helpers.test("Encounters count interactions with other players", function()
     helpers.assertEqual(Encounters.Get(dora.guid), nil, "names that are not loaded wait")
     mock.grouped = false
     roster()
+    mock.hooks.InviteUnit("Berta Blau")
     mock.grouped = true
     roster()
     helpers.assertEqual(count(berta.guid, "group"), 2, "a new group counts again")
+
+    -- Groups of layer addons
+    local layerStack = "[Interface/AddOns/ForeverLayerSwapCombined/Core.lua]:787: in function <...>"
+    players.party3 = nil
+    mock.grouped = false
+    roster()
+    mock.callStack = layerStack
+    mock.hooks.AcceptGroup()
+    mock.grouped = true
+    roster()
+    helpers.assertEqual(count(berta.guid, "group"), 2, "groups joined by a layer addon do not count")
+    mock.callStack = "[Interface/AddOns/Blizzard_StaticPopup_Game/GameDialogDefs.lua]:1319: in function <...>"
+    mock.hooks.InviteUnit("Dora Gelb")
+    players.party3 = dora
+    roster()
+    helpers.assertEqual(Encounters.Get(dora.guid), nil, "own invites do not count in such a group")
+    players.party3 = nil
+    mock.grouped = false
+    roster()
+    mock.callStack = layerStack
+    mock.hooks.InviteUnit("Berta Blau")
+    mock.grouped = true
+    roster()
+    mock.callStack = ""
+    mock.hooks.InviteUnit("Dora Gelb")
+    players.party3 = dora
+    roster()
+    helpers.assertEqual(count(berta.guid, "group"), 2, "groups formed by a layer addon do not count")
+    helpers.assertEqual(Encounters.Get(dora.guid), nil, "own invites do not count there either")
+    players.party3 = nil
+    mock.grouped = false
+    mock.hooks.AcceptGroup()
+    mock.grouped = true
+    roster()
+    helpers.assertEqual(count(berta.guid, "group"), 3, "chosen groups count, even right after leaving another")
+    mock.callStack = layerStack
+    mock.hooks.InviteUnit("Carl-Rot")
+    players.party2 = carl
+    roster()
+    helpers.assertEqual(Encounters.Get(carl.guid), nil, "guests of a layer addon do not count")
+    mock.callStack = ""
+    players.party2 = nil
     mock.instanceType = "pvp"
     players.party2 = carl
     roster()
@@ -2089,7 +2366,7 @@ helpers.test("Encounters count interactions with other players", function()
         helpers.assertEqual(entry.guild, "Nordlicht", "guild")
         helpers.assertTrue(entry.spots ~= nil, "place")
     end
-    helpers.assertEqual(Encounters.Count(Encounters.Get(berta.guid)), 8, "total")
+    helpers.assertEqual(Encounters.Count(Encounters.Get(berta.guid)), 9, "total")
 
     -- Views
     local host = CreateFrame("Frame", nil, frame)
@@ -2104,7 +2381,7 @@ helpers.test("Encounters count interactions with other players", function()
     view.search:SetText("")
     mock.MenuItem("Interaktion", "whisper").setSelected("whisper")
     helpers.assertEqual(#view.scroll.data, 1, "filter by interaction")
-    helpers.assertEqual(view.scroll.data[1].value, "2", "count of the filtered kind")
+    helpers.assertEqual(view.scroll.data[1].value, "x2", "count of the filtered kind")
     mock.MenuItem("Interaktion", "all").setSelected("all")
     mock.MenuItem("Gruppieren nach", "class").setSelected("class")
     helpers.assertEqual(#view.scroll.data, 5, "two class groups")
@@ -2115,7 +2392,7 @@ helpers.test("Encounters count interactions with other players", function()
     page:SetQuery("berta")
     helpers.assertTrue(rowIn(page.results, "encounter:" .. berta.guid) ~= nil, "search")
     ns.UI.Book:Open("dashboard")
-    helpers.assertEqual(#dashboardRows("encounters"), 3, "overview")
+    helpers.assertEqual(#ns.Services.Encounters.Newest(5), 3, "overview")
     ns.UI.Book:Select("encounters", berta.guid)
     helpers.assertTrue(selected("encounter:" .. berta.guid), "player selected")
     local link = ns.Services.Notes.LinkKey("encounters", berta.guid)
@@ -2125,7 +2402,7 @@ helpers.test("Encounters count interactions with other players", function()
     GameTooltip.lines = {}
     mock.tooltipCallbacks[2](GameTooltip, { guid = berta.guid })
     helpers.assertEqual(#GameTooltip.lines, 3, "tooltip of a known player")
-    helpers.assertTrue(GameTooltip.lines[2]:find("Gruppen: 2, Handel: 1", 1, true) ~= nil, "tooltip summary")
+    helpers.assertTrue(GameTooltip.lines[2]:find("Gruppen: 3, Handel: 1", 1, true) ~= nil, "tooltip summary")
     GameTooltip.hooks.OnTooltipCleared(GameTooltip)
 
     view.detail.forget.__scripts.OnClick(view.detail.forget)
@@ -2133,6 +2410,303 @@ helpers.test("Encounters count interactions with other players", function()
     helpers.assertEqual(Encounters.Get(berta.guid), nil, "forgotten")
     mock.RunTimers()
     host:Hide()
+end)
+
+helpers.test("Lists place lower headers and higher rows without gaps", function()
+    local host = CreateFrame("Frame", nil, frame)
+    local list = ns.Widgets.CreateScrollList(host, { rowHeight = 40, selectable = true })
+    local rows = {}
+    for index = 1, 50 do
+        rows[index] = { key = "row:" .. index, text = "Row " .. index, icon = 1, subtitle = "Info" }
+    end
+    local data = {}
+    ns.Widgets.AppendGroups(data, {
+        { key = "a", title = "A", rows = { rows[1], rows[2] } },
+        { key = "b", title = "B", rows = { unpack(rows, 3) } },
+    }, "layouttest:", true)
+    list:SetData(data)
+
+    helpers.assertEqual(list.content:GetHeight(), 2 * 26 + 50 * 40, "total height")
+    helpers.assertEqual(data[1].value, "2", "header counts its rows")
+    local function rowAt(key)
+        for _, row in ipairs(list.slots) do
+            if row:IsShown() and row.entry.key == key then
+                return row
+            end
+        end
+    end
+    local slot = list.slots[1]
+    helpers.assertEqual(slot:GetHeight(), 26, "header height")
+    helpers.assertTrue(slot.headerBar:IsShown() and not slot.icon:IsShown(), "header look")
+    helpers.assertEqual(slot.headerIcon:GetAtlas(), "common-button-list-minus", "open group")
+
+    local function scrollTo(position)
+        list.scroll:SetVerticalScroll(position)
+        list:Refresh()
+    end
+    -- Header 0-26, rows to 66 and 106, second header to 132.
+    local second = rowAt("row:2")
+    scrollTo(105)
+    helpers.assertEqual(rowAt("row:2"), second, "a visible entry keeps its row")
+    helpers.assertEqual(rowAt("row:1"), nil, "entries above are not shown")
+    helpers.assertFalse(slot.headerBar:IsShown(), "a reused header becomes a row")
+    helpers.assertTrue(slot.icon:IsShown() and slot.subtitle:IsShown(), "row look")
+    scrollTo(106)
+    helpers.assertEqual(rowAt("row:2"), nil, "next entry exactly at the edge")
+    scrollTo(0)
+    helpers.assertTrue(slot.entry.header and not slot.subtitle:IsShown(), "a reused row becomes a header")
+
+    scrollTo(list.scroll:GetVerticalScrollRange())
+    local last
+    for _, row in ipairs(list.slots) do
+        if row:IsShown() then
+            last = row
+        end
+    end
+    helpers.assertEqual(last.entry.key, "row:50", "the last row is reachable")
+
+    list:SetData({})
+    helpers.assertTrue(list.emptyLabel:IsShown() and not slot:IsShown(), "empty list")
+    host:Hide()
+end)
+
+helpers.test("Tabs are grouped, fit the smallest window and count new entries", function()
+    local tabs = mock.Find(frame, function(widget)
+        return rawget(widget, "totalHeight") ~= nil
+    end)
+    local order = {}
+    for index, button in ipairs(tabs.buttons) do
+        order[index] = button.moduleID
+    end
+    helpers.assertEqual(
+        table.concat(order, " "),
+        "dashboard search bestiary quests encounters compendium gathering fishing recipes collection books notes"
+    )
+    -- The smallest window leaves 560 - 58 - 50 pixels.
+    helpers.assertTrue(tabs.totalHeight <= 452, "height")
+
+    local bestiary = tabs.buttons[3]
+    local mobs = ns.bestiaryDB.mobs
+    ns.UI.Book:Select("bestiary")
+    ns.UI.Book:Select("dashboard")
+    helpers.assertEqual(bestiary.new:GetText(), "", "nothing new after a visit")
+    mobs[8951] = { name = "Neu", sightings = 1, firstSeen = os.time() + 60, maps = {} }
+    ns.UI.Book:Refresh()
+    helpers.assertEqual(bestiary.new:GetText(), "+1", "new entry")
+    ns.UI.Book:Select("bestiary")
+    helpers.assertEqual(bestiary.new:GetText(), "", "the open tab has no number")
+    mobs[8951] = nil
+end)
+
+helpers.test("Small groups of medallions share a line and large ones wrap", function()
+    local flow = ns.Widgets.CreateMedallionFlow(CreateFrame("Frame", nil, frame))
+    local function group(title, count)
+        local entries = {}
+        for index = 1, count do
+            entries[index] = { key = title .. index, text = title, icon = 1 }
+        end
+        return { title = title, entries = entries }
+    end
+    local function topOf(widget)
+        local _, _, _, x, y = widget:GetPoint(1)
+        return x, -y
+    end
+
+    -- Three columns of 120 pixels.
+    flow.scroll:SetSize(360, 200)
+    flow:SetGroups({ group("A", 1), group("B", 2), group("C", 4) })
+    local x, y = topOf(flow.headings[2])
+    helpers.assertTrue(x == 120 and y == 0, "second group next to the first")
+    local lineHeight = flow.medallions[1]:GetHeight() + 26
+    x, y = topOf(flow.headings[3])
+    helpers.assertTrue(x == 0 and y == lineHeight + 12, "third group below")
+    x, y = topOf(flow.medallions[7])
+    helpers.assertTrue(x == 0 and y > lineHeight * 2, "its last entry wraps")
+    helpers.assertEqual(flow.content:GetHeight(), y + flow.medallions[7]:GetHeight(), "content height")
+
+    flow:SetGroups({ group("D", 1) })
+    helpers.assertTrue(not flow.medallions[2]:IsShown() and not flow.headings[2]:IsShown(), "unused parts are hidden")
+end)
+
+helpers.test("Creatures show their portrait once the client knows it", function()
+    mock.displayIDs[51] = 901
+    mock.displayIDs[52] = 902
+    local function creature(creatureID)
+        local row = ns.Widgets.CreateListRow(frame, 40)
+        row:SetEntry({ text = "Creature", icon = "fallback", portrait = creatureID })
+        return row
+    end
+
+    local boar, unknown, wolf = creature(51), creature(53), creature(52)
+    helpers.assertEqual(boar.icon:GetTexture(), "fallback", "placeholder while loading")
+    for _ = 1, 40 do
+        mock.RunTimers()
+    end
+    helpers.assertEqual(boar.icon:GetTexture(), "portrait:901")
+    helpers.assertEqual(wolf.icon:GetTexture(), "portrait:902")
+    helpers.assertEqual(unknown.icon:GetTexture(), "fallback", "never the portrait of another creature")
+
+    helpers.assertEqual(creature(51).icon:GetTexture(), "portrait:901", "known portraits appear at once")
+    boar:Hide()
+    helpers.assertEqual(boar.icon:GetTexture(), nil, "hidden rows free their portrait")
+    boar:Show()
+    helpers.assertEqual(boar.icon:GetTexture(), "portrait:901", "shown again")
+    boar:SetEntry({ text = "Item", icon = "item" })
+    helpers.assertEqual(boar.icon:GetTexture(), "item", "a reused row shows its own icon")
+    for _ = 1, 10 do
+        mock.RunTimers()
+    end
+    helpers.assertEqual(boar.icon:GetTexture(), "item", "later repaints leave it alone")
+end)
+
+helpers.test("List rows draw drop chances as bars and skip unknown details", function()
+    local row = ns.Widgets.CreateListRow(frame, 30)
+    local function show(drops, kills)
+        local entry = { text = "Item" }
+        ns.Widgets.SetDropChance(entry, drops, kills)
+        row:SetEntry(entry)
+    end
+
+    show(1, 4)
+    helpers.assertTrue(row.bar:IsShown() and row.barFill:IsShown(), "bar")
+    helpers.assertEqual(row.barFill:GetWidth(), 20, "a quarter of the bar")
+    show(6, 4)
+    helpers.assertEqual(row.barFill:GetWidth(), 80, "never wider than the bar")
+    show(0, 4)
+    helpers.assertTrue(row.bar:IsShown() and not row.barFill:IsShown(), "empty bar")
+    show(0, 0)
+    helpers.assertFalse(row.bar:IsShown(), "no bar for an unknown chance")
+    row:Hide()
+
+    helpers.assertEqual(ns.Util.JoinParts(nil, "a", false, "", "b"), "a  ·  b", "known parts")
+    helpers.assertEqual(ns.Util.JoinParts(nil, false), nil, "nothing known")
+end)
+
+helpers.test("Places show their piece of the map", function()
+    local row = ns.Widgets.CreateListRow(frame, 40)
+    local function show(x, y)
+        row:SetEntry({ text = "Place", icon = "fallback", mapSpot = { mapID = 77, x = x, y = y } })
+        return row.icon:GetTexture(), unpack(row.icon.__texCoord)
+    end
+
+    helpers.assertEqual(show(500, 500), "fallback", "a map without art keeps the icon")
+
+    local tiles = {}
+    for index = 1, 12 do
+        tiles[index] = "base" .. index
+    end
+    mock.mapArt[77] = {
+        layer = { layerWidth = 1000, layerHeight = 660, tileWidth = 256, tileHeight = 256 },
+        tiles = tiles,
+        overlays = {
+            {
+                textureWidth = 300,
+                textureHeight = 200,
+                offsetX = 100,
+                offsetY = 100,
+                fileDataIDs = { "area1", "area2" },
+            },
+            {
+                textureWidth = 100,
+                textureHeight = 100,
+                offsetX = 150,
+                offsetY = 150,
+                fileDataIDs = { "corner" },
+            },
+            {
+                textureWidth = 1000,
+                textureHeight = 660,
+                offsetX = 0,
+                offsetY = 0,
+                isShownByMouseOver = true,
+                fileDataIDs = { "hover" },
+            },
+        },
+    }
+    mock.Fire("MAP_EXPLORATION_UPDATED")
+
+    local file, left, right, top, bottom = show(900, 900)
+    helpers.assertEqual(file, "base12", "base tile where nothing is explored")
+    helpers.assertTrue(right - left == 80 / 256 and bottom - top == 80 / 256, "size of the piece")
+    helpers.assertTrue(bottom <= (660 - 512) / 256, "stays inside the drawn part of the last tile")
+
+    file, left, right, top, bottom = show(200, 250)
+    helpers.assertEqual(file, "area1", "the overlay whose edges are farthest away")
+    helpers.assertTrue(left == 60 / 256 and right == 140 / 256, "centered horizontally")
+    helpers.assertTrue(top == 25 / 256 and bottom == 105 / 256, "centered vertically")
+
+    file, left, right = show(380, 300)
+    helpers.assertEqual(file, "area2", "second tile of the overlay")
+    helpers.assertTrue(left == 0 and right == 44 / 64, "a narrow tile is used completely")
+
+    helpers.assertEqual(select(2, pcall(show, 1000, 1000)), "base12", "lower right corner")
+    mock.mapArt[77] = nil
+    mock.Fire("MAP_EXPLORATION_UPDATED")
+    row:Hide()
+end)
+
+helpers.test("Gathering places are represented by their main source", function()
+    local place = {
+        sources = {
+            ["herbalism:1"] = { kind = "herbalism", count = 2, spots = "1:100:200" },
+            ["mining:1"] = { kind = "mining", count = 5, spots = "1:300:400" },
+            ["skinning:1"] = { kind = "skinning", count = 9 },
+        },
+    }
+    local MainSource = ns.Services.Gathering.MainSource
+    helpers.assertEqual(MainSource(place, "all").kind, "mining", "most frequent one with a spot")
+    helpers.assertEqual(MainSource(place, "herbalism").kind, "herbalism", "of the chosen profession")
+    helpers.assertEqual(MainSource(place, "skinning"), nil, "no spot")
+    helpers.assertEqual(ns.Services.Locations.First(place.sources["mining:1"]).x, 300, "its spot")
+end)
+
+helpers.test("Font sizes can be set per group of texts", function()
+    local Theme = ns.UI.Theme
+    local panel = mock.named.ForeverFieldbookFontPanel
+    local sliders = {}
+    for _, child in ipairs(panel.__children) do
+        if rawget(child, "onValueChanged") then
+            sliders[#sliders + 1] = child
+        end
+    end
+    helpers.assertEqual(#sliders, 5, "one slider per group")
+
+    local row = ns.Widgets.CreateListRow(frame, 40)
+    local facts = ns.Widgets.CreateFactList(frame, 100)
+    facts:SetFacts({ { "a", "1" }, { "b", "2" } })
+    helpers.assertEqual(row.text:GetFontObject():GetFontHeight(), 12, "standard size")
+    helpers.assertEqual(facts.frame:GetHeight(), 32, "standard row height")
+
+    sliders[3]:SetValue(3)
+    helpers.assertEqual(ns.db.options.fontSizes.lists, 3, "size is stored")
+    helpers.assertEqual(row.text:GetFontObject():GetFontHeight(), 15, "existing rows follow")
+    helpers.assertEqual(row.subtitle:GetFontObject():GetFontHeight(), 13, "all fonts of the group")
+    helpers.assertEqual(facts.rows[1].value:GetFontObject():GetFontHeight(), 10, "other groups stay")
+    row:SetEntry({ text = "Item", value = "100.0%", bar = 1 })
+    helpers.assertEqual(row.value:GetWidth(), 57, "room for larger percentages")
+
+    sliders[4]:SetValue(4)
+    helpers.assertEqual(facts.frame:GetHeight(), 40, "rows grow with their texts")
+    helpers.assertEqual(facts.rows[1].label:GetWidth(), 140, "labels get more room")
+
+    local flow = ns.Widgets.CreateMedallionFlow(CreateFrame("Frame", nil, frame))
+    flow:SetGroups({ { title = "A", entries = { { key = "a", text = "A", icon = 1 } } } })
+    local height = flow.medallions[1]:GetHeight()
+    sliders[2]:SetValue(2)
+    helpers.assertEqual(flow.medallions[1]:GetHeight(), height + 4, "medallions grow")
+
+    mock.FindButtonByText(panel, "Standardgrößen").__scripts.OnClick()
+    for group, offset in pairs(ns.db.options.fontSizes) do
+        helpers.assertEqual(offset, 0, group)
+    end
+    helpers.assertEqual(row.text:GetFontObject():GetFontHeight(), 12, "standard size again")
+    helpers.assertEqual(Theme.FontOffset("lists"), 0, "offset")
+
+    ns.db.options.fontSizes.lists = 2
+    panel.__scripts.OnShow(panel)
+    helpers.assertEqual(sliders[3].value, 2, "the page shows the stored size")
+    sliders[3]:SetValue(0)
+    row:Hide()
 end)
 
 helpers.test("The book closes and flushes pending note edits", function()

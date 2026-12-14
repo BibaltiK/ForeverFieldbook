@@ -161,16 +161,87 @@ function Encounters.Newest(limit)
     return ns.Util.CollectTop({}, store(), limit, lastSeenAt)
 end
 
--- Every member counts once until the player leaves the group. The counted GUIDs
--- are saved, so a reload or login inside a group does not count them again.
+-- Events, units and chat may join first name and surname differently.
+local function nameKey(name)
+    return (name:gsub("[%s%-]+", " "):lower())
+end
+
+-- Layer addons (ForeverLayerSwapCombined, AutoLayer, ...) accept and send invites
+-- on their own. Only their group calls have such an addon on the call stack.
+local LAYER_ADDON = "AddOns[/\\][^/\\]*Layer"
+
+local function calledByLayerAddon()
+    local stack = debugstack()
+    return not Compat.IsSecret(stack) and stack:find(LAYER_ADDON) ~= nil
+end
+
+-- Names invited by a layer addon. They do not count, even in a chosen group.
+local layerGuests = {}
+
+-- Only groups the player joined or formed on purpose count. This is decided
+-- before the group exists, so own invites never turn the group of a layer addon
+-- into a counted one. The flag is saved for a reload inside the group.
+local function setGroupChosen(chosen)
+    if not ns.characterDB or IsInGroup() then
+        return
+    end
+
+    local meta = ns.characterDB.meta
+    -- The scan after leaving the last group may still be waiting.
+    wipe(meta.group)
+    meta.groupChosen = chosen
+end
+
+local function onJoin()
+    if not IsInGroup() then
+        wipe(layerGuests)
+    end
+    setGroupChosen(not calledByLayerAddon())
+end
+
+local function onInvite(name)
+    local key = type(name) == "string" and not Compat.IsSecret(name) and nameKey(name) or nil
+    local byLayerAddon = calledByLayerAddon()
+    if key then
+        layerGuests[key] = byLayerAddon or nil
+    end
+    setGroupChosen(not byLayerAddon)
+end
+
+local function hookGroupCall(owner, name, fn)
+    if owner and owner[name] then
+        hooksecurefunc(owner, name, fn)
+    end
+end
+
+hookGroupCall(_G, "AcceptGroup", onJoin)
+hookGroupCall(C_PartyInfo, "RequestInviteFromUnit", onJoin)
+hookGroupCall(C_PartyInfo, "InviteUnit", onInvite)
+hookGroupCall(C_PartyInfo, "ConfirmInviteUnit", onInvite)
+hookGroupCall(C_BattleNet, "InviteFriend", onInvite)
+hookGroupCall(_G, "BNRequestInviteFriend", onJoin)
+hookGroupCall(_G, "RespondToInviteConfirmation", function(_, accepted)
+    if accepted then
+        onInvite()
+    end
+end)
+
+-- Every member counts once until the player leaves the group. The GUIDs are
+-- saved, so a reload or login inside a group does not count them again.
 local function scanGroup()
     if not ns.characterDB or Compat.InPvPInstance() then
         return
     end
 
-    local counted = ns.characterDB.meta.group
+    local meta = ns.characterDB.meta
+    local counted = meta.group
     if not IsInGroup() then
-        wipe(counted)
+        -- Without members the player may still wait for an invited one.
+        if next(counted) then
+            wipe(counted)
+            wipe(layerGuests)
+            meta.groupChosen = false
+        end
         return
     end
 
@@ -183,7 +254,9 @@ local function scanGroup()
         local player = Compat.PlayerUnit(prefix .. index)
         if player and not counted[player.guid] then
             counted[player.guid] = true
-            Encounters.Record("group", player)
+            if meta.groupChosen and not layerGuests[nameKey(player.name)] then
+                Encounters.Record("group", player)
+            end
         end
     end
 end
@@ -273,11 +346,6 @@ end)
 -- Duel requests only name the opponent, so the name is looked up among the
 -- visible units and known players, or kept until a unit with it appears.
 local pendingDuel
-
--- Events and units may join first name and surname differently.
-local function nameKey(name)
-    return (name:gsub("[%s%-]+", " "):lower())
-end
 
 local function matchUnit(unit, key)
     local player = Compat.PlayerUnit(unit)

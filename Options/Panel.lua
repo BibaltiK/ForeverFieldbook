@@ -8,13 +8,13 @@ ns.UI.Options = Options
 
 local panel
 local category
+local fontCategory
 ---@type table<string, CheckButton|UICheckButtonTemplate>
 local checks = {}
 
 local ROW_STEP = 34
 local ROW_WIDTH = 560
 
-local PIN_SIZE_MIN, PIN_SIZE_MAX, PIN_SIZE_STEP = 14, 40, 2
 local pinSizeSlider
 
 local function refresh()
@@ -71,30 +71,46 @@ local function addCheckbox(y, key, label, description, onToggle)
     return check
 end
 
-local function addPinSizeSlider(y)
-    local title = L["Map pin size"]
-    local row = CreateFrame("Frame", nil, panel)
+-- A title with a slider next to it. `formatValue` returns the text at its right
+-- side; `onChange` receives the rounded value.
+function Options.AddSlider(parent, y, title, description, range, formatValue, onChange)
+    local row = CreateFrame("Frame", nil, parent)
     row:SetPoint("TOPLEFT", 4, y)
     row:SetSize(200, 28)
-    attachTooltip(row, title, L["Size of the pins that the Fieldbook shows on the world map, in pixels."])
+    attachTooltip(row, title, description)
 
     local label = Theme.CreateText(row, "GameFontHighlight", title)
     label:SetPoint("LEFT")
 
-    local slider = CreateFrame("Frame", nil, panel, "MinimalSliderWithSteppersTemplate")
+    local slider = CreateFrame("Frame", nil, parent, "MinimalSliderWithSteppersTemplate")
     slider:SetPoint("LEFT", row, "RIGHT", 8, 0)
     slider:SetWidth(250)
-    slider:Init(ns.db.options.pinSize, PIN_SIZE_MIN, PIN_SIZE_MAX, (PIN_SIZE_MAX - PIN_SIZE_MIN) / PIN_SIZE_STEP, {
-        [MinimalSliderWithSteppersMixin.Label.Right] = function(value)
-            return ("%d"):format(value)
-        end,
+    slider:Init(range.value, range.min, range.max, (range.max - range.min) / range.step, {
+        [MinimalSliderWithSteppersMixin.Label.Right] = formatValue,
     })
     slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
-        ns.db.options.pinSize = math.floor(value + 0.5)
-        ns.UI.MapPins.Refresh()
+        onChange(math.floor(value + 0.5))
     end, slider)
 
     return slider
+end
+
+local function addPinSizeSlider(y)
+    local range = { value = ns.db.options.pinSize, min = 14, max = 40, step = 2 }
+    return Options.AddSlider(
+        panel,
+        y,
+        L["Map pin size"],
+        L["Size of the pins that the Fieldbook shows on the world map, in pixels."],
+        range,
+        function(value)
+            return ("%d"):format(value)
+        end,
+        function(value)
+            ns.db.options.pinSize = value
+            ns.UI.MapPins.Refresh()
+        end
+    )
 end
 
 local function addButton(y, width, text, description, onClick)
@@ -119,6 +135,7 @@ local function resetAll()
     ns.ResetItemsData()
     ns.ResetRecipesData()
 
+    Theme.ApplyFonts()
     ns.DataChanged()
     refresh()
     print(L["Data has been reset."])
@@ -199,6 +216,10 @@ function Options:Build()
     addButton(y, 180, L["Open Forever Fieldbook"], L["Opens the Fieldbook window, the same as /ff."], function()
         ns.UI.Book:Open()
     end)
+    local fontButton = addButton(y, 180, L["Font sizes"], L["Opens the page with the font sizes."], function()
+        Settings.OpenToCategory(fontCategory:GetID())
+    end)
+    fontButton:SetPoint("TOPLEFT", 190, y)
 
     y = y - ROW_STEP
     addButton(
@@ -277,6 +298,7 @@ ns.On("ADDON_LOADED", Options, function(_, loadedAddon)
 
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
         category = Settings.RegisterCanvasLayoutCategory(panel, L["Forever Fieldbook"])
+        fontCategory = Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.FontOptions.Build(), L["Font sizes"])
         Settings.RegisterAddOnCategory(category)
     end
 end)

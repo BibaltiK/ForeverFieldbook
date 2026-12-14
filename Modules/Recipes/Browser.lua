@@ -16,6 +16,11 @@ local statusDefinitions = {
     { id = "unlearned", label = "Not learned" },
 }
 
+local sortDefinitions = {
+    { id = "name", label = "A-Z" },
+    { id = "newest", label = "Newest" },
+}
+
 local groupDefinitions = {
     { id = "none", label = "No grouping" },
     { id = "profession", label = "Profession" },
@@ -55,6 +60,7 @@ end
 function RecipesBrowser.Build(parent)
     local object = {}
     local status = definitionFor(statusDefinitions, ns.db and ns.db.filters.recipesStatus)
+    local sortMode = definitionFor(sortDefinitions, ns.db and ns.db.filters.recipesSort)
     local grouping = definitionFor(groupDefinitions, ns.db and ns.db.filters.recipesGroup)
 
     local listPanel = Theme.CreatePanel(parent)
@@ -88,6 +94,20 @@ function RecipesBrowser.Build(parent)
                     object:Rebuild()
                 end,
             },
+            {
+                title = L["Sort"],
+                items = sortDefinitions,
+                getValue = function()
+                    return sortMode
+                end,
+                setValue = function(id)
+                    sortMode = id
+                    if ns.db then
+                        ns.db.filters.recipesSort = id
+                    end
+                    object:Rebuild()
+                end,
+            },
         },
         groupSections = {
             {
@@ -112,7 +132,8 @@ function RecipesBrowser.Build(parent)
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -163,15 +184,22 @@ function RecipesBrowser.Build(parent)
                     recipeID = recipeID,
                     entry = detailEntry(recipeID, recipe),
                     text = name,
+                    subtitle = profession,
+                    icon = ns.Compat.ItemIcon(recipe.o) or Constants.icons.recipe,
                     value = isKnown and L["learned"] or L["seen"],
+                    valueColor = isKnown and Theme.colors.positive or nil,
                     sortName = name,
                     sortID = recipeID,
+                    addedAt = ns.Services.Recipes.AddedAt(recipe, recipeID) or 0,
                 }
             end
         end
 
         local function sortRows(rows)
             table.sort(rows, function(left, right)
+                if sortMode == "newest" and left.addedAt ~= right.addedAt then
+                    return left.addedAt > right.addedAt
+                end
                 if left.sortName ~= right.sortName then
                     return left.sortName < right.sortName
                 end
@@ -186,7 +214,7 @@ function RecipesBrowser.Build(parent)
             for index = 1, #ordered do
                 sortRows(ordered[index].rows)
             end
-            ns.Widgets.AppendGroups(data, ordered, "profession:")
+            ns.Widgets.AppendGroups(data, ordered, "profession:", true)
         else
             for index = 1, #ordered do
                 sortRows(ordered[index].rows)
@@ -206,6 +234,14 @@ function RecipesBrowser.Build(parent)
             object.selectedID = nil
             detail:SetEntry(nil)
         end
+    end
+
+    -- Lists the newest recipes without changing the saved view.
+    function object:ShowNewest(enabled)
+        local filters = ns.db.filters
+        status = enabled and "all" or definitionFor(statusDefinitions, filters.recipesStatus)
+        sortMode = enabled and "newest" or definitionFor(sortDefinitions, filters.recipesSort)
+        grouping = enabled and "none" or definitionFor(groupDefinitions, filters.recipesGroup)
     end
 
     function object:Reveal(recipeID)
@@ -231,8 +267,9 @@ end
 ns.RegisterModule({
     id = "recipes",
     title = L["Recipes"],
-    icon = Constants.icons.item,
-    order = 50,
+    icon = Constants.icons.profession,
+    order = 90,
+    section = "Finds",
     build = RecipesBrowser.Build,
     refresh = function(view)
         view:Refresh()

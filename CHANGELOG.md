@@ -2,6 +2,30 @@
 
 ## v1.60.1-0.3.0 - Unreleased
 
+- Redesigned the overview. Tiles show the number of recorded creatures, items, quests,
+  recipes and documents and how many are new today. Below, round icons in loose
+  groups show what is recorded for the current place: open quests, most killed
+  creatures, resources, fishing places and merchants. A menu switches to any other place with records. The last line shows
+  the five latest entries of all tabs. The page also shows your character with its
+  guild. It replaces the ranking per category, the most seen creatures and the most
+  found items.
+- A tile of the overview with new entries opens its list with the newest first. Opening
+  the tab on the left shows your saved sorting again, A-Z by default. Creatures and
+  recipes can now be sorted by newest too.
+- Lists are easier to read. Entries in the tabs have a large icon, a second line with
+  details such as level, rarity, zone, class or profession, and counts that name what
+  they count. The icon border shows the quality of an item or the rarity of a creature.
+- Creatures show their portrait instead of one common icon in all lists and on the overview.
+- Places show the piece of the world map around them instead of one common icon: fishing
+  and gathering places in all lists and on the overview, and every row under
+  "Locations". Their border has the color of the profession.
+- Group headers use the client's own header bar and show the number of their entries.
+- Drop, catch and gathering chances are also shown as bars.
+- Added font sizes to the options: tabs, overview, lists, detail views, and books and
+  notes can each be made larger or smaller, with samples and a button for the
+  standard sizes.
+- Merchant prices use the coin icons of the client instead of letters.
+- Rows are separated by fine lines, and the hovered and the selected row stand out more.
 - Renamed the compendium tab to "Items". It also opens with `/ff items`;
   `/ff compendium` keeps working.
 - Added an encounters tab (`/ff encounters`): players you grouped, traded, whispered
@@ -9,8 +33,20 @@
   race, level, guild, the number of each interaction, the exchanged buffs and the
   places. Whisper and emote texts are never stored. The overview, the search and
   linked notes cover players too, and the unit tooltip of a known player shows
-  your encounters. Encounters count from this version on.
-- The tabs on the left stand closer together, so all of them fit the smallest window.
+  your encounters. Encounters count from this version on. Groups only count when you
+  accepted the invite or invited someone yourself, not when a layer addon such as
+  ForeverLayerSwapCombined did it.
+- Reworked the tabs on the left. They have round icons and are ordered by topic: world
+  (bestiary, quests, encounters), finds (items, resources, fishing, recipes,
+  collection) and records (library, notes). The mark of the open tab glides to its
+  place, and a green number shows how many entries a tab gained since you last opened
+  it in this session. Recipes and the collection have icons of their own.
+- The recipes tab now lists only recipes you learned or whose recipe item you came
+  across, no longer everything a profession can teach, and names the right
+  profession. Existing records are cleaned up once; open each profession window
+  once to restore the professions, found recipes and recipes of other characters.
+- Items in your mailbox, such as auction house purchases, are now recorded in the items
+  tab without counting as finds. Browsing the auction house records nothing.
 - Added a resources tab (`/ff resources`) for herbalism, mining and skinning: every
   place where you gathered, by zone, with each herb, vein and skinned creature, the
   chance of its items, your skill at the gathers and the position of the finds on
@@ -24,7 +60,7 @@
 - Added a quests tab: offered and accepted quests with their status, level,
   starter and ender, objectives, needed items, received rewards and places.
   Creatures list the quests they start and end, quests in the items tab open
-  their entry, and the overview shows the newest quests.
+  their entry, and the overview shows the newest quests and the open ones of a place.
   The footer counts the completed ones.
 - Creatures, quest givers and gathered items now remember the places where they
   were met, with coordinates. "Show on map" opens the world map with a pin for
@@ -42,7 +78,7 @@
   record lists its notes and the note opens its record.
 - The bestiary now shows the merchant value of the loot and the total value per
   kill, and can be sorted by it. Both count from this version on.
-- The Fieldbook window is now at least 960 x 520 in size, so all tabs and buttons
+- The Fieldbook window is now at least 980 x 560 in size, so all tabs and buttons
   have room.
 - The items tab now lists the sources and uses of an item in separate,
   collapsible groups with their own scroll list: merchants with their prices

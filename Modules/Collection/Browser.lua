@@ -34,6 +34,13 @@ local KIND_TITLES = {
     toy = "Toys",
 }
 
+local KIND_LABELS = {
+    mount = "Mount",
+    pet = "Pet",
+    item = "Item",
+    toy = "Toy",
+}
+
 local KIND_ORDER = { mount = 1, pet = 2, item = 3, toy = 4 }
 
 local LIST_WIDTH = 380
@@ -133,7 +140,8 @@ function CollectionBrowser.Build(parent)
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -168,10 +176,15 @@ function CollectionBrowser.Build(parent)
     trackButton:SetText(L["Track item"])
 
     local function rowFor(entry, displayName)
+        local owned
+        if entry.kind == "mount" or entry.kind == "pet" then
+            owned = entry.collected and L["Collected"] or L["Not collected"]
+        end
         local row = {
             key = entry.key,
             entry = entry,
             text = displayName,
+            subtitle = ns.Util.JoinParts(L[KIND_LABELS[entry.kind]], owned),
             icon = entry.icon,
         }
 
@@ -232,7 +245,7 @@ function CollectionBrowser.Build(parent)
             table.sort(ordered, function(left, right)
                 return left.sort < right.sort
             end)
-            ns.Widgets.AppendGroups(data, ordered, "kind:")
+            ns.Widgets.AppendGroups(data, ordered, "kind:", true)
         else
             for index = 1, #rows do
                 data[#data + 1] = rows[index].row
@@ -335,7 +348,8 @@ ns.RegisterModule({
     id = "collection",
     title = L["Collection"],
     icon = Constants.icons.collection,
-    order = 20,
+    order = 100,
+    section = "Finds",
     build = CollectionBrowser.Build,
     refresh = function(view)
         view:Refresh()

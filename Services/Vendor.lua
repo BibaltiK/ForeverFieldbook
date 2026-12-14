@@ -142,27 +142,9 @@ function Vendor.Stock(text)
     return rows
 end
 
--- Formats a copper amount as gold, silver and copper, omitting empty parts.
+-- Formats a copper amount with the client's coin icons.
 function Vendor.FormatPrice(copper)
-    if not copper then
-        return ""
-    end
-
-    local gold = math.floor(copper / 10000)
-    local silver = math.floor(copper % 10000 / 100)
-    local rest = copper % 100
-    local parts = {}
-    if gold > 0 then
-        parts[#parts + 1] = ns.L["%dG"]:format(gold)
-    end
-    if silver > 0 then
-        parts[#parts + 1] = ns.L["%dS"]:format(silver)
-    end
-    if rest > 0 or #parts == 0 then
-        parts[#parts + 1] = ns.L["%dK"]:format(rest)
-    end
-
-    return table.concat(parts, " ")
+    return copper and C_CurrencyInfo.GetCoinTextureString(copper, 12) or ""
 end
 
 -- Returns the client's name for an item class, or nil for mixed stock.

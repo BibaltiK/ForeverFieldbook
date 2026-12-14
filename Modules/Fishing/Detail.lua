@@ -60,7 +60,7 @@ function FishingDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "")
+    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
     name:SetPoint("TOPLEFT", 16, -16)
     name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     name:SetJustifyH("LEFT")

@@ -21,17 +21,28 @@ end
 Constants.icons = {
     dashboard = "Interface\\Icons\\INV_Misc_Map_01",
     notes = "Interface\\Icons\\INV_Misc_Book_09",
-    collection = "Interface\\Icons\\INV_Misc_Bag_10",
+    collection = "Interface\\Icons\\Ability_Mount_RidingHorse",
     bestiary = "Interface\\Icons\\Ability_Hunter_BeastTaming",
     books = "Interface\\Icons\\INV_Misc_Book_11",
     item = "Interface\\Icons\\INV_Misc_Bag_08",
     recipe = "Interface\\Icons\\INV_Misc_Note_01",
+    profession = "Interface\\Icons\\Trade_BlackSmithing",
     quest = "Interface\\Icons\\INV_Misc_Note_02",
     fishing = "Interface\\Icons\\Trade_Fishing",
     gathering = "Interface\\Icons\\Trade_Herbalism",
     encounter = "Interface\\Icons\\INV_Misc_GroupLooking",
+    npc = "Interface\\Icons\\INV_Misc_Head_Human_01",
+    vendor = "Interface\\Icons\\INV_Misc_Coin_01",
     location = "Interface\\Icons\\INV_Misc_Map_01",
     search = "Interface\\Icons\\INV_Misc_Spyglass_03",
+}
+
+-- Icon borders of creatures above the normal rarity.
+Constants.rarityColors = {
+    elite = { 1.0, 0.75, 0.2 },
+    rare = { 0.65, 0.8, 0.95 },
+    rareelite = { 0.65, 0.8, 0.95 },
+    worldboss = { 0.95, 0.35, 0.25 },
 }
 
 -- Map pins by the kind of a spot: ring color and the icon for spots without an
@@ -49,5 +60,7 @@ Constants.pins = {
 
 Constants.layout = {
     rowHeight = 30,
+    -- Two lines of text next to a large icon.
+    browserRowHeight = 40,
     listWidth = 280,
 }

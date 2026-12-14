@@ -6,7 +6,8 @@ local Theme = ns.UI.Theme
 -- WoW-style dropdown built on the client's filter dropdown template. Each
 -- section is a titled group of radio entries: { title, items = { {id, label} },
 -- getValue(), setValue(id) }. With `showValue`, the button shows the selected
--- label of the first section; otherwise it shows `text`.
+-- label of the first section, or the `short` text of the item; otherwise it
+-- shows `text`. Menus higher than `maxHeight` scroll.
 function Widgets.CreateMenuDropdown(parent, options)
     local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1FilterDropdownTemplate")
     local sections = options.sections
@@ -16,7 +17,7 @@ function Widgets.CreateMenuDropdown(parent, options)
         for index = 1, #section.items do
             local item = section.items[index]
             if item.id == value then
-                return ns.L[item.label]
+                return item.short or ns.L[item.label]
             end
         end
 
@@ -32,6 +33,9 @@ function Widgets.CreateMenuDropdown(parent, options)
     end
 
     dropdown:SetupMenu(function(_, rootDescription)
+        if options.maxHeight then
+            rootDescription:SetScrollMode(options.maxHeight)
+        end
         for sectionIndex = 1, #sections do
             local section = sections[sectionIndex]
             rootDescription:CreateTitle(section.title)
@@ -109,8 +113,10 @@ end
 -- Appends a collapsible header per group followed by its rows. `groups` is a
 -- list of { key, title, rows }; nested groups also set `indent`.
 -- Collapsed state lives in ns.db.collapsed. `data.groupKeys` collects the keys
--- of all groups, including nested ones below a collapsed header.
-function Widgets.AppendGroups(data, groups, prefix)
+-- of all groups, including nested ones below a collapsed header. With
+-- `showCount` the headers show the number of rows; titles that already name a
+-- count leave it out.
+function Widgets.AppendGroups(data, groups, prefix, showCount)
     local groupKeys = data.groupKeys or {}
     data.groupKeys = groupKeys
 
@@ -127,7 +133,7 @@ function Widgets.AppendGroups(data, groups, prefix)
             indent = group.indent,
             color = { Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3] },
             collapsed = collapsed,
-            value = collapsed and "+" or "-",
+            value = showCount and tostring(#group.rows) or nil,
         }
 
         groupKeys[#groupKeys + 1] = groupKey

@@ -91,7 +91,8 @@ function BooksBrowser.Build(parent)
 
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
-        rowHeight = Constants.layout.rowHeight,
+        rowHeight = Constants.layout.browserRowHeight,
+        selectable = true,
         onSelect = function(entry)
             if entry.header then
                 ns.Widgets.ToggleGroup(entry.groupKey)
@@ -114,13 +115,14 @@ function BooksBrowser.Build(parent)
     bar:AttachList(scroll)
 
     local function rowFor(key, entry)
-        local count = Books.PageCount(entry)
         return {
             key = key,
             entryKey = key,
             entry = entry,
             text = Books.Title(entry),
-            value = count > 1 and tostring(count) or "",
+            subtitle = Grouping.PrimaryZone(entry.maps),
+            icon = Constants.icons.books,
+            value = L["%d |4page:pages;"]:format(Books.PageCount(entry)),
         }
     end
 
@@ -147,7 +149,7 @@ function BooksBrowser.Build(parent)
         table.sort(ordered, function(left, right)
             return left.sort < right.sort
         end)
-        ns.Widgets.AppendGroups(data, ordered, "zone:")
+        ns.Widgets.AppendGroups(data, ordered, "zone:", true)
     end
 
     function object:Rebuild()
@@ -213,7 +215,8 @@ ns.RegisterModule({
     id = "books",
     title = L["Library"],
     icon = Constants.icons.books,
-    order = 35,
+    order = 110,
+    section = "Records",
     build = BooksBrowser.Build,
     refresh = function(view)
         view:Refresh()

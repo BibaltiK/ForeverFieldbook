@@ -1,6 +1,6 @@
 local addonName, ns = ...
 
-local DB_VERSION = 4
+local DB_VERSION = 5
 
 local function accountDefaults()
     return {
@@ -14,6 +14,8 @@ local function accountDefaults()
             captureAllPages = true,
             pinSize = 22,
             useTomTom = true,
+            -- Points added to the fonts of each group of texts.
+            fontSizes = { tabs = 0, overview = 0, lists = 0, details = 0, texts = 0 },
         },
         window = {
             point = "CENTER",
@@ -39,6 +41,7 @@ local function accountDefaults()
             compendium = "name_asc",
             compendiumGroup = "none",
             recipesStatus = "all",
+            recipesSort = "name",
             recipesGroup = "profession",
             questsStatus = "all",
             questsSort = "name",
@@ -82,8 +85,10 @@ local function characterDefaults()
         recipesKnown = {},
         recipesLearned = {},
         modeHint = false,
-        -- Members of the current group that were already counted.
+        -- Members of the current group that were already handled, and whether
+        -- the player joined or formed the group on purpose.
         group = {},
+        groupChosen = false,
     }
     return defaults
 end
@@ -180,6 +185,20 @@ function ns.MigrateLegacyBestiary(character, bestiary)
     end
 
     character.bestiary = nil
+end
+
+-- Up to version 4 every recipe of a profession was stored as soon as its window
+-- opened, often under the wrong profession. Only the recipes this character knows
+-- are kept; those of other characters return when they open their professions.
+function ns.MigrateLegacyRecipes(character, recipesDB)
+    local known = character.meta.recipesKnown
+    for recipeID, recipe in pairs(recipesDB.recipes) do
+        if known[recipeID] then
+            recipe.p = nil
+        else
+            recipesDB.recipes[recipeID] = nil
+        end
+    end
 end
 
 function ns.ResetAccountData()
@@ -348,12 +367,17 @@ ns.On("ADDON_LOADED", ns, function(_, loadedAddon)
     ns.db = loadTable("ForeverFieldbookDB", accountDefaults())
     ns.accountItemsDB = loadTable("ForeverFieldbookItemsDB", itemsDefaults())
     ns.sharedDB = loadTable("ForeverFieldbookSharedDB", sharedDefaults())
+    local storedRecipes = _G.ForeverFieldbookRecipesDB
+    local recipesVersion = type(storedRecipes) == "table" and storedRecipes.version or DB_VERSION
     ns.recipesDB = loadTable("ForeverFieldbookRecipesDB", recipesDefaults())
     ns.characterDB = loadTable("ForeverFieldbookCharDB", characterDefaults())
     ns.characterBestiaryDB = loadTable("ForeverFieldbookBestiaryDB", bestiaryDefaults())
     ns.characterItemsDB = loadTable("ForeverFieldbookCharItemsDB", itemsDefaults())
 
     ns.MigrateLegacyBestiary(ns.characterDB, ns.characterBestiaryDB)
+    if recipesVersion < 5 then
+        ns.MigrateLegacyRecipes(ns.characterDB, ns.recipesDB)
+    end
     ns.accountScope = {
         bundle = ns.sharedDB.bundle,
         bestiary = ns.sharedDB.bestiary,

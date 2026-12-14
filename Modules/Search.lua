@@ -241,7 +241,7 @@ ns.RegisterModule({
     id = "search",
     title = L["Search"],
     icon = Constants.icons.search,
-    order = 7,
+    order = 20,
     build = SearchPage.Build,
     refresh = function(view)
         view:Refresh()

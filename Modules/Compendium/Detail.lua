@@ -73,7 +73,7 @@ local function groupByZone(rows, groupKey, compare)
     table.sort(ordered, compare)
 
     local grouped = {}
-    ns.Widgets.AppendGroups(grouped, ordered, "itemsource:" .. groupKey .. ":")
+    ns.Widgets.AppendGroups(grouped, ordered, "itemsource:" .. groupKey .. ":", true)
     return grouped
 end
 
@@ -94,6 +94,7 @@ local function dropRows(itemID)
             target = creatureID,
             text = creatureName(creatureID),
             icon = Constants.icons.bestiary,
+            portrait = creatureID,
         }
         row.chance = ns.Widgets.SetDropChance(row, drops, kills, isQuestItem) or -1
         rows[index] = row
@@ -169,7 +170,8 @@ local function offerRows(offers)
             moduleID = "bestiary",
             target = offer.creatureID,
             text = text,
-            icon = Constants.icons.collection,
+            icon = Constants.icons.vendor,
+            portrait = offer.creatureID,
             value = Vendor.FormatPrice(offer.price),
         }
     end
@@ -265,17 +267,17 @@ function CompendiumDetail.Build(parent)
     iconButton:SetPoint("TOPLEFT", icon)
     iconButton:SetSize(64, 64)
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "")
+    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
     name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, -4)
     name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     name:SetJustifyH("LEFT")
 
-    local status = Theme.CreateMutedText(panel, "")
+    local status = Theme.CreateMutedText(panel, "", "details")
     status:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -6)
     status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     status:SetJustifyH("LEFT")
 
-    local body = Theme.CreateText(panel, "GameFontHighlightSmall", "")
+    local body = Theme.CreateText(panel, "GameFontHighlightSmall", "", "details")
     body:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -18)
     body:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     body:SetJustifyH("LEFT")
