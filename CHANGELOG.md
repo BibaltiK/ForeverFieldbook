@@ -1,5 +1,7 @@
 # Changelog
 
+## v1.60.1-0.5.0 - Unreleased
+
 ## v1.60.1-0.4.0
 
 - The bestiary records the abilities of mobs: spells that hurt or heal, debuffs and buffs,
