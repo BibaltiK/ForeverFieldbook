@@ -4,6 +4,7 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Grouping = ns.Grouping
+local Facets = ns.Widgets.Facets
 local Fishing = ns.Services.Fishing
 
 local FishingBrowser = {}
@@ -55,6 +56,16 @@ function FishingBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
+    local facets = Facets.Create({
+        Facets.Zone("fishingZones", function()
+            return ns.charDB and ns.charDB.fishing or {}
+        end, function(place)
+            return place.mapID
+        end),
+    }, function()
+        object:Rebuild()
+    end)
+
     local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search place or catch..."],
         scope = "fishing",
@@ -64,6 +75,7 @@ function FishingBrowser.Build(parent)
         filterSections = {
             {
                 title = L["Sort"],
+                isSort = true,
                 items = sortDefinitions,
                 getValue = function()
                     return sortMode
@@ -74,6 +86,7 @@ function FishingBrowser.Build(parent)
                 end,
             },
         },
+        facets = facets,
         groupSections = {
             {
                 title = L["Group by"],
@@ -115,7 +128,7 @@ function FishingBrowser.Build(parent)
     local function matchingRows(needle)
         local rows = {}
         for key, place in pairs(ns.charDB and ns.charDB.fishing or {}) do
-            if Fishing.Matches(place, needle) then
+            if facets:Matches(place) and Fishing.Matches(place, needle) then
                 local title = Fishing.Title(place)
                 local zone = ns.Compat.MapName(place.mapID)
                 rows[#rows + 1] = {

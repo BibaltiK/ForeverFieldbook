@@ -3,9 +3,55 @@ local _, ns = ...
 local Widgets = ns.Widgets
 local Theme = ns.UI.Theme
 
+local SUBMENU_HEIGHT = 400
+
+local function addCheckboxes(submenu, section)
+    submenu:SetScrollMode(SUBMENU_HEIGHT)
+    submenu:CreateCheckbox(ns.L["All"], section.isEmpty, section.clear)
+
+    for _, item in ipairs(section.items()) do
+        submenu:CreateCheckbox(item.text, section.isSelected, section.toggle, item.id)
+    end
+end
+
+-- The client's filter dropdown shows a reset button while a filter is active. The
+-- first choice of a section is its default; the sort order is not a filter.
+local function enableReset(dropdown, sections)
+    local function isDefault(section)
+        if section.multiple then
+            return section.isEmpty()
+        end
+
+        return section.isSort or section.getValue() == section.items[1].id
+    end
+
+    dropdown:SetIsDefaultCallback(function()
+        for index = 1, #sections do
+            if not isDefault(sections[index]) then
+                return false
+            end
+        end
+
+        return true
+    end)
+    dropdown:SetDefaultCallback(function()
+        for index = 1, #sections do
+            local section = sections[index]
+            if not isDefault(section) then
+                if section.multiple then
+                    section.clear()
+                else
+                    section.setValue(section.items[1].id)
+                end
+            end
+        end
+    end)
+end
+
 -- WoW-style dropdown built on the client's filter dropdown template. Each
 -- section is a titled group of radio entries: { title, items = { {id, label} },
--- getValue(), setValue(id) }. With `showValue`, the button shows the selected
+-- getValue(), setValue(id) }. Sections with `multiple` come from Widgets.Facets and
+-- open a submenu of check boxes. With `showValue`, the button shows the selected
 -- label of the first section, or the `short` text of the item; otherwise it
 -- shows `text`. Menus higher than `maxHeight` scroll.
 function Widgets.CreateMenuDropdown(parent, options)
@@ -30,6 +76,21 @@ function Widgets.CreateMenuDropdown(parent, options)
         else
             self:SetText(options.text)
         end
+        self:ValidateResetState()
+    end
+
+    local function addRadios(rootDescription, section)
+        rootDescription:CreateTitle(section.title)
+
+        for itemIndex = 1, #section.items do
+            local item = section.items[itemIndex]
+            rootDescription:CreateRadio(ns.L[item.label], function(id)
+                return section.getValue() == id
+            end, function(id)
+                section.setValue(id)
+                dropdown:Sync()
+            end, item.id)
+        end
     end
 
     dropdown:SetupMenu(function(_, rootDescription)
@@ -38,16 +99,10 @@ function Widgets.CreateMenuDropdown(parent, options)
         end
         for sectionIndex = 1, #sections do
             local section = sections[sectionIndex]
-            rootDescription:CreateTitle(section.title)
-
-            for itemIndex = 1, #section.items do
-                local item = section.items[itemIndex]
-                rootDescription:CreateRadio(ns.L[item.label], function(id)
-                    return section.getValue() == id
-                end, function(id)
-                    section.setValue(id)
-                    dropdown:Sync()
-                end, item.id)
+            if section.multiple then
+                addCheckboxes(rootDescription:CreateButton(section.title), section)
+            else
+                addRadios(rootDescription, section)
             end
         end
     end)
@@ -58,7 +113,8 @@ end
 
 -- Search box with a filter dropdown and a grouping dropdown underneath, the
 -- layout of the client's list windows. Returns a frame whose `search`, `filter`
--- and `group` fields are the controls; anchor the list below the frame.
+-- and `group` fields are the controls. The filters of `facets` follow the
+-- `filterSections` in the same menu. Anchor the list below the frame.
 function Widgets.CreateBrowseBar(parent, options)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetHeight(58)
@@ -74,10 +130,18 @@ function Widgets.CreateBrowseBar(parent, options)
     bar.search = search
 
     if options.filterSections then
+        local sections = {}
+        for _, section in ipairs(options.filterSections) do
+            sections[#sections + 1] = section
+        end
+        for _, section in ipairs(options.facets and options.facets.sections or {}) do
+            sections[#sections + 1] = section
+        end
         bar.filter = Widgets.CreateMenuDropdown(bar, {
             text = ns.L["Filter"],
-            sections = options.filterSections,
+            sections = sections,
         })
+        enableReset(bar.filter, sections)
         bar.filter:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)
         bar.filter:SetPoint("RIGHT", bar, "CENTER", -4, 0)
     end

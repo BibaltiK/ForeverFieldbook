@@ -170,7 +170,7 @@ helpers.test("Filters, search and newest ordering use the recorded pages", funct
     helpers.assertEqual(#pages, 1, "single-page filter")
     helpers.assertEqual(pages[1], dialogKey)
 
-    local newest = Books.SortedKeys("newest", {})
+    local newest = Books.SortedKeys("all", {}, "newest")
     helpers.assertEqual(newest[1], gapKey)
     helpers.assertEqual(newest[2], dialogKey)
     helpers.assertEqual(newest[3], fullKey)

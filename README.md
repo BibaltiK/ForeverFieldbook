@@ -23,7 +23,10 @@ entries were added since you last opened it in this session.
 Every list has a search box, a **Filter** dropdown and a **Group by** dropdown in
 the style of the client's list windows. Group headers collapse and expand, the
 **-** / **+** button does so for all groups of a list at once; the
-choice of grouping and filters is saved per account.
+choice of grouping and filters is saved per account. Filters such as zone, creature type,
+rarity, quality, profession or class allow several choices at once: choices within one
+filter widen the list, different filters narrow it. The reset button on the menu clears
+all filters and keeps the sort order.
 
 - **Search** – finds notes, creatures, items, quests, recipes, fishing and gathering places, players, writings and
   collection entries in one list, grouped by tab.

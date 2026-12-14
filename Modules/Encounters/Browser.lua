@@ -4,6 +4,7 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Encounters = ns.Services.Encounters
+local Facets = ns.Widgets.Facets
 local LinkRows = ns.Widgets.LinkRows
 
 local EncountersBrowser = {}
@@ -62,6 +63,16 @@ function EncountersBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
+    local facets = Facets.Create({
+        Facets.Recorded("encountersClasses", L["Class"], function()
+            return ns.charDB and ns.charDB.encounters or {}
+        end, function(entry)
+            return entry.class or "", Encounters.ClassName(entry) or L["Unknown class"], entry.class and 0 or 1
+        end),
+    }, function()
+        object:Rebuild()
+    end)
+
     local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search player or guild..."],
         scope = "encounters",
@@ -82,6 +93,7 @@ function EncountersBrowser.Build(parent)
             },
             {
                 title = L["Sort"],
+                isSort = true,
                 items = sortDefinitions,
                 getValue = function()
                     return sortMode
@@ -92,6 +104,7 @@ function EncountersBrowser.Build(parent)
                 end,
             },
         },
+        facets = facets,
         groupSections = {
             {
                 title = L["Group by"],
@@ -135,7 +148,7 @@ function EncountersBrowser.Build(parent)
         local countedKind = kindID ~= "all" and kindID or nil
         for guid, entry in pairs(ns.charDB and ns.charDB.encounters or {}) do
             local count = Encounters.Count(entry, countedKind)
-            if count > 0 and Encounters.Matches(entry, needle) then
+            if count > 0 and facets:Matches(entry) and Encounters.Matches(entry, needle) then
                 local row = LinkRows.Encounter(guid, "x" .. count)
                 row.subtitle = ns.Util.JoinParts(
                     entry.level and L["Level %s"]:format(entry.level),

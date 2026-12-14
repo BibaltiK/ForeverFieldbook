@@ -250,6 +250,17 @@ function Compat.UnitClassification(unit)
     return classification
 end
 
+-- Returns the id of the creature type, which is the same in every client language.
+function Compat.UnitCreatureType(unit)
+    local _, typeID = UnitCreatureType(unit)
+    return readable(typeID)
+end
+
+function Compat.CreatureTypeName(typeID)
+    local info = C_CreatureInfo.GetCreatureTypeInfo(typeID)
+    return info and readable(info.name)
+end
+
 -- Hostile creatures can be attacked; friendly NPCs and vendors cannot.
 function Compat.IsAttackable(unit)
     return Compat.Boolean(UnitCanAttack("player", unit)) == true

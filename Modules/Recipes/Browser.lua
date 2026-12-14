@@ -4,6 +4,7 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Search = ns.Services.Search
+local Facets = ns.Widgets.Facets
 
 local RecipesBrowser = {}
 ns.Modules.RecipesBrowser = RecipesBrowser
@@ -73,6 +74,16 @@ function RecipesBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
+    local facets = Facets.Create({
+        Facets.Recorded("recipesProfessions", L["Profession"], function()
+            return ns.recipesDB and ns.recipesDB.recipes or {}
+        end, function(recipe)
+            return recipe.p or "", recipe.p or L["Unknown profession"], recipe.p and 0 or 1
+        end),
+    }, function()
+        object:Rebuild()
+    end)
+
     local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search entries..."],
         scope = "recipes",
@@ -96,6 +107,7 @@ function RecipesBrowser.Build(parent)
             },
             {
                 title = L["Sort"],
+                isSort = true,
                 items = sortDefinitions,
                 getValue = function()
                     return sortMode
@@ -109,6 +121,7 @@ function RecipesBrowser.Build(parent)
                 end,
             },
         },
+        facets = facets,
         groupSections = {
             {
                 title = L["Group by"],
@@ -168,6 +181,7 @@ function RecipesBrowser.Build(parent)
             local isKnown = known[recipeID] == true
             if
                 matchesStatus(isKnown, status)
+                and facets:Matches(recipe)
                 and (Search.Matches(name, needle) or Search.Matches(tostring(recipeID), needle))
             then
                 local profession = recipe.p or L["Unknown profession"]
@@ -239,6 +253,7 @@ function RecipesBrowser.Build(parent)
     -- Lists the newest recipes without changing the saved view.
     function object:ShowNewest(enabled)
         local filters = ns.db.filters
+        facets:Suspend(enabled)
         status = enabled and "all" or definitionFor(statusDefinitions, filters.recipesStatus)
         sortMode = enabled and "newest" or definitionFor(sortDefinitions, filters.recipesSort)
         grouping = enabled and "none" or definitionFor(groupDefinitions, filters.recipesGroup)

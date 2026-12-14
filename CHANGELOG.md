@@ -2,6 +2,19 @@
 
 ## v1.60.1-0.4.0 - Unreleased
 
+- The **Filter** menus offer more filters, each with several choices at once: creature
+  type, rarity and zone in the bestiary, quality and origin for items, the zone for
+  quests, resources, fishing places and the library, the profession for recipes and the
+  class for encounters. Zones include "Current zone". Filters combine, are saved, and a
+  button on the menu clears them.
+- The bestiary now records the type of a creature (beast, humanoid, undead, ...) and shows
+  it in the list and the detail view. Creatures recorded earlier are listed as "Type
+  unknown" until you meet them again.
+- Creatures can be grouped by type and rarity and sorted by kills, highest and lowest
+  level. Resources can be grouped by profession.
+- The library sorts by title or by the last read writing, independent of the kind of
+  writing shown.
+
 ## v1.60.1-0.3.0
 
 - The Fieldbook now also loads on Retail (12.1.7). Each client keeps its own records. Players

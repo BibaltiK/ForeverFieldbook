@@ -1,6 +1,7 @@
 local _, ns = ...
 
 local L = ns.L
+local Compat = ns.Compat
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Bestiary = ns.Services.Bestiary
@@ -107,6 +108,10 @@ function BestiaryDetail.RarityText(entry)
     return label and L[label] or nil
 end
 
+function BestiaryDetail.TypeText(entry)
+    return entry.creatureType and Compat.CreatureTypeName(entry.creatureType) or nil
+end
+
 local function addCoins(facts, label, copper)
     if copper then
         facts[#facts + 1] = { label, C_CurrencyInfo.GetCoinTextureString(copper, 12) }
@@ -118,6 +123,10 @@ local function creatureFacts(entry)
         { L["Level"], BestiaryDetail.LevelText(entry) or "?" },
         { L["Rarity"], BestiaryDetail.RarityText(entry) or "?" },
     }
+    local typeName = BestiaryDetail.TypeText(entry)
+    if typeName then
+        facts[#facts + 1] = { L["Type"], typeName }
+    end
     if entry.vendor then
         facts[#facts + 1] = { L["Merchant"], Vendor.ClassName(entry.vendor.class) or L["General merchant"] }
     end

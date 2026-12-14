@@ -5,6 +5,7 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Books = ns.Services.Books
 local Grouping = ns.Grouping
+local Facets = ns.Widgets.Facets
 
 local BooksBrowser = {}
 ns.Modules.BooksBrowser = BooksBrowser
@@ -14,7 +15,11 @@ local filterDefinitions = {
     { id = "books", label = "Books" },
     { id = "pages", label = "Documents" },
     { id = "partial", label = "Partially recorded" },
-    { id = "newest", label = "Newest" },
+}
+
+local sortDefinitions = {
+    { id = "name", label = "A-Z" },
+    { id = "newest", label = "Recently read" },
 }
 
 local groupDefinitions = {
@@ -38,6 +43,7 @@ end
 function BooksBrowser.Build(parent)
     local object = { selectedKey = nil }
     local filter = definitionFor(filterDefinitions, ns.db and ns.db.filters.books).id
+    local sortMode = definitionFor(sortDefinitions, ns.db and ns.db.filters.booksSort).id
     local grouping = definitionFor(groupDefinitions, ns.db and ns.db.filters.booksGroup).id
 
     local listPanel = Theme.CreatePanel(parent)
@@ -49,6 +55,16 @@ function BooksBrowser.Build(parent)
     detail.panel:ClearAllPoints()
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+
+    local facets = Facets.Create({
+        Facets.Zone("booksZones", function()
+            return ns.charDB and ns.charDB.books or {}
+        end, function(entry)
+            return entry.maps
+        end),
+    }, function()
+        object:Rebuild()
+    end)
 
     local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search entries..."],
@@ -67,7 +83,23 @@ function BooksBrowser.Build(parent)
                     object:SetFilter(id)
                 end,
             },
+            {
+                title = L["Sort"],
+                isSort = true,
+                items = sortDefinitions,
+                getValue = function()
+                    return sortMode
+                end,
+                setValue = function(id)
+                    sortMode = id
+                    if ns.db then
+                        ns.db.filters.booksSort = id
+                    end
+                    object:Rebuild()
+                end,
+            },
         },
+        facets = facets,
         groupSections = {
             {
                 title = L["Group by"],
@@ -133,7 +165,7 @@ function BooksBrowser.Build(parent)
         for index = 1, #keyBuffer do
             local key = keyBuffer[index]
             local entry = Books.Get(key)
-            if entry and Books.Matches(entry, needle) then
+            if entry and facets:Matches(entry) and Books.Matches(entry, needle) then
                 local zoneKey, zoneTitle = Grouping.ZoneGroup(entry.maps)
                 local group = groups[zoneKey]
                 if not group then
@@ -154,7 +186,7 @@ function BooksBrowser.Build(parent)
 
     function object:Rebuild()
         local needle = ns.Util.Normalize(search:GetText())
-        Books.SortedKeys(filter, keyBuffer)
+        Books.SortedKeys(filter, keyBuffer, sortMode)
         local data = {}
 
         if grouping == "zone" then
@@ -163,7 +195,7 @@ function BooksBrowser.Build(parent)
             for index = 1, #keyBuffer do
                 local key = keyBuffer[index]
                 local entry = Books.Get(key)
-                if entry and Books.Matches(entry, needle) then
+                if entry and facets:Matches(entry) and Books.Matches(entry, needle) then
                     data[#data + 1] = rowFor(key, entry)
                 end
             end

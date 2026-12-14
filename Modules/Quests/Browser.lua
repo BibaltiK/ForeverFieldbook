@@ -4,6 +4,7 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Grouping = ns.Grouping
+local Facets = ns.Widgets.Facets
 local Quests = ns.Services.Quests
 local Search = ns.Services.Search
 
@@ -74,6 +75,16 @@ function QuestsBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
+    local facets = Facets.Create({
+        Facets.Zone("questsZones", function()
+            return ns.charDB and ns.charDB.quests or {}
+        end, function(quest)
+            return quest.m
+        end),
+    }, function()
+        object:Rebuild()
+    end)
+
     local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search entries..."],
         scope = "quests",
@@ -94,6 +105,7 @@ function QuestsBrowser.Build(parent)
             },
             {
                 title = L["Sort"],
+                isSort = true,
                 items = sortDefinitions,
                 getValue = function()
                     return sortMode
@@ -104,6 +116,7 @@ function QuestsBrowser.Build(parent)
                 end,
             },
         },
+        facets = facets,
         groupSections = {
             {
                 title = L["Group by"],
@@ -149,6 +162,7 @@ function QuestsBrowser.Build(parent)
             local questStatus = Quests.Status(questID)
             if
                 (status == "all" or status == questStatus)
+                and facets:Matches(quest)
                 and (Search.Matches(title, needle) or Search.Matches(tostring(questID), needle))
             then
                 local style = QuestsBrowser.STATUS_STYLES[questStatus] or {}
@@ -226,6 +240,7 @@ function QuestsBrowser.Build(parent)
     -- Lists the newest quests without changing the saved view.
     function object:ShowNewest(enabled)
         local saved = ns.db.filters
+        facets:Suspend(enabled)
         status = enabled and "all" or definitionFor(statusDefinitions, saved.questsStatus)
         sortMode = enabled and "newest" or definitionFor(sortDefinitions, saved.questsSort)
         grouping = enabled and "none" or definitionFor(groupDefinitions, saved.questsGroup)

@@ -4,6 +4,7 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Grouping = ns.Grouping
+local Facets = ns.Widgets.Facets
 local Items = ns.Services.Items
 local QuestItems = ns.Services.QuestItems
 local Search = ns.Services.Search
@@ -65,6 +66,20 @@ local function originOf(itemID)
     return "other"
 end
 
+local function originItems()
+    local items = {}
+    for origin, position in pairs(ORIGIN_ORDER) do
+        items[position] = { id = origin, text = L[ORIGIN_TITLES[origin]] }
+    end
+    return items
+end
+
+-- Returns key, title and position of the item's quality, best first.
+local function qualityOf(entry)
+    local key, title = Grouping.QualityGroup(entry.q)
+    return key, title, entry.q and (10 - entry.q) or 99
+end
+
 function CompendiumBrowser.Build(parent)
     local object = {}
     local sortMode = definitionFor(sortDefinitions, ns.db and ns.db.filters.compendium)
@@ -80,6 +95,17 @@ function CompendiumBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
+    local facets = Facets.Create({
+        Facets.Recorded("compendiumQualities", L["Quality"], function()
+            return ns.itemsDB and ns.itemsDB.items or {}
+        end, qualityOf),
+        Facets.Fixed("compendiumOrigins", L["Origin"], function(_, itemID)
+            return originOf(itemID)
+        end, originItems),
+    }, function()
+        object:Rebuild()
+    end)
+
     local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search entries..."],
         scope = "compendium",
@@ -89,6 +115,7 @@ function CompendiumBrowser.Build(parent)
         filterSections = {
             {
                 title = L["Sort"],
+                isSort = true,
                 items = sortDefinitions,
                 getValue = function()
                     return sortMode
@@ -98,6 +125,7 @@ function CompendiumBrowser.Build(parent)
                 end,
             },
         },
+        facets = facets,
         groupSections = {
             {
                 title = L["Group by"],
@@ -176,8 +204,7 @@ function CompendiumBrowser.Build(parent)
     -- Returns the group key and title for the active grouping.
     local function groupOf(itemID, entry)
         if grouping == "quality" then
-            local key, title = Grouping.QualityGroup(entry.q)
-            return key, title, entry.q and (10 - entry.q) or 99
+            return qualityOf(entry)
         elseif grouping == "origin" then
             local key = originOf(itemID)
             return key, L[ORIGIN_TITLES[key]], ORIGIN_ORDER[key]
@@ -197,7 +224,7 @@ function CompendiumBrowser.Build(parent)
         for index = 1, #idBuffer do
             local itemID = idBuffer[index]
             local entry = Items.Get(itemID)
-            if entry then
+            if entry and facets:Matches(entry, itemID) then
                 local displayName = entry.n or (L["Item #%d"]):format(itemID)
                 if Search.Matches(displayName, needle) or Search.Matches(tostring(itemID), needle) then
                     local row = rowFor(itemID, entry, displayName)
@@ -248,6 +275,7 @@ function CompendiumBrowser.Build(parent)
     -- Lists the newest items without changing the saved view.
     function object:ShowNewest(enabled)
         local filters = ns.db.filters
+        facets:Suspend(enabled)
         sortMode = enabled and "newest" or definitionFor(sortDefinitions, filters.compendium)
         grouping = enabled and "none" or definitionFor(groupDefinitions, filters.compendiumGroup)
     end

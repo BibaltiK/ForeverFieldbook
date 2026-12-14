@@ -2800,6 +2800,183 @@ helpers.test("Font sizes can be set per group of texts", function()
     row:Hide()
 end)
 
+helpers.test("Bestiary filters and groups by type, rarity and zone", function()
+    local mobs, filters = ns.bestiaryDB.mobs, ns.db.filters
+    local previousKind, previousGroup = filters.bestiary, filters.bestiaryGroup
+    filters.bestiary, filters.bestiaryGroup = "mob", "none"
+    mock.mapNames[2] = "Westfall"
+    mobs[9101] = { name = "Wolf", creatureType = 1, classification = "elite", kills = 2, maps = { [1] = true } }
+    mobs[9102] = { name = "Bandit", creatureType = 7, levelMin = 9, levelMax = 9, maps = { [1] = true, [2] = true } }
+    mobs[9103] = { name = "Totem", creatureType = 11, classification = "minus", levelMax = 3, maps = {} }
+    mobs[9104] = { name = "Alt", kills = 5, levelMin = 2, levelMax = 2, maps = { [2] = true } }
+
+    local view = ns.Modules.BestiaryBrowser.Build(CreateFrame("Frame", nil, frame))
+    view:Refresh()
+    local function shown()
+        local names = {}
+        for _, row in ipairs(view.scroll.data) do
+            if row.creatureID and row.creatureID >= 9101 and row.creatureID <= 9104 then
+                names[#names + 1] = row.text
+            end
+        end
+        return table.concat(names, ",")
+    end
+    local function toggle(title, id)
+        local item, dropdown = mock.MenuItem(title, id)
+        item.setSelected(id)
+        return dropdown, item
+    end
+
+    local dropdown, item = toggle("Art", 1)
+    helpers.assertEqual(item.text, "Wildtier", "localized type")
+    helpers.assertTrue(item.isSelected(1), "checked")
+    helpers.assertFalse(dropdown.__isDefault(), "reset is offered")
+    helpers.assertEqual(shown(), "Wolf", "one type")
+    toggle("Art", 7)
+    helpers.assertEqual(shown(), "Bandit,Wolf", "two types")
+    toggle("Zone", "Westfall")
+    helpers.assertEqual(shown(), "Bandit", "filters combine")
+    dropdown.__resetFilters()
+    helpers.assertTrue(dropdown.__isDefault(), "no filter left")
+    helpers.assertEqual(shown(), "Alt,Bandit,Totem,Wolf", "all after the reset")
+
+    toggle("Art", "other")
+    toggle("Art", "unknown")
+    helpers.assertEqual(shown(), "Alt,Totem", "other and unknown types")
+    toggle("Art", nil)
+    toggle("Seltenheit", "normal")
+    helpers.assertEqual(shown(), "Totem", "minor creatures are normal ones")
+    toggle("Seltenheit", nil)
+    toggle("Zone", "@current")
+    helpers.assertEqual(shown(), "Bandit,Wolf", "current zone")
+    toggle("Zone", nil)
+    toggle("Zone", "none")
+    helpers.assertEqual(shown(), "Totem", "without a zone")
+
+    view:ShowNewest(true)
+    view:Refresh()
+    helpers.assertEqual(#shown(), #"Alt,Bandit,Totem,Wolf", "the newest list ignores filters")
+    helpers.assertTrue(filters.bestiaryZones.none, "and keeps them")
+    view:ShowNewest(false)
+    view:Refresh()
+    helpers.assertEqual(shown(), "Totem", "saved filters return")
+    toggle("Zone", nil)
+
+    toggle("Sortieren", "level_asc")
+    helpers.assertEqual(shown(), "Alt,Bandit,Totem,Wolf", "lowest level first, unknown last")
+    toggle("Sortieren", "kills")
+    helpers.assertEqual(shown(), "Alt,Wolf,Bandit,Totem", "most kills first")
+    toggle("Sortieren", "name")
+
+    for _, case in ipairs({ { "type", 1, "Wildtier" }, { "rank", "elite", "Elite" } }) do
+        toggle("Gruppieren nach", case[1])
+        local title
+        for _, row in ipairs(view.scroll.data) do
+            if row.groupKey == case[1] .. ":" .. case[2] then
+                title = row.text
+            end
+        end
+        helpers.assertEqual(title, case[3], "group header")
+        local last = view.scroll.data.groupKeys
+        helpers.assertEqual(last[#last], case[1] .. ":unknown", "unknown comes last")
+    end
+
+    for creatureID = 9101, 9104 do
+        mobs[creatureID] = nil
+    end
+    mock.mapNames[2] = nil
+    filters.bestiary, filters.bestiaryGroup = previousKind, previousGroup
+    ns.DataChanged()
+end)
+
+helpers.test("A sighting records the creature type", function()
+    ns.Services.Bestiary.Record("target")
+    local typed
+    for _, store in pairs({ ns.bestiaryDB.mobs, ns.bestiaryDB.npcs }) do
+        for _, entry in pairs(store) do
+            typed = typed or entry.creatureType
+        end
+    end
+    helpers.assertEqual(typed, 1, "type id")
+end)
+
+helpers.test("Every list filters by its own choices", function()
+    local data = ns.charDB
+    local saved = { data.quests, data.fishing, data.gathering, data.encounters, data.books }
+    local savedItems, savedRecipes = ns.itemsDB.items, ns.recipesDB.recipes
+    mock.mapNames[2] = "Westfall"
+    data.quests = {
+        [1] = { n = "A", turnins = 0, m = 1, s = 1 },
+        [2] = { n = "B", turnins = 0, m = 2, s = 1 },
+        [3] = { n = "C", turnins = 0, s = 1 },
+    }
+    data.fishing = {
+        a = { mapID = 1, subzone = "", catches = 1, firstSeen = 1 },
+        b = { mapID = 2, subzone = "", catches = 1, firstSeen = 1 },
+    }
+    data.gathering = {
+        a = { mapID = 1, subzone = "", gathers = 1, firstSeen = 1, sources = { x = { kind = "mining", count = 1 } } },
+        b = { mapID = 2, subzone = "", gathers = 1, firstSeen = 1, sources = { x = { kind = "herbalism", count = 1 } } },
+    }
+    data.books = {
+        a = { title = "A", pages = { "x" }, maps = { [1] = true }, lastRead = 1 },
+        b = { title = "B", pages = { "x" }, maps = { [2] = true }, lastRead = 2 },
+    }
+    ns.itemsDB.items = { [1] = { n = "A", q = 1 }, [2] = { n = "B", q = 4 }, [3] = { n = "C" } }
+    ns.recipesDB.recipes = { [1] = { n = "A", p = "Kochkunst" }, [2] = { n = "B" } }
+    ns.DataChanged()
+
+    local function check(module, title, id, total)
+        local view = ns.Modules[module].Build(CreateFrame("Frame", nil, frame))
+        view:Refresh()
+        local function count()
+            local rows = 0
+            for _, row in ipairs(view.scroll.data) do
+                rows = rows + (row.header and 0 or 1)
+            end
+            return rows
+        end
+        helpers.assertEqual(count(), total, module .. " unfiltered")
+        local item, dropdown = mock.MenuItem(title, id)
+        item.setSelected(id)
+        helpers.assertEqual(count(), 1, module .. " filtered by " .. title)
+        dropdown.__resetFilters()
+        helpers.assertEqual(count(), total, module .. " reset")
+        return view
+    end
+
+    check("QuestsBrowser", "Zone", "Westfall", 3)
+    check("QuestsBrowser", "Zone", "none", 3)
+    check("FishingBrowser", "Zone", "Westfall", 2)
+    local resources = check("GatheringBrowser", "Zone", "Westfall", 2)
+    mock.MenuItem("Gruppieren nach", "profession").setSelected("profession")
+    helpers.assertEqual(resources.scroll.data[1].text, "Bergbau", "resources by profession")
+    mock.MenuItem("Gruppieren nach", "zone").setSelected("zone")
+    local library = check("BooksBrowser", "Zone", "Westfall", 2)
+    mock.MenuItem("Sortieren", "newest").setSelected("newest")
+    helpers.assertEqual(library.scroll.data[1].text, "B", "last read writing first")
+    mock.MenuItem("Sortieren", "name").setSelected("name")
+    check("CompendiumBrowser", "Qualität", "4", 3)
+    check("RecipesBrowser", "Beruf", "Kochkunst", 2)
+
+    data.encounters = {
+        a = { name = "A", class = "MAGE", lastSeen = 1 },
+        b = { name = "B", lastSeen = 1 },
+    }
+    for _, entry in pairs(data.encounters) do
+        entry.counts = {}
+        for _, kind in ipairs(ns.Services.Encounters.kinds) do
+            entry.counts[kind.id] = 1
+        end
+    end
+    check("EncountersBrowser", "Klasse", "MAGE", 2)
+
+    data.quests, data.fishing, data.gathering, data.encounters, data.books = unpack(saved)
+    ns.itemsDB.items, ns.recipesDB.recipes = savedItems, savedRecipes
+    mock.mapNames[2] = nil
+    ns.DataChanged()
+end)
+
 helpers.test("The book closes and flushes pending note edits", function()
     ns.UI.Book:Close()
     helpers.assertFalse(ns.UI.Book:IsOpen())

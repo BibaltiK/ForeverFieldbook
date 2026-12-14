@@ -7,6 +7,7 @@ local Bestiary = ns.Services.Bestiary
 local Search = ns.Services.Search
 local Vendor = ns.Services.Vendor
 local Grouping = ns.Grouping
+local Facets = ns.Widgets.Facets
 local BestiaryDetail = ns.Modules.BestiaryDetail
 
 local BestiaryBrowser = {}
@@ -31,12 +32,17 @@ local sortDefinitions = {
     { id = "newest", label = "Newest" },
     { id = "average_money", label = "Average money per kill" },
     { id = "total_value", label = "Total value per kill" },
+    { id = "kills", label = "Most kills" },
+    { id = "level_desc", label = "Highest level" },
+    { id = "level_asc", label = "Lowest level" },
 }
 
 local groupDefinitions = {
     { id = "none", label = "No grouping" },
     { id = "zone", label = "Zone" },
     { id = "level", label = "Level" },
+    { id = "type", label = "Type" },
+    { id = "rank", label = "Rarity" },
 }
 
 local LIST_WIDTH = 380
@@ -66,13 +72,48 @@ local function matchesStatus(entry, status)
     return true
 end
 
--- Group order: named groups alphabetically (levels numerically), unknown last.
+local rankOrder = {}
+for index = 1, #Bestiary.ranks do
+    rankOrder[Bestiary.ranks[index]] = index
+end
+
+local function rankTitle(key)
+    return BestiaryDetail.RarityText({ classification = key }) or L["Rarity unknown"]
+end
+
+local function typeItems()
+    local items = {}
+    for _, typeID in ipairs(Bestiary.typeIDs) do
+        local name = ns.Compat.CreatureTypeName(typeID)
+        if name then
+            items[#items + 1] = { id = typeID, text = name }
+        end
+    end
+    items[#items + 1] = { id = "other", text = Bestiary.TypeTitle("other") }
+    items[#items + 1] = { id = "unknown", text = Bestiary.TypeTitle("unknown") }
+    return items
+end
+
+local function rankItems()
+    local items = {}
+    for index, rank in ipairs(Bestiary.ranks) do
+        items[index] = { id = rank, text = rankTitle(rank) }
+    end
+    return items
+end
+
+-- Group order: named groups alphabetically (levels and ranks by value), the
+-- remaining types after them, unknown last.
 local function groupSortKey(mode, key, title)
     if key == "none" or key == "unknown" then
         return "~" .. title
     end
 
-    if mode == "level" then
+    if key == "other" then
+        return "}" .. title
+    elseif mode == "rank" then
+        return tostring(rankOrder[key])
+    elseif mode == "level" then
         return ("%04d"):format(tonumber(key) or 0)
     end
 
@@ -95,6 +136,18 @@ function BestiaryBrowser.Build(parent)
     detail.panel:ClearAllPoints()
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+
+    local facets = Facets.Create({
+        Facets.Fixed("bestiaryTypes", L["Type"], Bestiary.TypeKey, typeItems),
+        Facets.Fixed("bestiaryRanks", L["Rarity"], Bestiary.RankKey, rankItems),
+        Facets.Zone("bestiaryZones", function()
+            return Bestiary.All(definitionFor(kindDefinitions, filter, 1).store)
+        end, function(entry)
+            return entry.maps
+        end),
+    }, function()
+        object:Rebuild()
+    end)
 
     local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search entries..."],
@@ -119,6 +172,7 @@ function BestiaryBrowser.Build(parent)
             },
             {
                 title = L["Sort"],
+                isSort = true,
                 items = sortDefinitions,
                 getValue = function()
                     return sortMode
@@ -132,6 +186,7 @@ function BestiaryBrowser.Build(parent)
                 end,
             },
         },
+        facets = facets,
         groupSections = {
             {
                 title = L["Group by"],
@@ -223,6 +278,7 @@ function BestiaryBrowser.Build(parent)
             levelMin = entry.levelMin,
             levelMax = entry.levelMax,
             classification = entry.classification,
+            creatureType = entry.creatureType,
         }
     end
 
@@ -240,9 +296,9 @@ function BestiaryBrowser.Build(parent)
         end
 
         local level = BestiaryDetail.LevelText(entry)
-        local description = BestiaryDetail.RarityText(entry)
+        local description, typeName = BestiaryDetail.RarityText(entry), BestiaryDetail.TypeText(entry)
         if definition.id == "vendor" then
-            description = Vendor.ClassName(entry.vendor.class) or L["General merchant"]
+            description, typeName = Vendor.ClassName(entry.vendor.class) or L["General merchant"], nil
         end
 
         return {
@@ -250,12 +306,16 @@ function BestiaryBrowser.Build(parent)
             creatureID = creatureID,
             entry = detailEntry(definition.store, creatureID, entry),
             text = displayName,
-            subtitle = ns.Util.JoinParts(level and L["Level %s"]:format(level), description),
+            subtitle = ns.Util.JoinParts(level and L["Level %s"]:format(level), description, typeName),
             icon = definition.icon,
             portrait = creatureID,
             borderColor = Constants.rarityColors[entry.classification],
             value = value,
         }
+    end
+
+    local function matchesFilters(entry)
+        return matchesStatus(entry, status) and facets:Matches(entry)
     end
 
     -- Merchants are always grouped by their merchant type.
@@ -267,7 +327,7 @@ function BestiaryBrowser.Build(parent)
         for index = 1, #idBuffer do
             local creatureID = idBuffer[index]
             local entry = Bestiary.Get(definition.store, creatureID)
-            if entry and entry.vendor and matchesStatus(entry, status) then
+            if entry and entry.vendor and matchesFilters(entry) then
                 local displayName = entry.name or (L["Unknown creature #%d"]):format(creatureID)
                 if Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle) then
                     local groupName = Vendor.ClassName(entry.vendor.class) or L["General merchant"]
@@ -295,6 +355,12 @@ function BestiaryBrowser.Build(parent)
             return Grouping.ZoneGroup(entry.maps)
         elseif grouping == "level" then
             return Grouping.LevelGroup(entry.levelMin, entry.levelMax)
+        elseif grouping == "type" then
+            local key = Bestiary.TypeKey(entry)
+            return key, Bestiary.TypeTitle(key)
+        elseif grouping == "rank" then
+            local key = Bestiary.RankKey(entry)
+            return key, rankTitle(key)
         end
 
         return nil
@@ -308,7 +374,7 @@ function BestiaryBrowser.Build(parent)
         for index = 1, #idBuffer do
             local creatureID = idBuffer[index]
             local entry = Bestiary.Get(definition.store, creatureID)
-            if entry and matchesStatus(entry, status) then
+            if entry and matchesFilters(entry) then
                 local displayName = entry.name or (L["Unknown creature #%d"]):format(creatureID)
                 if Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle) then
                     local key, title = groupOf(entry)
@@ -335,7 +401,7 @@ function BestiaryBrowser.Build(parent)
         for index = 1, #idBuffer do
             local creatureID = idBuffer[index]
             local entry = Bestiary.Get(definition.store, creatureID)
-            if entry and matchesStatus(entry, status) then
+            if entry and matchesFilters(entry) then
                 local displayName = entry.name or (L["Unknown creature #%d"]):format(creatureID)
                 if Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle) then
                     data[#data + 1] = creatureRow(definition, creatureID, entry, displayName)
@@ -390,6 +456,7 @@ function BestiaryBrowser.Build(parent)
         else
             filter = filters.bestiary
         end
+        facets:Suspend(enabled)
         status = enabled and "all" or filters.bestiaryStatus
         sortMode = enabled and "newest" or definitionFor(sortDefinitions, filters.bestiarySort, 1).id
         grouping = enabled and "none" or filters.bestiaryGroup

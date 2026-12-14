@@ -4,6 +4,7 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Grouping = ns.Grouping
+local Facets = ns.Widgets.Facets
 local Gathering = ns.Services.Gathering
 
 local GatheringBrowser = {}
@@ -19,12 +20,15 @@ local sortDefinitions = {
 
 local groupDefinitions = {
     { id = "zone", label = "Zone" },
+    { id = "profession", label = "Profession" },
     { id = "none", label = "No grouping" },
 }
 
 local kindDefinitions = { { id = "all", label = "All" } }
+local professionTitles = {}
 for _, kind in ipairs(Gathering.kinds) do
     kindDefinitions[#kindDefinitions + 1] = kind
+    professionTitles[kind.id] = L[kind.label]
 end
 
 local function definitionFor(list, id)
@@ -61,6 +65,16 @@ function GatheringBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
+    local facets = Facets.Create({
+        Facets.Zone("gatheringZones", function()
+            return ns.charDB and ns.charDB.gathering or {}
+        end, function(place)
+            return place.mapID
+        end),
+    }, function()
+        object:Rebuild()
+    end)
+
     local bar = ns.Widgets.CreateBrowseBar(listPanel, {
         placeholder = L["Search place or resource..."],
         scope = "gathering",
@@ -81,6 +95,7 @@ function GatheringBrowser.Build(parent)
             },
             {
                 title = L["Sort"],
+                isSort = true,
                 items = sortDefinitions,
                 getValue = function()
                     return sortMode
@@ -91,6 +106,7 @@ function GatheringBrowser.Build(parent)
                 end,
             },
         },
+        facets = facets,
         groupSections = {
             {
                 title = L["Group by"],
@@ -129,7 +145,7 @@ function GatheringBrowser.Build(parent)
     scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
-    -- The professions used at a place and the icon of the most frequent one.
+    -- The professions used at a place and the most frequent one, or the filtered one.
     local function describe(place)
         local names = {}
         local topID, topCount = nil, 0
@@ -143,18 +159,17 @@ function GatheringBrowser.Build(parent)
             end
         end
 
-        local iconKind = kindID ~= "all" and kindID or topID
-        return table.concat(names, ", "), iconKind and Constants.pins[iconKind].icon or Constants.icons.gathering
+        return table.concat(names, ", "), kindID ~= "all" and kindID or topID
     end
 
     local function matchingRows(needle)
         local rows = {}
         for key, place in pairs(ns.charDB and ns.charDB.gathering or {}) do
             local count = Gathering.Count(place, kindID)
-            if count > 0 and Gathering.Matches(place, needle) then
+            if count > 0 and facets:Matches(place) and Gathering.Matches(place, needle) then
                 local title = Gathering.Title(place)
                 local zone = ns.Compat.MapName(place.mapID)
-                local professions, icon = describe(place)
+                local professions, mainKind = describe(place)
                 local source = Gathering.MainSource(place, kindID)
                 rows[#rows + 1] = {
                     key = "gathering:" .. key,
@@ -162,7 +177,8 @@ function GatheringBrowser.Build(parent)
                     place = place,
                     text = title,
                     subtitle = ns.Util.JoinParts(zone ~= title and zone, professions),
-                    icon = icon,
+                    icon = mainKind and Constants.pins[mainKind].icon or Constants.icons.gathering,
+                    mainKind = mainKind,
                     mapSpot = source and ns.Services.Locations.First(source),
                     borderColor = source and Constants.pins[source.kind].color,
                     count = count,
@@ -186,14 +202,25 @@ function GatheringBrowser.Build(parent)
         return rows
     end
 
-    local function groupByZone(rows)
+    -- A place with several professions is listed under its most frequent one.
+    local function groupOf(row)
+        if grouping == "profession" then
+            local title = professionTitles[row.mainKind]
+            return row.mainKind, title, title
+        end
+
+        local key, title = Grouping.ZoneGroup({ [row.place.mapID] = true })
+        return key, title, key == "none" and "~" or title
+    end
+
+    local function groupRows(rows)
         local groups = {}
         local ordered = {}
         for index = 1, #rows do
-            local key, title = Grouping.ZoneGroup({ [rows[index].place.mapID] = true })
+            local key, title, order = groupOf(rows[index])
             local group = groups[key]
             if not group then
-                group = { key = key, title = title, sort = key == "none" and "~" or title, rows = {} }
+                group = { key = key, title = title, sort = order, rows = {} }
                 groups[key] = group
                 ordered[#ordered + 1] = group
             end
@@ -205,14 +232,14 @@ function GatheringBrowser.Build(parent)
         end)
 
         local data = {}
-        ns.Widgets.AppendGroups(data, ordered, "gathering:zone:", true)
+        ns.Widgets.AppendGroups(data, ordered, "gathering:" .. grouping .. ":", true)
         return data
     end
 
     function object:Rebuild()
         local data = matchingRows(ns.Util.Normalize(bar.search:GetText()))
-        if grouping == "zone" then
-            data = groupByZone(data)
+        if grouping ~= "none" then
+            data = groupRows(data)
         end
 
         if self.selectedKey and not Gathering.Get(self.selectedKey) then

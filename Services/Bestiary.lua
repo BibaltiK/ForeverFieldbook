@@ -70,7 +70,7 @@ local function countSighting(guid)
     return true
 end
 
-local function applySighting(entry, name, mapID, level, classification, counted, now, who)
+local function applySighting(entry, name, mapID, level, classification, creatureType, counted, now, who)
     entry.lastSeen = now
     entry.lastSeenBy = who
     if counted then
@@ -95,6 +95,7 @@ local function applySighting(entry, name, mapID, level, classification, counted,
     end
 
     entry.classification = classification or entry.classification
+    entry.creatureType = creatureType or entry.creatureType
 end
 
 -- Writes the sighting into every scope. Chat and debug output follow the
@@ -123,6 +124,7 @@ function Bestiary.Record(unit)
     local mapID = ns.Compat.CurrentMapID()
     local level = ns.Compat.UnitLevel(unit)
     local classification = ns.Compat.UnitClassification(unit)
+    local creatureType = ns.Compat.UnitCreatureType(unit)
     local counted = countSighting(guid)
     local now = time()
     local who = ns.Compat.PlayerFullName()
@@ -130,7 +132,7 @@ function Bestiary.Record(unit)
     for _, scope in ipairs(ns.recordScopes) do
         local entry = ensure(scope.bestiary, creatureID, attackable)
         local isNew = entry.sightings == 0
-        applySighting(entry, name, mapID, level, classification, counted, now, who)
+        applySighting(entry, name, mapID, level, classification, creatureType, counted, now, who)
 
         if scope.character then
             local displayName = entry.name or ns.L["Unknown creature #%d"]:format(creatureID)
@@ -338,6 +340,50 @@ function Bestiary.ForgetAll()
     ns.DataChanged()
 end
 
+-- The creature types the list can be filtered and grouped by. Totems, gas clouds,
+-- pets and creatures without a type count as "other".
+Bestiary.typeIDs = { 1, 7, 2, 3, 4, 5, 6, 9, 8, 15 }
+
+local listedTypes = {}
+for index = 1, #Bestiary.typeIDs do
+    listedTypes[Bestiary.typeIDs[index]] = true
+end
+
+-- A type id of `typeIDs`, "other", or "unknown" for creatures that were last seen
+-- before their type was recorded.
+function Bestiary.TypeKey(entry)
+    local typeID = entry.creatureType
+    if not typeID then
+        return "unknown"
+    end
+
+    return listedTypes[typeID] and typeID or "other"
+end
+
+function Bestiary.TypeTitle(key)
+    if key == "unknown" then
+        return ns.L["Type unknown"]
+    end
+
+    return key ~= "other" and ns.Compat.CreatureTypeName(key) or ns.L["Other"]
+end
+
+Bestiary.ranks = { "normal", "elite", "rare", "rareelite", "worldboss" }
+
+local listedRanks = {}
+for index = 1, #Bestiary.ranks do
+    listedRanks[Bestiary.ranks[index]] = true
+end
+
+-- Trivial and minor creatures count as normal ones.
+function Bestiary.RankKey(entry)
+    if not entry.classification then
+        return "unknown"
+    end
+
+    return listedRanks[entry.classification] and entry.classification or "normal"
+end
+
 -- Values per kill the list can be sorted by.
 Bestiary.valueOf = {
     average_money = Bestiary.AverageMoney,
@@ -348,8 +394,23 @@ local function firstSeenAt(entry)
     return entry.firstSeen
 end
 
--- `mode` is "name" (default), "newest" or a key of `valueOf`: highest first,
--- creatures without a value last.
+local sortValueOf = {
+    newest = firstSeenAt,
+    average_money = Bestiary.AverageMoney,
+    total_value = Bestiary.TotalValue,
+    kills = function(entry)
+        return entry.kills
+    end,
+    level_desc = function(entry)
+        return entry.levelMax
+    end,
+    level_asc = function(entry)
+        return entry.levelMin and -entry.levelMin
+    end,
+}
+
+-- `mode` is "name" (default) or a key of `sortValueOf`: highest first, creatures
+-- without a value last.
 function Bestiary.SortedIDs(kind, out, mode)
     wipe(out)
 
@@ -362,12 +423,12 @@ function Bestiary.SortedIDs(kind, out, mode)
         out[#out + 1] = creatureID
     end
 
-    local valueOf = mode == "newest" and firstSeenAt or Bestiary.valueOf[mode]
+    local valueOf = sortValueOf[mode]
     table.sort(out, function(left, right)
         local leftEntry, rightEntry = store[left], store[right]
         if valueOf then
-            local leftValue = valueOf(leftEntry) or -1
-            local rightValue = valueOf(rightEntry) or -1
+            local leftValue = valueOf(leftEntry) or -math.huge
+            local rightValue = valueOf(rightEntry) or -math.huge
             if leftValue ~= rightValue then
                 return leftValue > rightValue
             end

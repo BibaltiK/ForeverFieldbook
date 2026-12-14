@@ -376,6 +376,16 @@ end
 
 function Widget:GenerateMenu() end
 
+function Widget:SetIsDefaultCallback(callback)
+    self.__isDefault = callback
+end
+
+function Widget:SetDefaultCallback(callback)
+    self.__resetFilters = callback
+end
+
+function Widget:ValidateResetState() end
+
 function Widget:SetWordWrap() end
 
 function Widget:SetTextColor() end
@@ -509,30 +519,40 @@ function mock.FindCheckBoxByText(frame, text)
     end)
 end
 
--- Runs the newest menu that has a section with this title and returns the radio
--- entry for `data`, so tests can select menu items without opening the dropdown.
+-- Runs the newest menu that has a section or submenu with this title and returns
+-- its radio entry or check box for `data`, so tests can select menu items without opening the dropdown.
 function mock.MenuItem(title, data)
     for index = #mock.frames, 1, -1 do
         local widget = mock.frames[index]
         local generator = rawget(widget, "__menuGenerator")
         if generator then
-            local titles = {}
             local items = {}
-            local root = {}
-            function root:SetScrollMode() end
-            function root:CreateTitle(text)
-                titles[text] = true
-            end
-            function root:CreateRadio(text, isSelected, setSelected, id)
-                items[#items + 1] = { text = text, isSelected = isSelected, setSelected = setSelected, data = id }
+            local function newMenu(section)
+                local menu = {}
+                function menu:SetScrollMode() end
+                function menu:CreateTitle(text)
+                    section = text
+                end
+                function menu:CreateButton(text)
+                    return newMenu(text)
+                end
+                function menu:CreateRadio(text, isSelected, setSelected, id)
+                    items[#items + 1] = {
+                        section = section,
+                        text = text,
+                        isSelected = isSelected,
+                        setSelected = setSelected,
+                        data = id,
+                    }
+                end
+                menu.CreateCheckbox = menu.CreateRadio
+                return menu
             end
 
-            generator(widget, root)
-            if titles[title] then
-                for itemIndex = 1, #items do
-                    if items[itemIndex].data == data then
-                        return items[itemIndex], widget
-                    end
+            generator(widget, newMenu())
+            for itemIndex = 1, #items do
+                if items[itemIndex].section == title and items[itemIndex].data == data then
+                    return items[itemIndex], widget
                 end
             end
         end
@@ -794,6 +814,10 @@ function mock.Install()
         return "elite"
     end
 
+    _G.UnitCreatureType = function()
+        return "Wildtier", 1
+    end
+
     _G.UnitExists = function()
         return true
     end
@@ -915,6 +939,10 @@ function mock.Install()
     _G.C_CreatureInfo = {
         GetCreatureID = function(guid)
             return tonumber(guid:match("%-(%d+)%-%d+$"))
+        end,
+        GetCreatureTypeInfo = function(typeID)
+            local name = ({ [1] = "Wildtier", [7] = "Humanoid", [11] = "Totem" })[typeID]
+            return name and { id = typeID, name = name }
         end,
     }
 

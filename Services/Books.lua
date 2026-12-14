@@ -195,7 +195,8 @@ local function matchesFilter(entry, filter)
     return true
 end
 
-function Books.SortedKeys(filter, out)
+-- `sortMode` is "name" (default) or "newest", the last read writing first.
+function Books.SortedKeys(filter, out, sortMode)
     out = out or {}
     wipe(out)
 
@@ -210,7 +211,7 @@ function Books.SortedKeys(filter, out)
         end
     end
 
-    if filter == "newest" then
+    if sortMode == "newest" then
         table.sort(out, function(left, right)
             local leftEntry, rightEntry = books[left], books[right]
             local leftRead = (leftEntry and leftEntry.lastRead) or 0
