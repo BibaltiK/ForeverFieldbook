@@ -836,7 +836,29 @@ function mock.Install()
         end,
     }
 
+    mock.isFishing = false
+    _G.IsFishingLoot = function()
+        return mock.isFishing
+    end
+    mock.subZone = ""
+    _G.GetSubZoneText = function()
+        return mock.subZone
+    end
+    -- Only herbalism, cooking and, when set, fishing are learned.
+    _G.GetProfessions = function()
+        return 1, nil, nil, mock.fishingSkill and 4 or nil, 5
+    end
+    _G.GetProfessionInfo = function(index)
+        if index == 4 then
+            return "Angeln", 136245, mock.fishingSkill, 150, 1, 0, 356, 5
+        end
+        return "Beruf " .. index, 136245, 1, 75, 1, 0, 180 + index, 0
+    end
+
     _G.C_TradeSkillUI = {
+        GetProfessionSkillLineID = function()
+            return 356
+        end,
         GetBaseProfessionInfo = function()
             return { professionName = "Kräuterkunde" }
         end,
@@ -968,6 +990,7 @@ function mock.Install()
     }
 
     _G.Enum = {
+        Profession = { Fishing = 10 },
         LootSlotType = { None = 0, Item = 1, Money = 2, Currency = 3 },
         ItemClass = { Questitem = 12 },
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },

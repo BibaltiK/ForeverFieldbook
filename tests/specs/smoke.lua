@@ -1655,6 +1655,93 @@ helpers.test("Secret values are filtered by the compat layer", function()
     _G.issecretvalue = originalSecret
 end)
 
+helpers.test("Fishing records places with catch chances and links them everywhere", function()
+    local function fish(castID, ...)
+        local slots = {}
+        for index = 1, select("#", ...) do
+            local itemID = select(index, ...)
+            slots[index] = {
+                link = "|Hitem:" .. itemID .. "|h[Fisch " .. itemID .. "]|h",
+                name = "Fisch " .. itemID,
+                quality = 1,
+                sources = { "GameObject-0-1-0-0-35591-" .. castID, 1 },
+            }
+        end
+        mock.SetLoot(slots)
+        mock.Fire("LOOT_OPENED")
+        mock.RunTimers()
+    end
+
+    local position = mock.playerPosition
+    mock.playerPosition = { 0.25, 0.5 }
+    ns.Services.Loot.RememberObject("Schwimmer")
+    fish("00A0", 6100)
+    helpers.assertEqual(next(ns.charDB.fishing), nil, "other objects are no catch")
+
+    mock.isFishing = true
+    mock.subZone = "Kristallsee"
+    fish("00A1", 6101)
+    helpers.assertEqual(ns.Services.Fishing.Get("1:Kristallsee").skillMin, nil, "fishing not learned")
+    mock.fishingSkill = 40
+    mock.Fire("LOOT_CLOSED")
+    fish("00A2", 6101, 6102, 6101)
+    fish("00A2", 6101, 6102, 6101)
+    mock.fishingSkill = 45
+    mock.Fire("LOOT_CLOSED")
+    fish("00A2", 6101)
+    mock.subZone = ""
+    fish("00A4", 6102)
+    mock.Fire("LOOT_CLOSED")
+    mock.RunTimers()
+    mock.isFishing = false
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local place = scope.bundle.fishing["1:Kristallsee"]
+        helpers.assertEqual(place.catches, 3, "a window counts once, casts into the same school each")
+        helpers.assertEqual(place.loot, "6101:3,6102:1", "an item counts once per catch")
+        helpers.assertEqual(place.skillMin .. "-" .. place.skillMax, "40-45", "skill range")
+        helpers.assertEqual(place.spots, "1:250:500", "place on the map")
+    end
+    helpers.assertEqual(ns.Services.Fishing.Title(ns.Services.Fishing.Get("1:")), "Elwynn Forest", "zone as title")
+    helpers.assertEqual(ns.itemsDB.items[6100].o, "Schwimmer", "gathered items keep their source")
+    helpers.assertEqual(ns.itemsDB.items[6101].o, nil, "the bobber is no source")
+
+    ns.UI.Book:Open("fishing")
+    ns.UI.Book:Select("fishing", "1:Kristallsee")
+    helpers.assertTrue(selected("fishing:1:Kristallsee"), "place selected")
+
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.FishingBrowser.Build(host)
+    view:Reveal("1:Kristallsee")
+    local row = rowIn(view.detail.links, "item:6102")
+    helpers.assertEqual(row.value, "33.3%", "catch chance")
+    helpers.assertTrue(row.note:find("In 1 von 3 Fängen", 1, true) ~= nil, "sample")
+    helpers.assertEqual(view.detail.facts.rows[6].value:GetText(), "45 / 150 (+5)", "own skill")
+    view.search:SetText("kristall")
+    view:Rebuild()
+    helpers.assertEqual(#view.scroll.data, 2, "zone header and one place")
+    view.search:SetText("")
+
+    local item = ns.Modules.CompendiumDetail.Build(host)
+    item:SetEntry({ id = 6102, name = "Fisch 6102", found = 2 })
+    helpers.assertEqual(rowIn(item.sources, "fishing:1:").value, "100.0%", "best place in the items tab")
+    helpers.assertEqual(rowIn(item.sources, "fishing:1:Kristallsee").moduleID, "fishing")
+
+    local page = ns.Modules.SearchPage.Build(host)
+    page:SetQuery("fisch 6101")
+    helpers.assertTrue(rowIn(page.results, "fishing:1:Kristallsee") ~= nil, "search by fish")
+
+    ns.UI.Book:Select("dashboard")
+    helpers.assertEqual(#dashboardRows("fishing"), 2, "newest places on the overview")
+
+    local link = ns.Services.Notes.LinkKey("fishing", "1:Kristallsee")
+    helpers.assertEqual(ns.Widgets.LinkRows.ForLink(link).target, "1:Kristallsee", "linked note")
+
+    host:Hide()
+    mock.playerPosition = position
+    mock.fishingSkill = nil
+end)
+
 helpers.test("The book closes and flushes pending note edits", function()
     ns.UI.Book:Close()
     helpers.assertFalse(ns.UI.Book:IsOpen())

@@ -7,6 +7,7 @@ local Loot = ns.Services.Loot
 local Bestiary = ns.Services.Bestiary
 local Items = ns.Services.Items
 local Locations = ns.Services.Locations
+local Fishing = ns.Services.Fishing
 local Compat = ns.Compat
 local Colors = ns.ChatColors
 
@@ -22,6 +23,9 @@ local pendingMoney
 
 local seenCorpses = {}
 local seenDrops = {}
+-- Drops of the open fishing window. Several casts can share one source, such as
+-- a school of fish, so they are only compared until the window closes.
+local catchDrops = {}
 local rememberedCount = 0
 
 local function forgetIfFull()
@@ -95,19 +99,21 @@ local function addValue(creatureID, itemID, quantity, isRetry)
 end
 
 -- Every readable source counts for the compendium. Only creatures also become
--- kills and mob loot, because objects, chests and herbs have no mob record.
-local function captureSource(guid, quantity, itemID, name, quality)
+-- kills and mob loot, because objects, chests and herbs have no mob record. The
+-- source of a catch is only the bobber, so its name is not kept.
+local function captureSource(guid, quantity, itemID, name, quality, isFishing)
     if Compat.IsSecret(guid) or type(guid) ~= "string" then
         return false
     end
 
     local dropKey = guid .. ":" .. itemID
-    if seenDrops[dropKey] then
+    local known = isFishing and catchDrops or seenDrops
+    if known[dropKey] then
         ns.Debug(ns.L["Duplicate"], ns.L["Item #%d"]:format(itemID), ns.ChatColors.muted)
         return false
     end
 
-    seenDrops[dropKey] = true
+    known[dropKey] = true
     rememberedCount = rememberedCount + 1
     Items.Record(itemID, name, quality, quantity)
 
@@ -118,7 +124,9 @@ local function captureSource(guid, quantity, itemID, name, quality)
         Locations.MarkCreature(creatureID, true)
         addValue(creatureID, itemID, quantity)
     elseif guid:find("^GameObject%-") then
-        Items.SetSource(itemID, recentObjectName())
+        if not isFishing then
+            Items.SetSource(itemID, recentObjectName())
+        end
         Locations.MarkItem(itemID)
     end
 
@@ -193,6 +201,7 @@ end
 -- The money can arrive shortly after the window closes. Later changes come
 -- from something else, such as a merchant.
 function Loot.OnClosed()
+    wipe(catchDrops)
     local pending = pendingMoney
     if not pending then
         return
@@ -215,20 +224,31 @@ function Loot.Capture()
     local slots = GetNumLootItems()
     ns.Debug(ns.L["Loot window"], ns.L["%d slots"]:format(slots), Colors.loot)
 
+    local isFishing = Compat.IsFishingLoot()
+    local caught = {}
     local changed = false
     for slot = 1, slots do
         local itemID, name, quality, isQuestItem, questID, isActive = Compat.LootSlotItem(slot)
         if itemID then
+            local isNew = false
             local sources = Compat.LootSources(slot)
             for index = 1, #sources, 2 do
-                if captureSource(sources[index], sources[index + 1] or 1, itemID, name, quality) then
-                    changed = true
+                if captureSource(sources[index], sources[index + 1] or 1, itemID, name, quality, isFishing) then
+                    isNew = true
                 end
+            end
+            if isNew then
+                changed = true
+                caught[#caught + 1] = itemID
             end
             changed = ns.Services.QuestItems.MarkLoot(itemID, isQuestItem, questID, isActive) or changed
         elseif Compat.IsMoneySlot(slot) then
             changed = captureMoney(slot) or changed
         end
+    end
+
+    if isFishing and #caught > 0 then
+        Fishing.RecordCatch(caught)
     end
 
     if changed then

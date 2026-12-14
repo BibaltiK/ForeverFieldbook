@@ -189,6 +189,47 @@ function Compat.PlayerMoney()
     return money
 end
 
+-- True while the open loot window holds a catch from fishing.
+function Compat.IsFishingLoot()
+    return Compat.Boolean(IsFishingLoot()) == true
+end
+
+-- Name of the subzone, or an empty string where the client has none.
+function Compat.SubZone()
+    local name = GetSubZoneText()
+    if Compat.IsSecret(name) or type(name) ~= "string" then
+        return ""
+    end
+
+    return name
+end
+
+local function findFishingSkill(...)
+    local fishingLine = C_TradeSkillUI.GetProfessionSkillLineID(Enum.Profession.Fishing)
+    for index = 1, select("#", ...) do
+        local profession = select(index, ...)
+        if profession then
+            local _, _, skill, maximum, _, _, skillLine, modifier = GetProfessionInfo(profession)
+            if not Compat.IsSecret(skillLine) and skillLine == fishingLine then
+                if Compat.IsSecret(skill) or Compat.IsSecret(maximum) or Compat.IsSecret(modifier) then
+                    return nil
+                end
+
+                return skill, maximum, modifier or 0
+            end
+        end
+    end
+
+    return nil
+end
+
+-- Returns skill, maximum and bonus of the player's fishing, or nil when it is
+-- not learned. The order of GetProfessions differs between clients and unknown
+-- professions are nil, so fishing is found by its skill line.
+function Compat.FishingSkill()
+    return findFishingSkill(GetProfessions())
+end
+
 -- Flat list of guid, quantity pairs for a loot slot.
 function Compat.LootSources(slot)
     return { GetLootSourceInfo(slot) }

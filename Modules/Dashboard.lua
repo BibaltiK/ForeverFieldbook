@@ -30,6 +30,7 @@ local itemRow = rowOf(LinkRows.Item)
 local noteRow = rowOf(LinkRows.Note)
 local bookRow = rowOf(LinkRows.Book)
 local recipeRow = rowOf(LinkRows.Recipe)
+local fishingRow = rowOf(LinkRows.Fishing)
 local questRow = rowOf(LinkRows.Quest)
 
 local function collectionRow(top, value)
@@ -82,6 +83,7 @@ local columns = {
         },
         { moduleID = "books", sections = { newest(Services.Books.Newest, bookRow) } },
         { moduleID = "recipes", sections = { newest(Services.Recipes.Newest, recipeRow) } },
+        { moduleID = "fishing", sections = { newest(Services.Fishing.Newest, fishingRow) } },
     },
 }
 

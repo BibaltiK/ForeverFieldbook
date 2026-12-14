@@ -299,7 +299,7 @@ local function handleSlash(input)
     elseif ns.moduleByID[command] then
         Book:Open(command)
     else
-        print(L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|items|quests|recipes|settings]"])
+        print(L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|items|quests|recipes|fishing|settings]"])
     end
 end
 

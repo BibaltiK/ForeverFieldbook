@@ -83,6 +83,19 @@ local categories = {
         end,
     },
     {
+        moduleID = "fishing",
+        collect = function(needle)
+            local rows = {}
+            for key, place in pairs(ns.charDB and ns.charDB.fishing or {}) do
+                if Services.Fishing.Matches(place, needle) then
+                    rows[#rows + 1] = LinkRows.Fishing(key)
+                end
+            end
+
+            return rows
+        end,
+    },
+    {
         moduleID = "books",
         collect = function(needle)
             local rows = {}

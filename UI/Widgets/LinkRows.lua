@@ -85,6 +85,18 @@ function LinkRows.Book(bookKey, value)
     }
 end
 
+function LinkRows.Fishing(placeKey, value)
+    local place = Services.Fishing.Get(placeKey)
+    return {
+        key = "fishing:" .. placeKey,
+        moduleID = "fishing",
+        target = place and placeKey or nil,
+        text = place and Services.Fishing.Title(place) or L["Unknown place"],
+        icon = Constants.icons.fishing,
+        value = value,
+    }
+end
+
 -- `entry` comes from the collection service.
 function LinkRows.Collection(entry, value)
     local isItem = entry.kind == "item" or entry.kind == "toy"
@@ -105,6 +117,7 @@ local byModule = {
     compendium = LinkRows.Item,
     recipes = LinkRows.Recipe,
     quests = LinkRows.Quest,
+    fishing = LinkRows.Fishing,
 }
 
 -- The record a note is linked to, or nil for an unknown link.

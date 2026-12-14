@@ -42,13 +42,15 @@ local function accountDefaults()
             questsSort = "name",
             questsGroup = "none",
             notesGroup = "none",
+            fishingSort = "name",
+            fishingGroup = "zone",
         },
         collapsed = {},
     }
 end
 
 -- Data that follows the active mode: notes, opened writings, tracked collection
--- items, quests and the dates of newly acquired mounts and pets.
+-- items, quests, fishing places and the dates of newly acquired mounts and pets.
 local function bundleDefaults()
     return {
         notes = {},
@@ -57,6 +59,7 @@ local function bundleDefaults()
         acquired = {},
         quests = {},
         books = {},
+        fishing = {},
     }
 end
 

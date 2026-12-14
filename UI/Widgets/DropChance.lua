@@ -26,7 +26,8 @@ end
 -- Fills the value column and the tooltip note of a list row. Returns the chance
 -- in percent, or nil without recorded kills. Quest items often drop only while
 -- their quest is active, so their chance is never shown as reliable.
-function Widgets.SetDropChance(row, drops, kills, isQuestItem)
+-- `sampleFormat` replaces the text for chances that do not come from kills.
+function Widgets.SetDropChance(row, drops, kills, isQuestItem, sampleFormat)
     if kills <= 0 then
         row.value = "?"
         row.note = L["Drop chance unknown, no kills recorded"]
@@ -35,7 +36,7 @@ function Widgets.SetDropChance(row, drops, kills, isQuestItem)
     end
 
     local chance = drops / kills * 100
-    local sample = (L["%d drops from %d kills"]):format(drops, kills)
+    local sample = (sampleFormat or L["%d drops from %d kills"]):format(drops, kills)
     row.value = ("%.1f%%"):format(chance)
     if isQuestItem then
         row.note = sample .. "\n" .. L["Often drops only while its quest is active"]

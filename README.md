@@ -1,8 +1,8 @@
 # Forever Fieldbook
 
 A small field journal for the **WoW Forever** client (Interface `16001`): personal
-notes, a collection browser, a bestiary of the creatures you meet, and a library
-of the writings you open.
+notes, a collection browser, a bestiary of the creatures you meet, a library of
+the writings you open, and the places where you fished.
 
 The addon is Forever-only and intentionally dependency-free. Everything is
 resolved through the addon namespace; no Ace3 or other libraries are bundled.
@@ -18,11 +18,11 @@ the style of the client's list windows. Group headers collapse and expand, the
 **-** / **+** button does so for all groups of a list at once; the
 choice of grouping and filters is saved per account.
 
-- **Search** – finds notes, creatures, items, quests, recipes, writings and
+- **Search** – finds notes, creatures, items, quests, recipes, fishing places, writings and
   collection entries in one list, grouped by tab.
 - **Notes** – create, edit, tag and search free-form notes. Notes are saved per
   character and auto-save while typing. Notes can be grouped by their first tag.
-  **Add note** in the detail view of a creature, item, quest or recipe creates a
+  **Add note** in the detail view of a creature, item, quest, recipe or fishing place creates a
   note that is linked to it; the record lists its notes, and the note opens its
   record.
 - **Collection** – mounts and battle pets are read from the client journals;
@@ -55,6 +55,12 @@ choice of grouping and filters is saved per account.
   the reagents with their amounts, and whether the recipe is learned. Recipe
   data is account-wide; the learned state is per character. The items tab
   shows which recipes need an item.
+- **Fishing** – every place where you caught something, by zone and subzone: the
+  number of catches, the chance of each item with the same reliability colors as
+  drop chances, your fishing skill at the catches, and the spots on the map. The
+  search also finds a place by its fish, and the items tab lists where an item
+  was caught. Only loot windows count as catches, so casts without a catch are not
+  recorded. Schools of fish are not told apart from open water.
 - **Data mode** – per character, in the options. It is a visibility switch:
   every observation (sightings, kills, loot, vendors, finds, quest rewards and
   library pages) is recorded into the account data and the character data at
@@ -104,6 +110,7 @@ can be disabled under the options ("Show kills in tooltip").
 | `/ff items` | Open the items tab (`/ff compendium` still works) |
 | `/ff quests` | Open the quests tab |
 | `/ff recipes` | Open the recipes tab |
+| `/ff fishing` | Open the fishing tab |
 | `/ff settings` | Open the options |
 
 The Fieldbook can also be opened from the addon compartment.

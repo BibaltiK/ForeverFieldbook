@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Forever Fieldbook
-## Notes: Field journal for the Forever client: notes, collection, bestiary, library, items, recipes.
+## Notes: Field journal for the Forever client: notes, collection, bestiary, library, items, recipes, fishing.
 ## Author: bibaltik
 ## Version: 0.2.0
 ## SavedVariables: ForeverFieldbookDB, ForeverFieldbookItemsDB, ForeverFieldbookSharedDB, ForeverFieldbookRecipesDB
@@ -30,6 +30,7 @@ Services\Bestiary.lua
 Services\BooksSpoken.lua
 Services\Books.lua
 Services\Items.lua
+Services\Fishing.lua
 Services\Loot.lua
 Services\Vendor.lua
 Services\Quests.lua
@@ -61,6 +62,8 @@ Modules\Compendium\Detail.lua
 Modules\Compendium\Browser.lua
 Modules\Recipes\Detail.lua
 Modules\Recipes\Browser.lua
+Modules\Fishing\Detail.lua
+Modules\Fishing\Browser.lua
 Modules\Quests\Detail.lua
 Modules\Quests\Browser.lua
 Modules\Search.lua

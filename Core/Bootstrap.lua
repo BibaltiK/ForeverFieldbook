@@ -33,6 +33,7 @@ ns.Services = {
     BooksSpoken = {},
     Items = {},
     Locations = {},
+    Fishing = {},
     Loot = {},
     LootCodec = {},
     Vendor = {},

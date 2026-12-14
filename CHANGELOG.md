@@ -4,6 +4,11 @@
 
 - Renamed the compendium tab to "Items". It also opens with `/ff items`;
   `/ff compendium` keeps working.
+- Added a fishing tab (`/ff fishing`): every place where something was caught, by
+  zone, with the number of catches, the catch chance of each item, the fishing
+  skill at the catches and the spots on the map. The items tab lists where an item
+  was caught; the overview, the search and linked notes cover fishing places too.
+  Catches count from this version on and no longer name the bobber as their source.
 - Added a quests tab: offered and accepted quests with their status, level,
   starter and ender, objectives, needed items, received rewards and places.
   Creatures list the quests they start and end, quests in the items tab open
@@ -15,7 +20,7 @@
 - Added a search tab that searches all categories at once.
 - Search boxes now have an x at the right edge that clears them.
 - Added a back button that returns to the entry that was open before.
-- Notes can be linked to a creature, item, quest or recipe with "Add note". The
+- Notes can be linked to a creature, item, quest, recipe or fishing place with "Add note". The
   record lists its notes and the note opens its record.
 - The bestiary now shows the merchant value of the loot and the total value per
   kill, and can be sorted by it. Both count from this version on.

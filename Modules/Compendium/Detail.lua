@@ -11,6 +11,7 @@ local QuestItems = ns.Services.QuestItems
 local LootCodec = ns.Services.LootCodec
 local Locations = ns.Services.Locations
 local Quests = ns.Services.Quests
+local Fishing = ns.Services.Fishing
 local LinkRows = ns.Widgets.LinkRows
 
 local ZONE_INDENT = 14
@@ -103,6 +104,30 @@ local function dropRows(itemID)
         end
 
         return left.text < right.text
+    end)
+
+    return rows
+end
+
+-- Places where the item was caught, highest catch chance first.
+local function catchRows(itemID)
+    local rows = {}
+    local isQuestItem = QuestItems.Kind(itemID) == "item"
+    for index, source in ipairs(Fishing.PlacesFor(itemID)) do
+        local place = Fishing.Get(source.key)
+        local row = LinkRows.Fishing(source.key)
+        row.chance = ns.Widgets.SetDropChance(row, source.count, place.catches, isQuestItem, L["%d of %d catches"])
+        rows[index] = row
+    end
+
+    table.sort(rows, function(left, right)
+        if left.chance ~= right.chance then
+            return left.chance > right.chance
+        elseif left.text ~= right.text then
+            return left.text < right.text
+        end
+
+        return left.key < right.key
     end)
 
     return rows
@@ -331,6 +356,7 @@ function CompendiumDetail.Build(parent)
             #offers
         )
         LinkRows.AddGroup(groups, "drop", L["Dropped by: %d"], groupByZone(drops, "drop", compareZoneRanks), #drops)
+        LinkRows.AddGroup(groups, "fishing", L["Caught at: %d"], catchRows(entry.id))
         LinkRows.AddGroup(groups, "need", L["Needed for quests: %d"], needs)
         LinkRows.AddGroup(groups, "quest", L["Quest rewards: %d"], quests)
         LinkRows.AddGroup(groups, "recipe", L["Needed for: %d"], recipes)
