@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.60.1-0.3.0 - Unreleased
+## v1.60.1-0.3.0
 
 - The Fieldbook now also loads on Retail (12.1.7). Each client keeps its own records. Players
   of other realms are listed as "Name-Realm" there, and recipes list only their required
@@ -51,9 +51,9 @@
 - Items in your mailbox, such as auction house purchases, are now recorded in the items
   tab without counting as finds. Browsing the auction house records nothing.
 - Your worn equipment and the items in your bags, your bank (including the account bank)
-  and the guild bank tabs you open are now recorded in the items tab without counting as finds, so it also lists
-  what you owned before installing the addon. Larger batches are announced in the
-  chat as one number.
+  and the guild bank tabs you open are now recorded in the items tab without counting as
+  finds, so it also lists what you owned before installing the addon. Larger batches are
+  announced in the chat as one number.
 - Added a resources tab (`/ff resources`) for herbalism, mining and skinning: every
   place where you gathered, by zone, with each herb, vein and skinned creature, the
   chance of its items, your skill at the gathers and the position of the finds on
@@ -124,6 +124,10 @@
 - Fixed merchant stock being incomplete or missing until the merchant was opened
   a second or third time. Items the client loads late are now added while the
   window is open, and a partial read no longer replaces a fuller record.
+- Extended the tests to the new tabs, services and both clients, and documented the
+  new features in the README.
+- Updated the development guidelines in AGENTS.md for two clients and the changelog
+  and version rules; `wowlua_ls` now checks against WoW Forever and Retail.
 
 ## v1.60.1-0.2.0
 
