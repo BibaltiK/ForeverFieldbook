@@ -1,5 +1,7 @@
 # Changelog
 
+## v1.60.1-0.4.0 - Unreleased
+
 ## v1.60.1-0.3.0
 
 - The Fieldbook now also loads on Retail (12.1.7). Each client keeps its own records. Players
