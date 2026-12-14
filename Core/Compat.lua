@@ -78,6 +78,8 @@ function Compat.ItemCount(itemID)
 end
 
 -- Returns nil for secret unit identities instead of leaking unreadable values.
+---@return string? guid
+---@return string? name
 function Compat.UnitIdentity(unit)
     if not unit then
         return nil

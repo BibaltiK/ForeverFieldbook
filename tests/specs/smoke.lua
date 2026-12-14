@@ -418,6 +418,19 @@ helpers.test("Item tooltips list the recipes that need the item", function()
     GameTooltip.lines = {}
 end)
 
+helpers.test("The items tab opens with its new and its old command", function()
+    local originalOpen = ns.UI.Book.Open
+    local opened = {}
+    ns.UI.Book.Open = function(_, id)
+        opened[#opened + 1] = id
+    end
+    SlashCmdList.FOREVERFIELDBOOK("items")
+    SlashCmdList.FOREVERFIELDBOOK("compendium")
+    ns.UI.Book.Open = originalOpen
+    helpers.assertEqual(table.concat(opened, ","), "compendium,compendium")
+    helpers.assertEqual(ns.moduleByID.compendium.title, "Gegenstände")
+end)
+
 helpers.test("Compendium sorting orders items by name, newest, finds and quality", function()
     local sorted = ns.Services.Items.SortedIDs({}, "name_asc")
     local reversed = ns.Services.Items.SortedIDs({}, "name_desc")
@@ -1225,7 +1238,7 @@ helpers.test("Creature details show aligned facts and short dates", function()
     helpers.assertEqual(facts[1].value:GetText(), "7-8")
     helpers.assertEqual(facts[3].value:GetText(), "7c", "coins")
     helpers.assertEqual(facts[4].value:GetText(), "4c", "average per kill")
-    helpers.assertEqual(history[1].value:GetText(), date("%Y-%m-%d %H:%M", 86400), "old dates stay complete")
+    helpers.assertEqual(history[1].value:GetText(), ns.Util.FormatTime(86400), "old dates stay complete")
     local lastSeen = history[2].value:GetText()
     helpers.assertTrue(lastSeen:find("Heute " .. date("%H:%M", now), 1, true) == 1, "today by name")
     helpers.assertTrue(lastSeen:find("Anna Muster", 1, true) ~= nil, "character")
@@ -1349,8 +1362,13 @@ helpers.test("Loot is valued per kill and sorts the bestiary", function()
     for _, row in ipairs(view.detail.facts.rows) do
         facts[row.label:GetText()] = row.value:GetText()
     end
-    helpers.assertEqual(facts["Beute pro Kill"], "38c")
-    helpers.assertEqual(facts["Gesamt pro Kill"], "48c")
+    helpers.assertEqual(facts["Händlerwert pro Kill"], "38c")
+    helpers.assertEqual(facts["Geld + Händlerwert"], "48c")
+    view.detail:SetEntry({ kind = "mob", id = 8700, kills = 2, lootValue = 75, valueKills = 2 })
+    for _, row in ipairs(view.detail.facts.rows) do
+        helpers.assertTrue(row.label:GetText() ~= "Geld + Händlerwert", "no sum without money")
+    end
+    view:Reveal(8700)
     helpers.assertEqual(rowIn(view.detail.links, "spot:1").value, "45.1, 67.2", "place in the detail view")
     helpers.assertTrue(view.detail.buttons.map.__enabled, "map button")
 
@@ -1429,6 +1447,16 @@ helpers.test("Offered, accepted and finished quests fill the quest tab", functio
     mock.questLog = {}
     mock.RunTimers()
     helpers.assertEqual(Quests.Status(880), "done")
+    local completed = Quests.Count("done")
+    Quests.Get(880).turnins = 0
+    helpers.assertEqual(Quests.Count("done"), completed - 1, "only completed quests count")
+    Quests.Get(880).turnins = 1
+    ns.UI.Book:Refresh()
+    local footer = completed .. " abgeschlossene Quests"
+    helpers.assertTrue(mock.Find(frame, function(widget)
+        local text = rawget(widget, "__text")
+        return type(text) == "string" and text:find(footer, 1, true) ~= nil
+    end) ~= nil, "footer names the completed quests")
     helpers.assertEqual(Quests.Get(880).e, 8800, "ender")
     view:Refresh()
     helpers.assertTrue(rowIn(links, "group:questdetail:rewards") ~= nil, "rewards")

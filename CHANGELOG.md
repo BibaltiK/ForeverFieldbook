@@ -2,10 +2,13 @@
 
 ## v1.60.1-0.3.0 - Unreleased
 
+- Renamed the compendium tab to "Items". It also opens with `/ff items`;
+  `/ff compendium` keeps working.
 - Added a quests tab: offered and accepted quests with their status, level,
   starter and ender, objectives, needed items, received rewards and places.
-  Creatures list the quests they start and end, quests in the compendium open
+  Creatures list the quests they start and end, quests in the items tab open
   their entry, and the overview shows the newest quests.
+  The footer counts the completed ones.
 - Creatures, quest givers and gathered items now remember the places where they
   were met, with coordinates. "Show on map" opens the world map with a pin for
   every place; a right-click on a place or a click on a pin sets a waypoint.
@@ -16,17 +19,17 @@
   record lists its notes and the note opens its record.
 - The bestiary now shows the merchant value of the loot and the total value per
   kill, and can be sorted by it. Both count from this version on.
-- The Fieldbook window is now at least 920 x 520 in size, so all tabs and buttons
+- The Fieldbook window is now at least 960 x 520 in size, so all tabs and buttons
   have room.
-- The compendium now lists the sources and uses of an item in separate,
+- The items tab now lists the sources and uses of an item in separate,
   collapsible groups with their own scroll list: merchants with their prices
   and creatures that drop it, both by zone, quests and recipes.
 - Added a button to every grouped list and detail view that collapses or expands
   all groups at once.
-- Quest items are now marked in the compendium, in creature loot, merchant stock
+- Quest items are now marked in the items tab, in creature loot, merchant stock
   and recipes, and form their own group when grouping by origin. Items that start
   a quest and ordinary items that a quest asks for have their own marks; the
-  compendium lists the quests that need an item. Drop chances of quest items are
+  items tab lists the quests that need an item. Drop chances of quest items are
   shown without a reliability color, because they often drop only during the
   quest.
 - Known items now refresh their name and quality on every new find.
@@ -38,14 +41,16 @@
   held money now also count as kills when they are looted.
 - Creature details are easier to read: labels and values stand in aligned
   columns, money shows coin icons, and dates say today or yesterday.
+- Dates now follow the date format of the game client instead of always being
+  shown as year-month-day, and times follow its 12- or 24-hour clock setting.
 - Entries in detail views are now clickable like on the overview: loot and
   merchant stock open the item, merchants and creatures that drop an item open
   the creature, and recipes open the recipe. Recipe results and reagents are now
   a list with icons, item tooltips and the same links.
-- Recipe items that are not in the compendium yet are greyed out.
+- Recipe items that are not in the items tab yet are greyed out.
 - Creatures that drop an item now show their drop chance and are sorted by it,
   highest first; zones are ordered by their best chance.
-- Drop chances in the compendium and bestiary are now colored by how reliable
+- Drop chances in the items tab and bestiary are now colored by how reliable
   they are: red below 15 drops, yellow from 15 and green from 60. The tooltip
   names the drops and kills behind the value.
 - Fixed creature records naming only the first name of the character that first

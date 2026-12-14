@@ -36,6 +36,7 @@ function Toolbar.Build(parent)
         local npcs = ns.Services.Bestiary.Count("npc")
         local items = ns.Services.Items.Count()
         local recipes = ns.Services.Recipes.Count()
+        local quests = ns.Services.Quests.Count("done")
         local text = (L["%d notes"]):format(notes)
             .. "   "
             .. (L["%d documents"]):format(documents)
@@ -47,6 +48,8 @@ function Toolbar.Build(parent)
             .. (L["%d items"]):format(items)
             .. "   "
             .. (L["%d recipes"]):format(recipes)
+            .. "   "
+            .. (L["%d completed quests"]):format(quests)
         self:SetText(text)
     end
 

@@ -53,7 +53,7 @@ choice of grouping and filters is saved per account.
   **Read aloud** button starts narration at the page you are viewing.
 - **Recipes** – recorded when you open a profession window: the result item,
   the reagents with their amounts, and whether the recipe is learned. Recipe
-  data is account-wide; the learned state is per character. The compendium
+  data is account-wide; the learned state is per character. The items tab
   shows which recipes need an item.
 - **Data mode** – per character, in the options. It is a visibility switch:
   every observation (sightings, kills, loot, vendors, finds, quest rewards and
@@ -62,18 +62,18 @@ choice of grouping and filters is saved per account.
   mode** shows only what this character found, killed, saw or looted. Notes
   and tracked collection items are written to the mode that is active when
   you create them. Switching never deletes or changes data.
-- **Compendium** – account-wide list of every item that has dropped, been
+- **Items** – account-wide list of every item that has dropped, been
   rewarded by a quest or been sold by a merchant, with total finds across all
   characters. The detail view lists the merchants that sell the item by zone
   with their prices, the mobs that drop it by zone with the highest drop chance
   first, the quests that need or reward it and the recipes that need it in
   collapsible groups. The color of a drop chance shows how reliable it is: red
   below 15 drops, yellow from 15 (within about 50 %) and green from 60 (within
-  about 25 %). Entries in the detail views of the compendium, bestiary and
+  about 25 %). Entries in the detail views of the items, bestiary and
   recipes open their record. Quest items, items that start a quest and ordinary
   items needed for a quest are marked on their icon. Needed items are recognized
   from the quest log by name and from the hand-in window, once they are in the
-  compendium.
+  items tab.
 
 Quest rewards are counted when a turn-in is confirmed (`QUEST_TURNED_IN`). The
 chosen option is taken from the reward dialogue; fixed rewards are always
@@ -101,7 +101,7 @@ can be disabled under the options ("Show kills in tooltip").
 | `/ff collection` | Open the collection tab |
 | `/ff bestiary` | Open the bestiary tab |
 | `/ff books` | Open the library tab |
-| `/ff compendium` | Open the compendium tab |
+| `/ff items` | Open the items tab (`/ff compendium` still works) |
 | `/ff quests` | Open the quests tab |
 | `/ff recipes` | Open the recipes tab |
 | `/ff settings` | Open the options |
@@ -111,7 +111,7 @@ The Fieldbook can also be opened from the addon compartment.
 ## Data
 
 - `ForeverFieldbookDB` (account): window position/size, filters and options.
-- `ForeverFieldbookItemsDB` (account): compendium entries (`n` name, `q`
+- `ForeverFieldbookItemsDB` (account): item entries (`n` name, `q`
   quality, `f` total finds, `u` quests that need the item as
   `questID:count,...`, `b` quest the item starts, `w` flagged by the loot window
   as needed for a quest, `spots` places where it was gathered).
@@ -130,7 +130,7 @@ The Fieldbook can also be opened from the addon compartment.
   `drops / kills`. `money` is the looted money in copper,
   `moneyKills` the kills since money is counted; `lootValue` and `valueKills` do
   the same for the merchant value of the loot. `spots` lists places as
-  `mapID:x:y,...` in tenths of a percent. Refers to compendium entries by item id.
+  `mapID:x:y,...` in tenths of a percent. Refers to item entries by item id.
 
 All databases carry a schema `version`; migrations live exclusively in
 `Core/Database.lua`. Version 2 moves the former character bestiary into

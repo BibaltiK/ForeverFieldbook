@@ -43,7 +43,7 @@ local function newest(fetch, toRow)
         count = NEWEST_COUNT,
         fetch = fetch,
         toRow = function(top)
-            return toRow(top, ns.Util.FormatTime(top.score, "%m-%d %H:%M"))
+            return toRow(top, ns.Util.FormatTime(top.score, true))
         end,
     }
 end

@@ -44,9 +44,14 @@ helpers.test("Normalize folds case and diacritics", function()
     helpers.assertEqual(Util.Normalize(nil), "")
 end)
 
-helpers.test("FormatTime renders stable timestamps", function()
-    local stamp = 1700000000
-    helpers.assertEqual(Util.FormatTime(stamp, "%Y-%m-%d"), os.date("%Y-%m-%d", stamp))
+helpers.test("FormatTime uses the date format of the client", function()
+    local stamp = os.time({ year = 2023, month = 11, day = 4, hour = 9, min = 5 })
+    helpers.assertEqual(Util.FormatTime(stamp), "4.11.2023 09:05")
+    helpers.assertEqual(Util.FormatTime(stamp, true), "4.11. 09:05", "without year")
+    helpers.militaryTime = false
+    local evening = Util.FormatTime(stamp + 12 * 3600)
+    helpers.militaryTime = true
+    helpers.assertEqual(evening, "4.11.2023 9:05 PM", "12-hour clock")
     helpers.assertEqual(Util.FormatTime(nil), "")
 end)
 

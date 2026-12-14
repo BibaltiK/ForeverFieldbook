@@ -14,7 +14,7 @@ local views = {}
 local currentID
 local backButton
 
-local MIN_WIDTH, MIN_HEIGHT = 920, 520
+local MIN_WIDTH, MIN_HEIGHT = 960, 520
 local MAX_HISTORY = 50
 
 -- Opened entries to go back to, as { moduleID, target }.
@@ -282,8 +282,12 @@ ns.OnDataChanged(Book, function()
     end
 end)
 
+-- Commands that differ from the module id. The id itself keeps working.
+local COMMAND_ALIASES = { items = "compendium" }
+
 local function handleSlash(input)
     local command = ns.Util.Trim(input):lower()
+    command = COMMAND_ALIASES[command] or command
     if command == "" then
         Book:Toggle()
     elseif command == "settings" then
@@ -295,7 +299,7 @@ local function handleSlash(input)
     elseif ns.moduleByID[command] then
         Book:Open(command)
     else
-        print(L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|compendium|quests|recipes|settings]"])
+        print(L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|items|quests|recipes|settings]"])
     end
 end
 

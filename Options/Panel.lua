@@ -181,9 +181,9 @@ function Options:Build()
         y,
         180,
         L["Reset all data"],
-        L["Deletes all notes, writings, bestiary entries and compendium items. This cannot be undone."],
+        L["Deletes all notes, writings, bestiary entries and recorded items. This cannot be undone."],
         function()
-            ns.Widgets.Confirm(L["Delete all notes, writings, bestiary entries and compendium items?"], resetAll)
+            ns.Widgets.Confirm(L["Delete all notes, writings, bestiary entries and recorded items?"], resetAll)
         end
     )
 

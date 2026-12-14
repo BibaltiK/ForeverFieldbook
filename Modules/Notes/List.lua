@@ -103,7 +103,7 @@ function NotesList.Build(parent, onSelect, onCreate)
             key = "note:" .. noteID,
             id = noteID,
             text = title ~= "" and title or L["Untitled"],
-            value = ns.Util.FormatTime(note.updated, "%m-%d %H:%M"),
+            value = ns.Util.FormatTime(note.updated, true),
         }
     end
 

@@ -236,6 +236,18 @@ function Quests.Status(questID)
     return "open"
 end
 
+-- Number of recorded quests with the given status.
+function Quests.Count(status)
+    local count = 0
+    for questID in pairs(ns.charDB and ns.charDB.quests or {}) do
+        if Quests.Status(questID) == status then
+            count = count + 1
+        end
+    end
+
+    return count
+end
+
 local function firstSeenAt(quest)
     return quest.s
 end

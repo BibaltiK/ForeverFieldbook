@@ -37,7 +37,7 @@ function Items.Record(itemID, name, quality, quantity)
         end
         if scope.character and quantity > 0 then
             ns.Debug(
-                ns.L["Compendium"],
+                ns.L["Items"],
                 ("%s x%d"):format(name or ns.L["Item #%d"]:format(itemID), quantity),
                 ns.ChatColors.item
             )
@@ -202,8 +202,8 @@ local function buildVendorIndex()
         return index
     end
 
-    for _, store in ipairs({ bestiary.mobs, bestiary.npcs }) do
-        for creatureID, creature in pairs(store) do
+    for _, creatures in ipairs({ bestiary.mobs, bestiary.npcs }) do
+        for creatureID, creature in pairs(creatures) do
             if creature.vendor then
                 local stock = ns.Services.Vendor.Stock(creature.vendor.stock)
                 for offerIndex = 1, #stock do

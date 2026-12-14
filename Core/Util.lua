@@ -68,12 +68,24 @@ function Util.Trim(text)
     return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
-function Util.FormatTime(timestamp, pattern)
+-- Follows the 12/24-hour setting of the game clock.
+local function formatClock(timestamp)
+    local parts = date("*t", timestamp)
+    return GameTime_GetFormattedTime(parts.hour, parts.min, true)
+end
+
+-- The client's own short date format decides the order and separators.
+-- The year is optional in FormatShortDate, although its annotation requires it.
+function Util.FormatTime(timestamp, withoutYear)
     if not timestamp then
         return ""
     end
 
-    return date(pattern or "%Y-%m-%d %H:%M", timestamp)
+    local parts = date("*t", timestamp)
+    ---@diagnostic disable-next-line: missing-parameter
+    local day = withoutYear and FormatShortDate(parts.day, parts.month)
+        or FormatShortDate(parts.day, parts.month, parts.year)
+    return day .. " " .. formatClock(timestamp)
 end
 
 -- Names today and yesterday instead of their date.
@@ -85,9 +97,9 @@ function Util.FormatRecentTime(timestamp)
     local now = time()
     local day = date("%Y%m%d", timestamp)
     if day == date("%Y%m%d", now) then
-        return ns.L["Today"] .. " " .. date("%H:%M", timestamp)
+        return ns.L["Today"] .. " " .. formatClock(timestamp)
     elseif day == date("%Y%m%d", now - 86400) then
-        return ns.L["Yesterday"] .. " " .. date("%H:%M", timestamp)
+        return ns.L["Yesterday"] .. " " .. formatClock(timestamp)
     end
 
     return Util.FormatTime(timestamp)

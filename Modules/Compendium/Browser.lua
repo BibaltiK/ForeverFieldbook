@@ -259,7 +259,7 @@ end
 
 ns.RegisterModule({
     id = "compendium",
-    title = L["Compendium"],
+    title = L["Items"],
     icon = Constants.icons.item,
     order = 40,
     build = CompendiumBrowser.Build,

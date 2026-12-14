@@ -118,12 +118,16 @@ local function creatureFacts(entry)
         facts[#facts + 1] = { L["Merchant"], Vendor.ClassName(entry.vendor.class) or L["General merchant"] }
     end
     addCoins(facts, L["Money looted"], entry.money)
-    addCoins(facts, L["Avg. per kill"], Bestiary.AverageMoney(entry))
+    local averageMoney = Bestiary.AverageMoney(entry)
+    addCoins(facts, L["Avg. per kill"], averageMoney)
 
     local lootValue = Bestiary.AverageLootValue(entry)
     if lootValue then
-        addCoins(facts, L["Loot per kill"], lootValue)
-        addCoins(facts, L["Total per kill"], Bestiary.TotalValue(entry))
+        addCoins(facts, L["Merchant value per kill"], lootValue)
+        -- Without looted money the sum would only repeat the merchant value.
+        if averageMoney then
+            addCoins(facts, L["Money + merchant value"], Bestiary.TotalValue(entry))
+        end
     end
 
     return facts
@@ -212,7 +216,7 @@ function BestiaryDetail.Build(parent)
     status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     status:SetJustifyH("LEFT")
 
-    local facts = ns.Widgets.CreateFactList(panel, 96)
+    local facts = ns.Widgets.CreateFactList(panel, 124)
     facts.frame:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
     facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
 

@@ -75,6 +75,19 @@ end
 
 _G.date = _G.date or os.date
 _G.time = _G.time or os.time
+-- Game clock setting; tests switch it to check the 12-hour format.
+helpers.militaryTime = true
+_G.GameTime_GetFormattedTime = function(hour, minute, wantAMPM)
+    if helpers.militaryTime then
+        return ("%02d:%02d"):format(hour, minute)
+    end
+    local suffix = wantAMPM and (hour >= 12 and " PM" or " AM") or ""
+    return ("%d:%02d"):format((hour + 11) % 12 + 1, minute) .. suffix
+end
+-- German client format
+_G.FormatShortDate = function(day, month, year)
+    return year and ("%d.%d.%02d"):format(day, month, year) or ("%d.%d."):format(day, month)
+end
 
 local specs = {
     "tests/specs/util.lua",

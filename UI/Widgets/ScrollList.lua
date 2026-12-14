@@ -28,7 +28,6 @@ local function createDefaultRow(parent, rowHeight)
 
     row.text = Theme.CreateText(row, "GameFontHighlight")
     row.text:SetPoint("LEFT", 6, 0)
-    row.text:SetPoint("RIGHT", row, "RIGHT", -96, 0)
     row.text:SetJustifyH("LEFT")
     row.text:SetWordWrap(false)
 
@@ -63,8 +62,12 @@ local function createDefaultRow(parent, rowHeight)
             self.text:SetPoint("LEFT", 6 + indent, 0)
         end
         Widgets.SetQuestMark(self.questMark, self.icon, entry.icon and entry.questKind)
-        -- Rows without a value (headers, plain entries) use the full width.
-        self.text:SetPoint("RIGHT", self, "RIGHT", entry.value and -96 or -8, 0)
+        -- The text ends where the value starts, whatever the length of the value.
+        if entry.value then
+            self.text:SetPoint("RIGHT", self.value, "LEFT", -8, 0)
+        else
+            self.text:SetPoint("RIGHT", self, "RIGHT", -8, 0)
+        end
 
         self.value:SetText(entry.value or "")
         local valueColor = entry.valueColor or Theme.colors.muted
