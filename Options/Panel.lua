@@ -8,11 +8,14 @@ ns.UI.Options = Options
 
 local panel
 local category
----@type table<string, CheckButton>
+---@type table<string, CheckButton|UICheckButtonTemplate>
 local checks = {}
 
 local ROW_STEP = 34
 local ROW_WIDTH = 560
+
+local PIN_SIZE_MIN, PIN_SIZE_MAX, PIN_SIZE_STEP = 14, 40, 2
+local pinSizeSlider
 
 local function refresh()
     if not panel then
@@ -24,6 +27,13 @@ local function refresh()
     checks.showKillTooltip:SetChecked(ns.db ~= nil and ns.db.options.showKillTooltip == true)
     checks.captureAllPages:SetChecked(ns.db ~= nil and ns.db.options.captureAllPages == true)
     checks.debug:SetChecked(ns.db ~= nil and ns.db.options.debug == true)
+    local hasTomTom = ns.Services.Locations.TomTom() ~= nil
+    checks.useTomTom:SetChecked(ns.db ~= nil and ns.db.options.useTomTom == true)
+    checks.useTomTom:SetEnabled(hasTomTom)
+    checks.useTomTom.Text:SetFontObject(hasTomTom and "GameFontHighlight" or "GameFontDisable")
+    if ns.db then
+        pinSizeSlider:SetValue(ns.db.options.pinSize)
+    end
     checks.dataMode:SetChecked(ns.dataMode == "character")
     panel.locale:SetText((L["Current locale: %s"]):format(GetLocale()))
 end
@@ -59,6 +69,32 @@ local function addCheckbox(y, key, label, description, onToggle)
 
     checks[key] = check
     return check
+end
+
+local function addPinSizeSlider(y)
+    local title = L["Map pin size"]
+    local row = CreateFrame("Frame", nil, panel)
+    row:SetPoint("TOPLEFT", 4, y)
+    row:SetSize(200, 28)
+    attachTooltip(row, title, L["Size of the pins that the Fieldbook shows on the world map, in pixels."])
+
+    local label = Theme.CreateText(row, "GameFontHighlight", title)
+    label:SetPoint("LEFT")
+
+    local slider = CreateFrame("Frame", nil, panel, "MinimalSliderWithSteppersTemplate")
+    slider:SetPoint("LEFT", row, "RIGHT", 8, 0)
+    slider:SetWidth(250)
+    slider:Init(ns.db.options.pinSize, PIN_SIZE_MIN, PIN_SIZE_MAX, (PIN_SIZE_MAX - PIN_SIZE_MIN) / PIN_SIZE_STEP, {
+        [MinimalSliderWithSteppersMixin.Label.Right] = function(value)
+            return ("%d"):format(value)
+        end,
+    })
+    slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
+        ns.db.options.pinSize = math.floor(value + 0.5)
+        ns.UI.MapPins.Refresh()
+    end, slider)
+
+    return slider
 end
 
 local function addButton(y, width, text, description, onClick)
@@ -122,7 +158,7 @@ function Options:Build()
         y,
         "showKillTooltip",
         L["Show records in tooltip"],
-        L["Shows the recorded kills and sightings of a creature when you hover it."]
+        L["Shows recorded kills and sightings of creatures and your encounters with players when you hover them."]
     )
     y = y - ROW_STEP
     addCheckbox(
@@ -145,6 +181,19 @@ function Options:Build()
         end
         refresh()
     end)
+
+    y = y - ROW_STEP
+    pinSizeSlider = addPinSizeSlider(y)
+
+    y = y - ROW_STEP
+    local useTomTom = addCheckbox(
+        y,
+        "useTomTom",
+        L["Use the TomTom arrow"],
+        L["Waypoints of the Fieldbook are set in TomTom, whose arrow shows the way. Without TomTom, or when turned off, the map pin of the game is used."]
+    )
+    -- The tooltip explains why the option is gray without TomTom.
+    useTomTom:SetMotionScriptsWhileDisabled(true)
 
     y = y - ROW_STEP - 8
     addButton(y, 180, L["Open Forever Fieldbook"], L["Opens the Fieldbook window, the same as /ff."], function()
@@ -181,14 +230,17 @@ function Options:Build()
         y,
         180,
         L["Reset all data"],
-        L["Deletes all notes, writings, bestiary entries and recorded items. This cannot be undone."],
+        L["Deletes all notes, writings, bestiary entries, encounters and recorded items. This cannot be undone."],
         function()
-            ns.Widgets.Confirm(L["Delete all notes, writings, bestiary entries and recorded items?"], resetAll)
+            ns.Widgets.Confirm(
+                L["Delete all notes, writings, bestiary entries, encounters and recorded items?"],
+                resetAll
+            )
         end
     )
 
     panel.locale = Theme.CreateMutedText(panel, "")
-    panel.locale:SetPoint("TOPLEFT", 0, y - 48)
+    panel.locale:SetPoint("TOPLEFT", 0, y - 32)
     panel.locale:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
     panel.locale:SetJustifyH("LEFT")
 

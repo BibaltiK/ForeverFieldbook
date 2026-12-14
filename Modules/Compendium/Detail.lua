@@ -12,6 +12,7 @@ local LootCodec = ns.Services.LootCodec
 local Locations = ns.Services.Locations
 local Quests = ns.Services.Quests
 local Fishing = ns.Services.Fishing
+local Gathering = ns.Services.Gathering
 local LinkRows = ns.Widgets.LinkRows
 
 local ZONE_INDENT = 14
@@ -109,14 +110,14 @@ local function dropRows(itemID)
     return rows
 end
 
--- Places where the item was caught, highest catch chance first.
-local function catchRows(itemID)
+-- Places where the item was caught or gathered, as { key, count, total } with a
+-- row builder and the text of the sample. Highest chance first.
+local function placeRows(itemID, places, toRow, sampleFormat)
     local rows = {}
     local isQuestItem = QuestItems.Kind(itemID) == "item"
-    for index, source in ipairs(Fishing.PlacesFor(itemID)) do
-        local place = Fishing.Get(source.key)
-        local row = LinkRows.Fishing(source.key)
-        row.chance = ns.Widgets.SetDropChance(row, source.count, place.catches, isQuestItem, L["%d of %d catches"])
+    for index, source in ipairs(places) do
+        local row = toRow(source.key)
+        row.chance = ns.Widgets.SetDropChance(row, source.count, source.total, isQuestItem, sampleFormat)
         rows[index] = row
     end
 
@@ -188,6 +189,16 @@ local function questRows(quests, keyPrefix)
     return rows
 end
 
+-- How the item is found in the world, for the style of its map pins.
+local function spotKind(itemID)
+    local gathered = Gathering.PlacesFor(itemID)[1]
+    if gathered then
+        return gathered.kind
+    end
+
+    return #Fishing.PlacesFor(itemID) > 0 and "fishing" or "item"
+end
+
 -- Every known place to get the item. The label says who or what is there.
 local function sourceSpots(itemID, gatheredSpots)
     local spots = {}
@@ -199,7 +210,7 @@ local function sourceSpots(itemID, gatheredSpots)
     local function addCreature(creatureID)
         if not added[creatureID] then
             added[creatureID] = true
-            Locations.Append(spots, Bestiary.Find(creatureID), creatureName(creatureID))
+            Locations.Append(spots, Bestiary.Find(creatureID), creatureName(creatureID), "creature")
         end
     end
 
@@ -340,7 +351,7 @@ function CompendiumDetail.Build(parent)
 
         local displayName = entry.name or (L["Item #%d"]):format(entry.id)
         local gatheredSpots = {}
-        Locations.Append(gatheredSpots, item, item and item.o or displayName)
+        Locations.Append(gatheredSpots, item, item and item.o or displayName, spotKind(entry.id), entry.id)
         buttons:SetRecord(entry.id, displayName, sourceSpots(entry.id, gatheredSpots))
 
         local groups = {}
@@ -356,7 +367,18 @@ function CompendiumDetail.Build(parent)
             #offers
         )
         LinkRows.AddGroup(groups, "drop", L["Dropped by: %d"], groupByZone(drops, "drop", compareZoneRanks), #drops)
-        LinkRows.AddGroup(groups, "fishing", L["Caught at: %d"], catchRows(entry.id))
+        LinkRows.AddGroup(
+            groups,
+            "fishing",
+            L["Caught at: %d"],
+            placeRows(entry.id, Fishing.PlacesFor(entry.id), LinkRows.Fishing, L["%d of %d catches"])
+        )
+        LinkRows.AddGroup(
+            groups,
+            "gathering",
+            L["Gathered at: %d"],
+            placeRows(entry.id, Gathering.PlacesFor(entry.id), LinkRows.Gathering, L["%d of %d gathers"])
+        )
         LinkRows.AddGroup(groups, "need", L["Needed for quests: %d"], needs)
         LinkRows.AddGroup(groups, "quest", L["Quest rewards: %d"], quests)
         LinkRows.AddGroup(groups, "recipe", L["Needed for: %d"], recipes)

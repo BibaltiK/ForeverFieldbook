@@ -4,6 +4,18 @@
 
 - Renamed the compendium tab to "Items". It also opens with `/ff items`;
   `/ff compendium` keeps working.
+- Added an encounters tab (`/ff encounters`): players you grouped, traded, whispered
+  or dueled with, exchanged emotes with, or gave or received a buff, with class,
+  race, level, guild, the number of each interaction, the exchanged buffs and the
+  places. Whisper and emote texts are never stored. The overview, the search and
+  linked notes cover players too, and the unit tooltip of a known player shows
+  your encounters. Encounters count from this version on.
+- The tabs on the left stand closer together, so all of them fit the smallest window.
+- Added a resources tab (`/ff resources`) for herbalism, mining and skinning: every
+  place where you gathered, by zone, with each herb, vein and skinned creature, the
+  chance of its items, your skill at the gathers and the position of the finds on
+  the map. The items tab, the overview, the search and linked notes cover these
+  places too. Gathers count from this version on.
 - Added a fishing tab (`/ff fishing`): every place where something was caught, by
   zone, with the number of catches, the catch chance of each item, the fishing
   skill at the catches and the spots on the map. The items tab lists where an item
@@ -17,10 +29,16 @@
 - Creatures, quest givers and gathered items now remember the places where they
   were met, with coordinates. "Show on map" opens the world map with a pin for
   every place; a right-click on a place or a click on a pin sets a waypoint.
+- Map pins are round icons: they show the gathered herb, ore, leather or fish, or the
+  kind of entry, with a ring in the color of that kind. The chosen place is larger
+  and has a golden ring. Their size can be set in the options.
+- Waypoints use the arrow of the TomTom addon when it is active. The option "Use the
+  TomTom arrow" turns this off.
 - Added a search tab that searches all categories at once.
 - Search boxes now have an x at the right edge that clears them.
 - Added a back button that returns to the entry that was open before.
-- Notes can be linked to a creature, item, quest, recipe or fishing place with "Add note". The
+- Notes can be linked to a creature, item, quest, recipe, fishing place,
+  gathering place or player with "Add note". The
   record lists its notes and the note opens its record.
 - The bestiary now shows the merchant value of the loot and the total value per
   kill, and can be sorted by it. Both count from this version on.

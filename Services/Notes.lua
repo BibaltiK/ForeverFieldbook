@@ -64,15 +64,17 @@ function Notes.LinkKey(moduleID, target)
     return moduleID .. ":" .. tostring(target)
 end
 
+local TEXT_IDS = { collection = true, books = true, fishing = true, gathering = true, encounters = true }
+
 -- Returns the module id and the record id of a link. Record ids are numbers
--- except in the collection, the library and the fishing places.
+-- except in the modules of TEXT_IDS.
 function Notes.ParseLink(link)
     if type(link) ~= "string" then
         return nil
     end
 
     local moduleID, target = link:match("^(%a+):(.+)$")
-    if moduleID ~= "collection" and moduleID ~= "books" and moduleID ~= "fishing" then
+    if moduleID and not TEXT_IDS[moduleID] then
         target = tonumber(target)
     end
 

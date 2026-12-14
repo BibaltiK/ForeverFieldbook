@@ -19,6 +19,7 @@ ns.Cache = {}
 ---@class ForeverFieldbookConstants
 ---@field qualityColors table<number, { r: number, g: number, b: number }>
 ---@field icons table<string, string>
+---@field pins table<string, { color: number[], icon: string }>
 ---@field layout table<string, number>
 ---@field QualityColor fun(quality?: number): number, number, number
 
@@ -34,6 +35,8 @@ ns.Services = {
     Items = {},
     Locations = {},
     Fishing = {},
+    Gathering = {},
+    Encounters = {},
     Loot = {},
     LootCodec = {},
     Vendor = {},

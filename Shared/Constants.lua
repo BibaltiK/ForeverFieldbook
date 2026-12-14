@@ -28,8 +28,23 @@ Constants.icons = {
     recipe = "Interface\\Icons\\INV_Misc_Note_01",
     quest = "Interface\\Icons\\INV_Misc_Note_02",
     fishing = "Interface\\Icons\\Trade_Fishing",
+    gathering = "Interface\\Icons\\Trade_Herbalism",
+    encounter = "Interface\\Icons\\INV_Misc_GroupLooking",
     location = "Interface\\Icons\\INV_Misc_Map_01",
     search = "Interface\\Icons\\INV_Misc_Spyglass_03",
+}
+
+-- Map pins by the kind of a spot: ring color and the icon for spots without an
+-- item icon.
+Constants.pins = {
+    herbalism = { color = { 0.3, 0.85, 0.3 }, icon = Constants.icons.gathering },
+    mining = { color = { 1.0, 0.55, 0.15 }, icon = "Interface\\Icons\\Trade_Mining" },
+    skinning = { color = { 0.65, 0.42, 0.22 }, icon = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01" },
+    fishing = { color = { 0.25, 0.6, 1.0 }, icon = Constants.icons.fishing },
+    creature = { color = { 0.9, 0.25, 0.25 }, icon = Constants.icons.bestiary },
+    quest = { color = { 0.95, 0.9, 0.5 }, icon = Constants.icons.quest },
+    encounter = { color = { 0.7, 0.45, 1.0 }, icon = Constants.icons.encounter },
+    item = { color = { 0.8, 0.8, 0.8 }, icon = Constants.icons.item },
 }
 
 Constants.layout = {

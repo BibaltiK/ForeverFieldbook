@@ -28,11 +28,16 @@ function Locations.Format(spot)
     return ("%.1f, %.1f"):format(spot.x / 10, spot.y / 10)
 end
 
--- Appends the spots of a record to `out`; `label` names them on the map.
-function Locations.Append(out, record, label)
+-- Appends the spots of a record to `out`; `label` names them on the map. `kind`
+-- is a key of Constants.pins and styles the pin, which shows the icon of
+-- `itemID` when there is one.
+function Locations.Append(out, record, label, kind, itemID)
     local spots = Locations.Decode(record and record.spots)
+    local icon = Compat.ItemIcon(itemID)
     for index = 1, #spots do
         spots[index].label = label
+        spots[index].kind = kind
+        spots[index].icon = icon
         out[#out + 1] = spots[index]
     end
 end
@@ -115,8 +120,44 @@ function Locations.MarkItem(itemID)
     end
 end
 
--- Sets the client's map pin and tracks it. Some maps do not allow a pin.
+-- The waypoint that was handed to TomTom last.
+local tomTomWaypoint
+
+-- TomTom is an optional addon that points an arrow at its waypoints.
+function Locations.TomTom()
+    local tomTom = _G.TomTom
+    if type(tomTom) == "table" and tomTom.AddWaypoint and tomTom.RemoveWaypoint and tomTom.IsValidWaypoint then
+        return tomTom
+    end
+
+    return nil
+end
+
+-- Replaces only the Fieldbook's own waypoint and keeps the player's other ones.
+local function setTomTomWaypoint(tomTom, spot, label)
+    if tomTomWaypoint and tomTom:IsValidWaypoint(tomTomWaypoint) then
+        tomTom:RemoveWaypoint(tomTomWaypoint)
+    end
+
+    tomTomWaypoint = tomTom:AddWaypoint(spot.mapID, spot.x / 1000, spot.y / 1000, {
+        title = label or ns.L["Location"],
+        from = "Forever Fieldbook",
+        persistent = false,
+        crazy = true,
+        silent = true,
+    })
+end
+
+-- Sets a waypoint in TomTom, or the client's map pin when TomTom is missing or
+-- turned off in the options. Some maps do not allow the client's pin.
 function Locations.SetWaypoint(spot, label)
+    local tomTom = ns.db.options.useTomTom and Locations.TomTom()
+    if tomTom then
+        setTomTomWaypoint(tomTom, spot, label)
+        ns.Announce(ns.L["Waypoint"], label, ns.ChatColors.creature)
+        return true
+    end
+
     if not C_Map.CanSetUserWaypointOnMap(spot.mapID) then
         ns.Announce(ns.L["Waypoint"], ns.L["This map does not allow waypoints."], ns.ChatColors.muted)
         return false

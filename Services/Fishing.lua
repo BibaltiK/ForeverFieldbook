@@ -41,7 +41,7 @@ function Fishing.RecordCatch(itemIDs)
     local subzone = Compat.SubZone()
     local key = mapID .. ":" .. subzone
     local spot = Locations.Here()
-    local skill = Compat.FishingSkill()
+    local skill = Compat.ProfessionSkill(Enum.Profession.Fishing)
     local now = time()
 
     for _, scope in ipairs(ns.recordScopes) do
@@ -95,14 +95,14 @@ local function buildPlaceIndex()
                 list = {}
                 index[itemID] = list
             end
-            list[#list + 1] = { key = key, count = count }
+            list[#list + 1] = { key = key, count = count, total = place.catches }
         end
     end
 
     return index
 end
 
--- Places where the item was caught, as { key, count }. Derived, never stored.
+-- Places where the item was caught, as { key, count, total }. Derived, never stored.
 function Fishing.PlacesFor(itemID)
     if not placeIndex then
         placeIndex = buildPlaceIndex()

@@ -283,7 +283,7 @@ ns.OnDataChanged(Book, function()
 end)
 
 -- Commands that differ from the module id. The id itself keeps working.
-local COMMAND_ALIASES = { items = "compendium" }
+local COMMAND_ALIASES = { items = "compendium", resources = "gathering" }
 
 local function handleSlash(input)
     local command = ns.Util.Trim(input):lower()
@@ -299,7 +299,9 @@ local function handleSlash(input)
     elseif ns.moduleByID[command] then
         Book:Open(command)
     else
-        print(L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|items|quests|recipes|fishing|settings]"])
+        print(
+            L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|items|quests|recipes|fishing|gathering|encounters|settings]"]
+        )
     end
 end
 

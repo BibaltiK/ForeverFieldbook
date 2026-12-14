@@ -8,6 +8,7 @@ local Bestiary = ns.Services.Bestiary
 local Items = ns.Services.Items
 local Locations = ns.Services.Locations
 local Fishing = ns.Services.Fishing
+local Gathering = ns.Services.Gathering
 local Compat = ns.Compat
 local Colors = ns.ChatColors
 
@@ -214,6 +215,36 @@ function Loot.OnClosed()
     end)
 end
 
+-- Books the open loot window as one gather. It does not look at earlier drops,
+-- because a vein can be mined several times and a skinned corpse was looted.
+local function captureGather(pending)
+    local itemIDs = {}
+    local known = {}
+    local sourceID, name
+    for slot = 1, GetNumLootItems() do
+        local itemID = Compat.LootSlotItem(slot)
+        local guid = Compat.LootSources(slot)[1]
+        if itemID and not known[itemID] and type(guid) == "string" and not Compat.IsSecret(guid) then
+            local creatureID = creatureIDFromGUID(guid)
+            local objectID = tonumber(guid:match("^GameObject%-.*%-(%d+)%-%x+$"))
+            if creatureID or objectID then
+                known[itemID] = true
+                itemIDs[#itemIDs + 1] = itemID
+                sourceID = sourceID or creatureID or objectID
+                local creature = creatureID and Bestiary.Find(creatureID)
+                name = name or (creature and creature.name) or (objectID and recentObjectName())
+            end
+        end
+    end
+
+    if #itemIDs == 0 then
+        return false
+    end
+
+    Gathering.RecordGather(pending, sourceID, name, itemIDs)
+    return true
+end
+
 function Loot.Capture()
     if not ns.recordScopes then
         return
@@ -249,6 +280,11 @@ function Loot.Capture()
 
     if isFishing and #caught > 0 then
         Fishing.RecordCatch(caught)
+    end
+
+    local gather = not isFishing and Gathering.TakePending()
+    if gather then
+        changed = captureGather(gather) or changed
     end
 
     if changed then

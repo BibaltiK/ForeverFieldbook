@@ -33,16 +33,6 @@ local function catchRows(place)
     return rows
 end
 
-local function ownSkillText()
-    local skill, maximum, modifier = ns.Compat.FishingSkill()
-    if not skill then
-        return L["not learned"]
-    end
-
-    local text = ("%d / %d"):format(skill, maximum)
-    return modifier > 0 and ("%s (+%d)"):format(text, modifier) or text
-end
-
 local function placeFacts(place)
     local facts = {}
     local zone = ns.Compat.MapName(place.mapID)
@@ -58,7 +48,7 @@ local function placeFacts(place)
             or ("%d-%d"):format(place.skillMin, place.skillMax)
         facts[#facts + 1] = { L["Caught with skill"], range }
     end
-    facts[#facts + 1] = { L["Your fishing skill"], ownSkillText() }
+    facts[#facts + 1] = { L["Your fishing skill"], ns.Widgets.SkillText(Enum.Profession.Fishing) }
 
     return facts
 end
@@ -107,7 +97,7 @@ function FishingDetail.Build(parent)
         facts:SetFacts(placeFacts(place))
 
         local spots = {}
-        Locations.Append(spots, place, title)
+        Locations.Append(spots, place, title, "fishing", LootCodec.MostFrequent(place.loot))
         buttons:SetRecord(key, title, spots)
 
         local groups = {}

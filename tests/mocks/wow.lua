@@ -64,6 +64,21 @@ local function newWidget(kind, name, parent, template)
         widget.CharCount = newWidget("FontString", nil, widget)
         widget.ScrollBar = newWidget("Slider", nil, widget)
         widget.ScrollBar.scrollStep = 10
+    elseif template == "MinimalSliderWithSteppersTemplate" then
+        function widget:Init(value)
+            self.value = value
+        end
+        function widget:RegisterCallback(_, fn, owner)
+            self.onValueChanged = function(value)
+                fn(owner, value)
+            end
+        end
+        function widget:SetValue(value)
+            if value ~= self.value then
+                self.value = value
+                self.onValueChanged(value)
+            end
+        end
     end
 
     return widget
@@ -72,6 +87,18 @@ end
 function Widget:CreateTexture()
     return newWidget("Texture", nil, self)
 end
+
+function Widget:CreateMaskTexture()
+    return newWidget("MaskTexture", nil, self)
+end
+
+function Widget:AddMaskTexture() end
+
+function Widget:IsEnabled()
+    return rawget(self, "__enabled") ~= false
+end
+
+function Widget:SetMotionScriptsWhileDisabled() end
 
 function Widget:CreateFontString()
     return newWidget("FontString", nil, self)
@@ -288,7 +315,13 @@ function Widget:GetHighlightTexture()
     return texture
 end
 
-function Widget:SetTexture() end
+function Widget:SetTexture(texture)
+    self.__texture = texture
+end
+
+function Widget:GetTexture()
+    return self.__texture
+end
 
 function Widget:SetAtlas() end
 
@@ -694,9 +727,16 @@ function mock.Install()
         return true
     end
     _G.Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " } }
+    -- Other players by unit token: { guid, name, surname, class, race, guild }.
+    mock.players = {}
     _G.UnitName = function(unit)
         if unit == "player" then
             return "Anna", "Muster"
+        end
+
+        local player = mock.players[unit]
+        if player then
+            return player.name, player.surname
         end
 
         return "Waldwolf"
@@ -706,8 +746,73 @@ function mock.Install()
             return "Player-0-1-0-0-0000000001"
         end
 
+        if mock.players[unit] then
+            return mock.players[unit].guid
+        end
+
         return "Creature-0-1-0-0-1234-0000000001"
     end
+
+    _G.UNKNOWNOBJECT = "Unbekannt"
+    _G.LOCALIZED_CLASS_NAMES_MALE = { MAGE = "Magier", PRIEST = "Priester" }
+    _G.C_ClassColor = {
+        GetClassColor = function()
+            return { r = 0.2, g = 0.4, b = 0.6 }
+        end,
+    }
+    _G.UnitClass = function(unit)
+        local class = mock.players[unit] and mock.players[unit].class
+        return class and LOCALIZED_CLASS_NAMES_MALE[class], class
+    end
+    _G.UnitRace = function(unit)
+        return mock.players[unit] and mock.players[unit].race
+    end
+    _G.GetGuildInfo = function(unit)
+        return mock.players[unit] and mock.players[unit].guild
+    end
+    _G.GetPlayerInfoByGUID = function(guid)
+        for _, player in pairs(mock.players) do
+            if player.guid == guid then
+                return LOCALIZED_CLASS_NAMES_MALE[player.class],
+                    player.class,
+                    player.race,
+                    player.race,
+                    2,
+                    player.name,
+                    ""
+            end
+        end
+    end
+    _G.UnitTokenFromGUID = function(guid)
+        for unit, player in pairs(mock.players) do
+            if player.guid == guid then
+                return unit
+            end
+        end
+    end
+    mock.instanceType = "none"
+    _G.IsInInstance = function()
+        return mock.instanceType ~= "none", mock.instanceType
+    end
+    _G.IsInGroup = function()
+        return mock.grouped == true
+    end
+    _G.IsInRaid = function()
+        return false
+    end
+    _G.StartDuel = function() end
+    _G.MinimalSliderWithSteppersMixin = {
+        Label = { Left = 1, Right = 2, Top = 3, Min = 4, Max = 5 },
+        Event = { OnValueChanged = "OnValueChanged" },
+    }
+    mock.spellNames = {}
+    _G.C_Spell = {
+        GetSpellInfo = function(spellID)
+            return spellID ~= 999
+                    and { name = mock.spellNames[spellID] or "Zauber " .. spellID, iconID = 135987, spellID = spellID }
+                or nil
+        end,
+    }
 
     _G.C_CreatureInfo = {
         GetCreatureID = function(guid)
@@ -856,8 +961,8 @@ function mock.Install()
     end
 
     _G.C_TradeSkillUI = {
-        GetProfessionSkillLineID = function()
-            return 356
+        GetProfessionSkillLineID = function(profession)
+            return ({ [4] = 181, [6] = 186, [10] = 356, [11] = 393 })[profession]
         end,
         GetBaseProfessionInfo = function()
             return { professionName = "Kräuterkunde" }
@@ -990,7 +1095,7 @@ function mock.Install()
     }
 
     _G.Enum = {
-        Profession = { Fishing = 10 },
+        Profession = { Herbalism = 4, Mining = 6, Fishing = 10, Skinning = 11 },
         LootSlotType = { None = 0, Item = 1, Money = 2, Currency = 3 },
         ItemClass = { Questitem = 12 },
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },

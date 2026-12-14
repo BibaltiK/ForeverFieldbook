@@ -96,6 +96,32 @@ local categories = {
         end,
     },
     {
+        moduleID = "gathering",
+        collect = function(needle)
+            local rows = {}
+            for key, place in pairs(ns.charDB and ns.charDB.gathering or {}) do
+                if Services.Gathering.Matches(place, needle) then
+                    rows[#rows + 1] = LinkRows.Gathering(key)
+                end
+            end
+
+            return rows
+        end,
+    },
+    {
+        moduleID = "encounters",
+        collect = function(needle)
+            local rows = {}
+            for guid, entry in pairs(ns.charDB and ns.charDB.encounters or {}) do
+                if Services.Encounters.Matches(entry, needle) then
+                    rows[#rows + 1] = LinkRows.Encounter(guid)
+                end
+            end
+
+            return rows
+        end,
+    },
+    {
         moduleID = "books",
         collect = function(needle)
             local rows = {}

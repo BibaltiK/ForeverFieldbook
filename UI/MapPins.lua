@@ -5,10 +5,13 @@ local _, ns = ...
 -- and leave Blizzard's data providers alone.
 local MapPins = ns.UI.MapPins
 local Locations = ns.Services.Locations
+local Constants = ns.Constants
 local L = ns.L
 
-local PIN_SIZE = 18
-local HIGHLIGHT_SIZE = 26
+-- Added to the size from the options for the chosen place.
+local HIGHLIGHT_GROWTH = 8
+local HIGHLIGHT_COLOR = { 1.0, 0.82, 0.0 }
+local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 -- Above the pins of the client, which start at about 2000.
 local PIN_LEVEL = 5000
 
@@ -26,17 +29,37 @@ local function onEnter(pin)
     GameTooltip:Show()
 end
 
+local refresh
+
 local function onClick(pin)
+    highlighted = pin.spot
+    refresh()
     Locations.SetWaypoint(pin.spot, pin.spot.label)
+end
+
+-- A round texture that leaves `inset` pixels free at the edge of the pin.
+local function createCircle(pin, layer, inset)
+    local texture = pin:CreateTexture(nil, layer)
+    texture:SetPoint("TOPLEFT", inset, -inset)
+    texture:SetPoint("BOTTOMRIGHT", -inset, inset)
+
+    local mask = pin:CreateMaskTexture()
+    mask:SetAllPoints(texture)
+    mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    texture:AddMaskTexture(mask)
+
+    return texture
 end
 
 local function createPin()
     local pin = CreateFrame("Button", nil, WorldMapFrame:GetCanvas())
-    pin:SetFrameLevel(PIN_LEVEL)
 
-    local texture = pin:CreateTexture(nil, "OVERLAY")
-    texture:SetAllPoints()
-    texture:SetAtlas("Waypoint-MapPin-Untracked")
+    -- A dark edge keeps the ring visible on bright maps.
+    createCircle(pin, "BACKGROUND", 0):SetColorTexture(0, 0, 0, 0.8)
+    pin.ring = createCircle(pin, "BORDER", 1)
+    pin.icon = createCircle(pin, "ARTWORK", 3)
+    -- Cuts off the square frame of the item icons.
+    pin.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     pin:SetScript("OnEnter", onEnter)
     pin:SetScript("OnLeave", function()
@@ -51,9 +74,15 @@ end
 local function place(pin, spot)
     local canvas = WorldMapFrame:GetCanvas()
     local scale = 1 / WorldMapFrame:GetCanvasScale()
-    local size = spot == highlighted and HIGHLIGHT_SIZE or PIN_SIZE
+    local isHighlighted = spot == highlighted
+    local size = ns.db.options.pinSize + (isHighlighted and HIGHLIGHT_GROWTH or 0)
+    local style = Constants.pins[spot.kind] or Constants.pins.item
+    local color = isHighlighted and HIGHLIGHT_COLOR or style.color
 
     pin.spot = spot
+    pin.ring:SetColorTexture(color[1], color[2], color[3])
+    pin.icon:SetTexture(spot.icon or style.icon)
+    pin:SetFrameLevel(isHighlighted and PIN_LEVEL + 1 or PIN_LEVEL)
     pin:SetSize(size, size)
     pin:SetScale(scale)
     pin:ClearAllPoints()
@@ -67,7 +96,7 @@ local function place(pin, spot)
     pin:Show()
 end
 
-local function refresh()
+function refresh()
     local used = 0
     local mapID = WorldMapFrame:GetMapID()
     for index = 1, #spots do
@@ -80,6 +109,13 @@ local function refresh()
 
     for index = used + 1, #pins do
         pins[index]:Hide()
+    end
+end
+
+-- Applies a changed pin size to an open map.
+function MapPins.Refresh()
+    if hooked then
+        refresh()
     end
 end
 

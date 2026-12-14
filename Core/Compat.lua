@@ -107,19 +107,115 @@ function Compat.UnitIdentity(unit)
     return guid, name
 end
 
--- WoW Forever characters have a first name and a surname. UnitName returns the
--- surname as its second value there.
-function Compat.PlayerFullName()
-    local name, surname = UnitName("player")
-    if Compat.IsSecret(name) or type(name) ~= "string" then
+-- Returns nil for secret and empty values.
+local function readable(value)
+    if value == nil or Compat.IsSecret(value) or value == "" then
         return nil
     end
 
-    if Compat.IsSecret(surname) or type(surname) ~= "string" or surname == "" then
+    return value
+end
+
+-- WoW Forever characters have a first name and a surname. UnitName returns the
+-- surname as its second value there.
+function Compat.PlayerFullName(unit)
+    local name, surname = UnitName(unit or "player")
+    name, surname = readable(name), readable(surname)
+    if not name or not surname then
         return name
     end
 
     return name .. _G.Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR .. surname
+end
+
+local function isOtherPlayer(guid)
+    return guid:find("^Player%-") ~= nil and guid ~= UnitGUID("player")
+end
+
+-- Describes another player by unit, or returns nil for creatures, the player's
+-- own character and unreadable or not yet loaded identities.
+function Compat.PlayerUnit(unit)
+    local guid, firstName = Compat.UnitIdentity(unit)
+    if not guid or not isOtherPlayer(guid) or firstName == UNKNOWNOBJECT then
+        return nil
+    end
+
+    local _, class = UnitClass(unit)
+    return {
+        guid = guid,
+        name = Compat.PlayerFullName(unit),
+        fromUnit = true,
+        class = readable(class),
+        race = readable((UnitRace(unit))),
+        level = Compat.UnitLevel(unit),
+        guild = readable((GetGuildInfo(unit))),
+    }
+end
+
+-- Describes another player who may be out of sight. `name` comes from the event
+-- that named the GUID and is used because the client may not know the player.
+function Compat.PlayerByGUID(guid, name)
+    if type(guid) ~= "string" or Compat.IsSecret(guid) or not isOtherPlayer(guid) then
+        return nil
+    end
+
+    local _, class, race, _, _, firstName = GetPlayerInfoByGUID(guid)
+    name = readable(name) or readable(firstName)
+    if not name then
+        return nil
+    end
+
+    return { guid = guid, name = name, class = readable(class), race = readable(race) }
+end
+
+-- Returns the unit token of a visible unit, or nil.
+function Compat.UnitToken(guid)
+    return readable(UnitTokenFromGUID(guid))
+end
+
+-- The auras a UNIT_AURA event reports as new, or nil for full updates (such as
+-- a target change) and unreadable payloads.
+function Compat.AddedAuras(updateInfo)
+    if updateInfo == nil or Compat.IsSecret(updateInfo) then
+        return nil
+    end
+
+    if Compat.Boolean(updateInfo.isFullUpdate) ~= false then
+        return nil
+    end
+
+    return readable(updateInfo.addedAuras)
+end
+
+-- Returns spell id, duration and source unit of a readable helpful aura.
+function Compat.HelpfulAura(aura)
+    if Compat.IsSecret(aura) or Compat.Boolean(aura.isHelpful) ~= true then
+        return nil
+    end
+
+    local spellID, duration, source = readable(aura.spellId), readable(aura.duration), readable(aura.sourceUnit)
+    if not spellID or not duration or not source then
+        return nil
+    end
+
+    return spellID, duration, source
+end
+
+-- Battlegrounds and arenas, where groups consist of strangers.
+function Compat.InPvPInstance()
+    local _, instanceType = IsInInstance()
+    return instanceType == "pvp" or instanceType == "arena"
+end
+
+---@return string? name
+---@return number? icon
+function Compat.SpellInfo(spellID)
+    local info = C_Spell.GetSpellInfo(spellID)
+    if not info or Compat.IsSecret(info) then
+        return nil
+    end
+
+    return readable(info.name), readable(info.iconID)
 end
 
 -- Returns nil for unknown (skull, level -1) or unreadable levels.
@@ -204,13 +300,12 @@ function Compat.SubZone()
     return name
 end
 
-local function findFishingSkill(...)
-    local fishingLine = C_TradeSkillUI.GetProfessionSkillLineID(Enum.Profession.Fishing)
+local function findSkill(wantedLine, ...)
     for index = 1, select("#", ...) do
         local profession = select(index, ...)
         if profession then
             local _, _, skill, maximum, _, _, skillLine, modifier = GetProfessionInfo(profession)
-            if not Compat.IsSecret(skillLine) and skillLine == fishingLine then
+            if not Compat.IsSecret(skillLine) and skillLine == wantedLine then
                 if Compat.IsSecret(skill) or Compat.IsSecret(maximum) or Compat.IsSecret(modifier) then
                     return nil
                 end
@@ -223,11 +318,31 @@ local function findFishingSkill(...)
     return nil
 end
 
--- Returns skill, maximum and bonus of the player's fishing, or nil when it is
--- not learned. The order of GetProfessions differs between clients and unknown
--- professions are nil, so fishing is found by its skill line.
-function Compat.FishingSkill()
-    return findFishingSkill(GetProfessions())
+-- Returns skill, maximum and bonus of an Enum.Profession, or nil when it is not
+-- learned. The order of GetProfessions differs between clients and unknown
+-- professions are nil, so the profession is found by its skill line.
+function Compat.ProfessionSkill(profession)
+    return findSkill(C_TradeSkillUI.GetProfessionSkillLineID(profession), GetProfessions())
+end
+
+-- One spell per gathering profession. All ranks share its name.
+local GATHERING_SPELLS = { herbalism = 2366, mining = 2575, skinning = 8613 }
+
+-- Returns "herbalism", "mining" or "skinning" for a gathering spell, otherwise
+-- nil. Names are compared, so every rank is found in every client language.
+function Compat.GatheringKind(spellID)
+    local name = Compat.SpellInfo(spellID)
+    if not name then
+        return nil
+    end
+
+    for kind, gatheringSpellID in pairs(GATHERING_SPELLS) do
+        if Compat.SpellInfo(gatheringSpellID) == name then
+            return kind
+        end
+    end
+
+    return nil
 end
 
 -- Flat list of guid, quantity pairs for a loot slot.

@@ -71,12 +71,12 @@ end
 -- Places of both ends of the quest.
 local function questSpots(quest)
     local spots = {}
-    Locations.Append(spots, quest, quest.gn)
+    Locations.Append(spots, quest, quest.gn, "quest")
 
     local starter = quest.g and Bestiary.Find(quest.g)
-    Locations.Append(spots, starter, starter and starter.name)
+    Locations.Append(spots, starter, starter and starter.name, "quest")
     local ender = quest.e and quest.e ~= quest.g and Bestiary.Find(quest.e)
-    Locations.Append(spots, ender, ender and ender.name)
+    Locations.Append(spots, ender, ender and ender.name, "quest")
 
     return spots
 end

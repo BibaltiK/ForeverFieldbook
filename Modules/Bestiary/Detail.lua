@@ -289,7 +289,7 @@ function BestiaryDetail.Build(parent)
         end
 
         local spots = {}
-        Locations.Append(spots, entry, displayName)
+        Locations.Append(spots, entry, displayName, "creature")
         buttons:SetRecord(entry.id, displayName, spots)
 
         local data = {}

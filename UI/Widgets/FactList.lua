@@ -46,3 +46,14 @@ function Widgets.CreateFactList(parent, labelWidth)
     list:SetFacts({})
     return list
 end
+
+-- The player's own skill in an Enum.Profession, for a fact list.
+function Widgets.SkillText(profession)
+    local skill, maximum, modifier = ns.Compat.ProfessionSkill(profession)
+    if not skill then
+        return ns.L["not learned"]
+    end
+
+    local text = ("%d / %d"):format(skill, maximum)
+    return modifier > 0 and ("%s (+%d)"):format(text, modifier) or text
+end

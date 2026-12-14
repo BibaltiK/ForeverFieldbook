@@ -5,8 +5,8 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 
 local TAB_WIDTH = 168
-local TAB_HEIGHT = 34
-local TAB_GAP = 6
+local TAB_HEIGHT = 31
+local TAB_GAP = 3
 
 -- Vertical tab strip. Entries are module definitions ({ id, title }) from the
 -- registry, so ordering always follows ns.SortedModules().

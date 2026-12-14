@@ -97,6 +97,42 @@ function LinkRows.Fishing(placeKey, value)
     }
 end
 
+function LinkRows.Gathering(placeKey, value)
+    local place = Services.Gathering.Get(placeKey)
+    return {
+        key = "gathering:" .. placeKey,
+        moduleID = "gathering",
+        target = place and placeKey or nil,
+        text = place and Services.Gathering.Title(place) or L["Unknown place"],
+        icon = Constants.icons.gathering,
+        value = value,
+    }
+end
+
+function LinkRows.Encounter(guid, value)
+    local entry = Services.Encounters.Get(guid)
+    return {
+        key = "encounter:" .. guid,
+        moduleID = "encounters",
+        target = entry and guid or nil,
+        text = entry and entry.name or L["Unknown player"],
+        icon = Constants.icons.encounter,
+        color = entry and Services.Encounters.ClassColor(entry) or nil,
+        value = value,
+    }
+end
+
+-- Spells have no tab, so these rows only name them.
+function LinkRows.Spell(spellID, value)
+    local name, icon = ns.Compat.SpellInfo(spellID)
+    return {
+        key = "spell:" .. spellID,
+        text = name or (L["Spell #%d"]):format(spellID),
+        icon = icon or Constants.icons.recipe,
+        value = value,
+    }
+end
+
 -- `entry` comes from the collection service.
 function LinkRows.Collection(entry, value)
     local isItem = entry.kind == "item" or entry.kind == "toy"
@@ -118,6 +154,8 @@ local byModule = {
     recipes = LinkRows.Recipe,
     quests = LinkRows.Quest,
     fishing = LinkRows.Fishing,
+    gathering = LinkRows.Gathering,
+    encounters = LinkRows.Encounter,
 }
 
 -- The record a note is linked to, or nil for an unknown link.
@@ -147,8 +185,9 @@ function LinkRows.Quests(questIDs)
 end
 
 -- Rows for { mapID, x, y, label } spots, sorted by zone. A click shows all of
--- them on the map and highlights the clicked one.
-function LinkRows.Locations(spots)
+-- them on the map and highlights the clicked one. With `byLabel` the rows name
+-- the label of the spot instead of its zone.
+function LinkRows.Locations(spots, byLabel)
     local rows = {}
     for index = 1, #spots do
         local spot = spots[index]
@@ -156,7 +195,7 @@ function LinkRows.Locations(spots)
             key = "spot:" .. index,
             spot = spot,
             spots = spots,
-            text = ns.Compat.MapName(spot.mapID) or L["No zone"],
+            text = byLabel and spot.label or ns.Compat.MapName(spot.mapID) or L["No zone"],
             icon = Constants.icons.location,
             value = Services.Locations.Format(spot),
             note = L["Click: show on map"] .. "\n" .. L["Right-click: set waypoint"],

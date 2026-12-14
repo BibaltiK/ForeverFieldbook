@@ -39,3 +39,15 @@ function LootCodec.Add(text, itemID, count)
 
     return LootCodec.Encode(loot)
 end
+
+-- The item with the highest count, or nil for empty loot.
+function LootCodec.MostFrequent(text)
+    local bestID, bestCount
+    for itemID, count in pairs(LootCodec.Decode(text)) do
+        if not bestID or count > bestCount or (count == bestCount and itemID < bestID) then
+            bestID, bestCount = itemID, count
+        end
+    end
+
+    return bestID
+end

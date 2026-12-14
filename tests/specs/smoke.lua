@@ -1283,7 +1283,7 @@ end)
 helpers.test("Places open the world map with pins and set waypoints", function()
     ns.UI.Book:Open("bestiary")
     local spots = {
-        { mapID = 1, x = 100, y = 200, label = "Eber" },
+        { mapID = 1, x = 100, y = 200, label = "Eber", kind = "mining", icon = 4711 },
         { mapID = 1, x = 300, y = 400, label = "Eber" },
         { mapID = 2, x = 500, y = 500, label = "Eber" },
     }
@@ -1309,8 +1309,22 @@ helpers.test("Places open the world map with pins and set waypoints", function()
     local pins = visiblePins()
     helpers.assertEqual(#pins, 2, "only pins of the shown map")
     helpers.assertEqual(pins[1].spot, spots[1])
+    helpers.assertEqual(pins[1].icon:GetTexture(), 4711, "icon of the item")
+    helpers.assertEqual(pins[2].icon:GetTexture(), ns.Constants.pins.item.icon, "default icon")
+    helpers.assertTrue(pins[2]:GetWidth() > pins[1]:GetWidth(), "the chosen pin is larger")
+
+    local slider = mock.Find(mock.named.ForeverFieldbookOptionsPanel, function(widget)
+        return rawget(widget, "onValueChanged") ~= nil
+    end)
+    slider:SetValue(32)
+    helpers.assertEqual(ns.db.options.pinSize, 32, "size is stored")
+    helpers.assertEqual(pins[1]:GetWidth(), 32, "an open map follows the option")
+    helpers.assertEqual(pins[2]:GetWidth(), 40, "the chosen pin stays larger")
+    slider:SetValue(22)
     pins[1].__scripts.OnClick(pins[1])
     helpers.assertEqual(mock.waypoint.x, 0.1, "a pin sets the waypoint")
+    helpers.assertEqual(pins[1]:GetWidth(), 30, "the clicked pin grows")
+    helpers.assertEqual(pins[2]:GetWidth(), 22, "the previous one shrinks")
     helpers.assertEqual(mock.waypointTracked, true)
 
     mock.worldMapID = 2
@@ -1325,6 +1339,61 @@ helpers.test("Places open the world map with pins and set waypoints", function()
     WorldMapFrame:Hide()
 
     helpers.assertFalse(ns.Services.Locations.SetWaypoint({ mapID = 99, x = 1, y = 1 }), "map without waypoints")
+end)
+
+helpers.test("Waypoints use TomTom when it is installed and turned on", function()
+    local Locations = ns.Services.Locations
+    local panel = mock.named.ForeverFieldbookOptionsPanel
+    local check = mock.FindCheckBoxByText(panel, "TomTom-Pfeil verwenden")
+    ns.UI.Options:Open()
+    helpers.assertFalse(check:IsEnabled(), "gray without TomTom")
+    mock.waypoint = nil
+    Locations.SetWaypoint({ mapID = 1, x = 100, y = 200 }, "Eber")
+    helpers.assertEqual(mock.waypoint.x, 0.1, "the map pin is the fallback")
+
+    local waypoints = { own = true }
+    _G.TomTom = {
+        AddWaypoint = function(_, mapID, x, y, options)
+            local uid = { mapID, x, y, title = options.title, options = options }
+            waypoints[uid] = true
+            return uid
+        end,
+        RemoveWaypoint = function(_, uid)
+            waypoints[uid] = nil
+        end,
+        IsValidWaypoint = function(_, uid)
+            return waypoints[uid] == true
+        end,
+    }
+    local function current()
+        local found
+        for uid in pairs(waypoints) do
+            if type(uid) == "table" then
+                helpers.assertEqual(found, nil, "only one waypoint of the Fieldbook")
+                found = uid
+            end
+        end
+        return found
+    end
+
+    ns.UI.Options:Open()
+    helpers.assertTrue(check:IsEnabled(), "usable with TomTom")
+    mock.waypoint = nil
+    helpers.assertTrue(Locations.SetWaypoint({ mapID = 1, x = 100, y = 200 }, "Eber"))
+    helpers.assertTrue(Locations.SetWaypoint({ mapID = 99, x = 300, y = 400 }, "Wolf"))
+    local uid = current()
+    helpers.assertEqual(uid.title, "Wolf", "the newest place")
+    helpers.assertEqual(uid[2], 0.3, "position")
+    helpers.assertTrue(uid.options.crazy, "arrow")
+    helpers.assertTrue(waypoints.own, "other waypoints stay")
+    helpers.assertEqual(mock.waypoint, nil, "no second map pin")
+
+    ns.db.options.useTomTom = false
+    Locations.SetWaypoint({ mapID = 1, x = 500, y = 200 }, "Eber")
+    helpers.assertEqual(mock.waypoint.x, 0.5, "turned off")
+    ns.db.options.useTomTom = true
+    _G.TomTom = nil
+    mock.RunTimers()
 end)
 
 helpers.test("Loot is valued per kill and sorts the bestiary", function()
@@ -1740,6 +1809,330 @@ helpers.test("Fishing records places with catch chances and links them everywher
     host:Hide()
     mock.playerPosition = position
     mock.fishingSkill = nil
+end)
+
+helpers.test("Gathering records places with positions and links them everywhere", function()
+    local Gathering = ns.Services.Gathering
+    local HERB, VEIN = "GameObject-0-1-0-0-1617-00000000A1", "GameObject-0-1-0-0-1731-00000000B1"
+    local CORPSE = "Creature-0-1-0-0-1234-0000000991"
+    mock.spellNames =
+        { [2366] = "Kräutersammeln", [2368] = "Kräutersammeln", [2575] = "Bergbau", [8613] = "Kürschnern" }
+
+    local casts = 0
+    local function cast(spellID, target)
+        casts = casts + 1
+        mock.Fire("UNIT_SPELLCAST_SENT", "player", target, "Cast-" .. casts, spellID)
+        return "Cast-" .. casts
+    end
+    local function loot(guid, ...)
+        local slots = {}
+        for index = 1, select("#", ...) do
+            local itemID = select(index, ...)
+            slots[index] = {
+                link = "|Hitem:" .. itemID .. "|h[Fund " .. itemID .. "]|h",
+                name = "Fund " .. itemID,
+                quality = 1,
+                sources = { guid, 1 },
+            }
+        end
+        mock.SetLoot(slots)
+        mock.Fire("LOOT_OPENED")
+        mock.Fire("LOOT_CLOSED")
+        mock.RunTimers()
+    end
+
+    local position = mock.playerPosition
+    mock.playerPosition = { 0.25, 0.5 }
+    mock.subZone = "Kristallsee"
+
+    loot("GameObject-0-1-0-0-50-00000000D1", 6200)
+    loot(CORPSE, 6201, 6204)
+    cast(1000, "Waldwolf")
+    loot("GameObject-0-1-0-0-50-00000000D2", 6200)
+    mock.Fire("UNIT_SPELLCAST_INTERRUPTED", "player", cast(2366, "Friedensblume"), 2366)
+    loot("GameObject-0-1-0-0-50-00000000D3", 6200)
+    mock.Fire("UNIT_SPELLCAST_SENT", "party1", "Friedensblume", "Cast-x", 2366)
+    loot("GameObject-0-1-0-0-50-00000000D4", 6200)
+    cast(2366, "Friedensblume")
+    mock.isFishing = true
+    loot("GameObject-0-1-0-0-35591-00000000D5", 6200)
+    mock.isFishing = false
+    Gathering.TakePending()
+    local originalSecret = _G.issecretvalue
+    _G.issecretvalue = function(value)
+        return value == "geheim"
+    end
+    mock.Fire("UNIT_SPELLCAST_SENT", "player", "geheim", "geheim", 2366)
+    _G.issecretvalue = originalSecret
+    loot("GameObject-0-1-0-0-50-00000000D6", 6200)
+    helpers.assertEqual(next(ns.charDB.gathering), nil, "chests, loot, fishing and stopped casts are no gather")
+
+    -- A failing other spell does not stop the gather, and any rank counts.
+    cast(2368, "Friedensblume")
+    mock.Fire("UNIT_SPELLCAST_FAILED", "player", "Cast-other", 1000)
+    loot(HERB, 6202, 6203, 6202)
+    loot(HERB, 6202, 6203)
+    mock.playerPosition = { 0.75, 0.5 }
+    cast(2366, "Friedensblume")
+    loot("GameObject-0-1-0-0-1617-00000000A2", 6202)
+    -- Every tap of a vein counts. Without a target the last hover names it.
+    ns.Services.Loot.RememberObject("Kupfervorkommen")
+    cast(2575, "")
+    loot(VEIN, 6205)
+    cast(2575, "")
+    loot(VEIN, 6205)
+    cast(8613, "Waldwolf")
+    loot(CORPSE, 6204)
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local place = scope.bundle.gathering["1:Kristallsee"]
+        helpers.assertEqual(place.gathers, 5, "gathers")
+        local herb, vein = place.sources["herbalism:1617"], place.sources["mining:1731"]
+        helpers.assertEqual(herb.name, "Friedensblume", "name from the spell")
+        helpers.assertEqual(herb.loot, "6202:2,6203:1", "an item counts once per gather")
+        helpers.assertEqual(herb.spots, "1:250:500,1:750:500", "every position")
+        helpers.assertEqual(herb.skillMin, 1, "skill")
+        helpers.assertEqual(vein.name, "Kupfervorkommen", "name from the hover")
+        helpers.assertEqual(vein.count, 2, "two taps of one vein")
+        helpers.assertEqual(vein.skillMin, nil, "mining not learned")
+        helpers.assertEqual(place.sources["skinning:1234"].loot, "6204:1", "a looted corpse can be skinned")
+    end
+
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.GatheringBrowser.Build(host)
+    view:Reveal("1:Kristallsee")
+    local links = view.detail.links
+    helpers.assertEqual(rowIn(links, "group:gatheringdetail:herbalism:1617").text, "Friedensblume: 2 (Fertigkeit 1)")
+    helpers.assertEqual(rowIn(links, "herbalism:1617:6203").value, "50.0%", "chance per source")
+    local named = {}
+    for _, row in ipairs(links.data) do
+        if row.spot then
+            helpers.assertTrue(ns.Constants.pins[row.spot.kind] ~= nil, "pin style")
+            named[#named + 1] = row.text .. " " .. row.value
+        end
+    end
+    helpers.assertEqual(
+        table.concat(named, "; "),
+        "Friedensblume 25.0, 50.0; Friedensblume 75.0, 50.0; Kupfervorkommen 75.0, 50.0; Waldwolf 75.0, 50.0",
+        "positions name their source"
+    )
+    view.search:SetText("kupfer")
+    view:Rebuild()
+    helpers.assertEqual(#view.scroll.data, 2, "zone header and one place")
+    view.search:SetText("")
+
+    ns.db.filters.gatheringKind = "mining"
+    local filtered = ns.Modules.GatheringBrowser.Build(host)
+    filtered:Refresh()
+    helpers.assertEqual(rowIn(filtered.scroll, "gathering:1:Kristallsee").value, "2", "gathers of the profession")
+    ns.db.filters.gatheringKind = "all"
+
+    local item = ns.Modules.CompendiumDetail.Build(host)
+    item:SetEntry({ id = 6203, name = "Fund 6203", found = 1 })
+    helpers.assertEqual(rowIn(item.sources, "gathering:1:Kristallsee").value, "50.0%", "items tab")
+    local page = ns.Modules.SearchPage.Build(host)
+    page:SetQuery("friedensblume")
+    helpers.assertTrue(rowIn(page.results, "gathering:1:Kristallsee") ~= nil, "search by source")
+
+    SlashCmdList.FOREVERFIELDBOOK("resources")
+    ns.UI.Book:Select("gathering", "1:Kristallsee")
+    helpers.assertTrue(selected("gathering:1:Kristallsee"), "place selected")
+    ns.UI.Book:Select("dashboard")
+    helpers.assertEqual(#dashboardRows("gathering"), 1, "newest places on the overview")
+    local link = ns.Services.Notes.LinkKey("gathering", "1:Kristallsee")
+    helpers.assertEqual(ns.Widgets.LinkRows.ForLink(link).target, "1:Kristallsee", "linked note")
+
+    host:Hide()
+    mock.playerPosition = position
+    mock.subZone = ""
+    mock.spellNames = {}
+end)
+
+helpers.test("Encounters count interactions with other players", function()
+    local Encounters = ns.Services.Encounters
+    local berta = {
+        guid = "Player-1-000000B1",
+        name = "Berta",
+        surname = "Blau",
+        class = "MAGE",
+        race = "Mensch",
+        guild = "Nordlicht",
+    }
+    local carl = { guid = "Player-1-000000C1", name = "Carl", surname = "Rot", class = "PRIEST", race = "Zwerg" }
+    local dora = { guid = "Player-1-000000D1", name = "Dora", surname = "Gelb" }
+    local pet = { guid = "Creature-0-1-0-0-77-0000000001", name = "Begleiter" }
+    local me = UnitGUID("player")
+    local players = mock.players
+
+    local function count(guid, kind)
+        local entry = Encounters.Get(guid)
+        return entry and entry.counts[kind] or 0
+    end
+    local function roster()
+        mock.Fire("GROUP_ROSTER_UPDATE")
+        mock.RunTimers()
+    end
+    local function chat(event, text, name, guid)
+        mock.Fire(event, text, name, "", "", "", "", 0, 0, "", 0, 1, guid)
+    end
+    local function aura(unit, spellID, duration, source, full, harmful)
+        mock.Fire("UNIT_AURA", unit, {
+            isFullUpdate = full == true,
+            addedAuras = {
+                { spellId = spellID, duration = duration, sourceUnit = source, isHelpful = not harmful },
+            },
+        })
+    end
+
+    -- Groups
+    mock.grouped = true
+    players.party1, players.party2 = berta, pet
+    players.party3 = { guid = dora.guid, name = "Unbekannt" }
+    roster()
+    roster()
+    mock.Fire("PLAYER_ENTERING_WORLD", false, true)
+    mock.RunTimers()
+    helpers.assertEqual(count(berta.guid, "group"), 1, "one group counts once, also after a reload")
+    helpers.assertEqual(Encounters.Get(pet.guid), nil, "companions are no players")
+    helpers.assertEqual(Encounters.Get(dora.guid), nil, "names that are not loaded wait")
+    mock.grouped = false
+    roster()
+    mock.grouped = true
+    roster()
+    helpers.assertEqual(count(berta.guid, "group"), 2, "a new group counts again")
+    mock.instanceType = "pvp"
+    players.party2 = carl
+    roster()
+    helpers.assertEqual(Encounters.Get(carl.guid), nil, "battlegrounds do not count")
+    mock.instanceType = "none"
+    mock.grouped = false
+    players.party1, players.party2, players.party3 = nil, nil, nil
+    roster()
+
+    -- Trade and whispers
+    players.NPC = berta
+    mock.Fire("TRADE_SHOW")
+    players.NPC = nil
+    chat("CHAT_MSG_WHISPER", "Geheimtext", "Carl Rot", carl.guid)
+    chat("CHAT_MSG_WHISPER_INFORM", "Geheimtext", "Carl Rot", carl.guid)
+    chat("CHAT_MSG_WHISPER", "Geheimtext", "Anna Muster", me)
+    helpers.assertEqual(count(berta.guid, "trade"), 1, "trade")
+    helpers.assertEqual(count(carl.guid, "whisperIn"), 1, "received")
+    helpers.assertEqual(count(carl.guid, "whisperOut"), 1, "sent")
+    helpers.assertEqual(Encounters.Get(carl.guid).spots, nil, "whispers have no place")
+    helpers.assertEqual(Encounters.Get(me), nil, "not the own character")
+    for _, value in pairs(Encounters.Get(carl.guid)) do
+        helpers.assertFalse(value == "Geheimtext", "no text is stored")
+    end
+
+    local originalSecret = _G.issecretvalue
+    _G.issecretvalue = function(value)
+        return value == carl.guid or value == 4242
+    end
+    chat("CHAT_MSG_WHISPER", "x", "Carl Rot", carl.guid)
+    chat("CHAT_MSG_TEXT_EMOTE", "x", "Carl Rot", carl.guid)
+    players.target = berta
+    aura("target", 4242, 1800, "player")
+    _G.issecretvalue = originalSecret
+    helpers.assertEqual(count(carl.guid, "whisperIn"), 1, "secret senders are skipped")
+    helpers.assertEqual(count(berta.guid, "buffOut"), 0, "secret auras are skipped")
+
+    -- Emotes
+    chat("CHAT_MSG_TEXT_EMOTE", "Ihr winkt Berta zu.", "Anna Muster", me)
+    helpers.assertEqual(count(berta.guid, "emote"), 1, "own emote at the target")
+    players.target = nil
+    players.nameplate1, players.nameplate1target = berta, carl
+    chat("CHAT_MSG_TEXT_EMOTE", "Berta winkt Carl zu.", "Berta Blau", berta.guid)
+    helpers.assertEqual(count(berta.guid, "emote"), 1, "emotes at others do not count")
+    players.nameplate1target = { guid = me, name = "Anna" }
+    chat("CHAT_MSG_TEXT_EMOTE", "Berta winkt Euch zu.", "Berta Blau", berta.guid)
+    helpers.assertEqual(count(berta.guid, "emote"), 2, "emote at the player")
+    players.nameplate1, players.nameplate1target = nil, nil
+    chat("CHAT_MSG_TEXT_EMOTE", "Carl winkt Euch zu.", "Carl Rot", carl.guid)
+    chat("CHAT_MSG_TEXT_EMOTE", "Carl tanzt.", "Carl Rot", carl.guid)
+    helpers.assertEqual(count(carl.guid, "emote"), 1, "without a unit the address decides")
+
+    -- Duels
+    mock.Fire("DUEL_REQUESTED", "Carl Rot")
+    helpers.assertEqual(count(carl.guid, "duel"), 1, "known by name")
+    mock.Fire("DUEL_REQUESTED", "Dora Gelb")
+    helpers.assertEqual(Encounters.Get(dora.guid), nil, "unknown opponent waits")
+    players.mouseover = dora
+    mock.Fire("UPDATE_MOUSEOVER_UNIT")
+    mock.Fire("UPDATE_MOUSEOVER_UNIT")
+    players.mouseover = nil
+    helpers.assertEqual(count(dora.guid, "duel"), 1, "opponent resolved once")
+    players.target = berta
+    mock.hooks.StartDuel("target")
+    helpers.assertEqual(count(berta.guid, "duel"), 1, "own request")
+
+    -- Buffs
+    aura("target", 1459, 1800, "player")
+    players.party1 = berta
+    aura("party1", 1459, 1800, "player")
+    aura("target", 139, 15, "player")
+    aura("target", 465, 0, "player")
+    aura("target", 118, 1800, "player", false, true)
+    aura("target", 1243, 1800, "player", true)
+    aura("target", 1243, 1800, "party1")
+    aura("player", 21562, 3600, "party1")
+    aura("player", 1459, 1800, "player")
+    mock.Fire("UNIT_AURA", "target", { isFullUpdate = false, removedAuraInstanceIDs = { 1 } })
+    players.party1, players.target = nil, nil
+    mock.RunTimers()
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local entry = scope.bundle.encounters[berta.guid]
+        helpers.assertEqual(entry.buffsOut, "1459:1", "given buffs")
+        helpers.assertEqual(entry.buffsIn, "21562:1", "received buffs")
+        helpers.assertEqual(entry.name, "Berta Blau", "full name")
+        helpers.assertEqual(entry.guild, "Nordlicht", "guild")
+        helpers.assertTrue(entry.spots ~= nil, "place")
+    end
+    helpers.assertEqual(Encounters.Count(Encounters.Get(berta.guid)), 8, "total")
+
+    -- Views
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.EncountersBrowser.Build(host)
+    view:Reveal(berta.guid)
+    helpers.assertEqual(#view.scroll.data, 3, "all players")
+    helpers.assertEqual(rowIn(view.detail.links, "spell:1459").text, "Zauber 1459", "buff row")
+    helpers.assertEqual(view.detail.facts.rows[1].value:GetText(), "Magier", "class")
+    view.search:SetText("nordlicht")
+    view:Rebuild()
+    helpers.assertEqual(#view.scroll.data, 1, "search by guild")
+    view.search:SetText("")
+    mock.MenuItem("Interaktion", "whisper").setSelected("whisper")
+    helpers.assertEqual(#view.scroll.data, 1, "filter by interaction")
+    helpers.assertEqual(view.scroll.data[1].value, "2", "count of the filtered kind")
+    mock.MenuItem("Interaktion", "all").setSelected("all")
+    mock.MenuItem("Gruppieren nach", "class").setSelected("class")
+    helpers.assertEqual(#view.scroll.data, 5, "two class groups")
+    helpers.assertEqual(view.scroll.data[3].text, "Unbekannte Klasse", "unknown class last")
+    mock.MenuItem("Gruppieren nach", "none").setSelected("none")
+
+    local page = ns.Modules.SearchPage.Build(host)
+    page:SetQuery("berta")
+    helpers.assertTrue(rowIn(page.results, "encounter:" .. berta.guid) ~= nil, "search")
+    ns.UI.Book:Open("dashboard")
+    helpers.assertEqual(#dashboardRows("encounters"), 3, "overview")
+    ns.UI.Book:Select("encounters", berta.guid)
+    helpers.assertTrue(selected("encounter:" .. berta.guid), "player selected")
+    local link = ns.Services.Notes.LinkKey("encounters", berta.guid)
+    helpers.assertEqual(ns.Widgets.LinkRows.ForLink(link).target, berta.guid, "linked note")
+
+    GameTooltip.hooks.OnTooltipCleared(GameTooltip)
+    GameTooltip.lines = {}
+    mock.tooltipCallbacks[2](GameTooltip, { guid = berta.guid })
+    helpers.assertEqual(#GameTooltip.lines, 3, "tooltip of a known player")
+    helpers.assertTrue(GameTooltip.lines[2]:find("Gruppen: 2, Handel: 1", 1, true) ~= nil, "tooltip summary")
+    GameTooltip.hooks.OnTooltipCleared(GameTooltip)
+
+    view.detail.forget.__scripts.OnClick(view.detail.forget)
+    mock.AcceptPopup()
+    helpers.assertEqual(Encounters.Get(berta.guid), nil, "forgotten")
+    mock.RunTimers()
+    host:Hide()
 end)
 
 helpers.test("The book closes and flushes pending note edits", function()

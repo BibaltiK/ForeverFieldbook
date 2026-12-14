@@ -12,6 +12,8 @@ local function accountDefaults()
             debug = false,
             trackNameplates = false,
             captureAllPages = true,
+            pinSize = 22,
+            useTomTom = true,
         },
         window = {
             point = "CENTER",
@@ -44,13 +46,20 @@ local function accountDefaults()
             notesGroup = "none",
             fishingSort = "name",
             fishingGroup = "zone",
+            gatheringKind = "all",
+            gatheringSort = "name",
+            gatheringGroup = "zone",
+            encountersKind = "all",
+            encountersSort = "recent",
+            encountersGroup = "none",
         },
         collapsed = {},
     }
 end
 
 -- Data that follows the active mode: notes, opened writings, tracked collection
--- items, quests, fishing places and the dates of newly acquired mounts and pets.
+-- items, quests, fishing and gathering places, met players and the dates of newly
+-- acquired mounts and pets.
 local function bundleDefaults()
     return {
         notes = {},
@@ -60,6 +69,8 @@ local function bundleDefaults()
         quests = {},
         books = {},
         fishing = {},
+        gathering = {},
+        encounters = {},
     }
 end
 
@@ -71,6 +82,8 @@ local function characterDefaults()
         recipesKnown = {},
         recipesLearned = {},
         modeHint = false,
+        -- Members of the current group that were already counted.
+        group = {},
     }
     return defaults
 end

@@ -31,6 +31,8 @@ local noteRow = rowOf(LinkRows.Note)
 local bookRow = rowOf(LinkRows.Book)
 local recipeRow = rowOf(LinkRows.Recipe)
 local fishingRow = rowOf(LinkRows.Fishing)
+local gatheringRow = rowOf(LinkRows.Gathering)
+local encounterRow = rowOf(LinkRows.Encounter)
 local questRow = rowOf(LinkRows.Quest)
 
 local function collectionRow(top, value)
@@ -38,9 +40,9 @@ local function collectionRow(top, value)
 end
 
 -- Each section reads its ranking from `fetch` and turns every result into a row.
-local function newest(fetch, toRow)
+local function newest(fetch, toRow, title)
     return {
-        title = L["Newest"],
+        title = title or L["Newest"],
         count = NEWEST_COUNT,
         fetch = fetch,
         toRow = function(top)
@@ -71,6 +73,10 @@ local columns = {
         },
         { moduleID = "quests", sections = { newest(Services.Quests.Newest, questRow) } },
         { moduleID = "notes", sections = { newest(Services.Notes.Newest, noteRow) } },
+        {
+            moduleID = "encounters",
+            sections = { newest(Services.Encounters.Newest, encounterRow, L["Recent"]) },
+        },
         { moduleID = "collection", sections = { newest(Services.Collection.Newest, collectionRow) } },
     },
     {
@@ -84,6 +90,7 @@ local columns = {
         { moduleID = "books", sections = { newest(Services.Books.Newest, bookRow) } },
         { moduleID = "recipes", sections = { newest(Services.Recipes.Newest, recipeRow) } },
         { moduleID = "fishing", sections = { newest(Services.Fishing.Newest, fishingRow) } },
+        { moduleID = "gathering", sections = { newest(Services.Gathering.Newest, gatheringRow) } },
     },
 }
 

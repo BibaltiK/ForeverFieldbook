@@ -2,7 +2,7 @@
 
 A small field journal for the **WoW Forever** client (Interface `16001`): personal
 notes, a collection browser, a bestiary of the creatures you meet, a library of
-the writings you open, and the places where you fished.
+the writings you open, the places where you fished, and the players you met.
 
 The addon is Forever-only and intentionally dependency-free. Everything is
 resolved through the addon namespace; no Ace3 or other libraries are bundled.
@@ -18,11 +18,11 @@ the style of the client's list windows. Group headers collapse and expand, the
 **-** / **+** button does so for all groups of a list at once; the
 choice of grouping and filters is saved per account.
 
-- **Search** – finds notes, creatures, items, quests, recipes, fishing places, writings and
+- **Search** – finds notes, creatures, items, quests, recipes, fishing and gathering places, players, writings and
   collection entries in one list, grouped by tab.
 - **Notes** – create, edit, tag and search free-form notes. Notes are saved per
   character and auto-save while typing. Notes can be grouped by their first tag.
-  **Add note** in the detail view of a creature, item, quest, recipe or fishing place creates a
+  **Add note** in the detail view of a creature, item, quest, recipe, fishing or gathering place or player creates a
   note that is linked to it; the record lists its notes, and the note opens its
   record.
 - **Collection** – mounts and battle pets are read from the client journals;
@@ -39,8 +39,12 @@ choice of grouping and filters is saved per account.
 - **Places** – creatures and gathered items remember where they were met, up to
   20 places each. The player's position is used, so a sighting is approximate;
   looting, trading and quest windows make the place precise. A click on a place
-  or **Show on map** opens the world map with a pin for every place of the entry,
+  or **Show on map** opens the world map with a pin for every place of the entry;
   a right-click sets a waypoint. There are no coordinates in dungeons.
+  Pins show the found item or the kind of entry, with a ring in the color of that
+  kind. Their size can be set in the options.
+  When the **TomTom** addon is active, waypoints are set there and its arrow shows
+  the way. This can be turned off in the options.
 - **Quests** – every offered or accepted quest of the active data mode with its
   status, level, starter and ender, objectives, needed items, received rewards
   and places. Quests that are already in the log are added without their starter.
@@ -61,6 +65,21 @@ choice of grouping and filters is saved per account.
   search also finds a place by its fish, and the items tab lists where an item
   was caught. Only loot windows count as catches, so casts without a catch are not
   recorded. Schools of fish are not told apart from open water.
+- **Resources** – every place where you gathered herbs, mined or skinned, by zone and
+  subzone: each herb, vein and creature with the number of gathers, the chance of
+  its items, your skill at the gathers, and the position of the finds (up to 20 per
+  source and place; finds close to each other are merged). Can be filtered by
+  profession. A gather counts when its spell opens a loot window, so each tap of a
+  vein counts. Chests and normal loot are not listed.
+- **Encounters** – players you interacted with; seeing someone does not count.
+  A group counts each member once until you leave it, except in battlegrounds and
+  arenas. Opened trade windows, whispers in both directions, duel requests,
+  directed emotes and buffs count each time. Buffs are helpful auras of at least
+  60 seconds that you gave or received; the same spell between the same players
+  counts once in 10 minutes, and refreshing a running buff does not count. Auras
+  and chat that the client hides, such as during combat in instances, are missing.
+  Names are stored in your SavedVariables only; whisper and emote texts are not
+  stored at all. The unit tooltip of a known player shows the encounters.
 - **Data mode** – per character, in the options. It is a visibility switch:
   every observation (sightings, kills, loot, vendors, finds, quest rewards and
   library pages) is recorded into the account data and the character data at
@@ -94,7 +113,7 @@ and kills whose GUIDs the client hides as secret values are skipped. Use
 readable in your current situation.
 
 Hovering a recorded mob shows its kill count in the Blizzard unit tooltip. This
-can be disabled under the options ("Show kills in tooltip").
+can be disabled under the options ("Show records in tooltip").
 
 ## Usage
 
@@ -111,6 +130,8 @@ can be disabled under the options ("Show kills in tooltip").
 | `/ff quests` | Open the quests tab |
 | `/ff recipes` | Open the recipes tab |
 | `/ff fishing` | Open the fishing tab |
+| `/ff resources` | Open the resources tab (`/ff gathering` works too) |
+| `/ff encounters` | Open the encounters tab |
 | `/ff settings` | Open the options |
 
 The Fieldbook can also be opened from the addon compartment.
@@ -131,6 +152,12 @@ The Fieldbook can also be opened from the addon compartment.
   `n` title, `l` level, `m` map, `s` first seen, `t` accepted, `d` handed in,
   `turnins`, `items` rewards, `o` objectives, `g`/`gn` starter (creature id or
   object name), `i` starting item, `e`/`en` ender and `spots`.
+  `gathering` is keyed by `mapID:subzone`: `gathers`, `firstSeen`, `lastSeen` and
+  `sources`, keyed by `profession:id`, with `kind`, `name`, `count`, `loot` as
+  `itemID:gathers,...`, `skillMin`, `skillMax` and `spots`.
+  `encounters` is keyed by player GUID: `name`, `class`, `race`, `level`, `guild`,
+  `firstSeen`, `lastSeen`, `lastKind`, `counts` per interaction, `buffsOut` and
+  `buffsIn` as `spellID:count,...` and `spots`.
 - `ForeverFieldbookBestiaryDB` (per character): `mobs` and `npcs`. Mob loot is
   stored as the compact string `itemID:drops,...`, where `drops` is the number
   of corpses that dropped the item. The drop chance shown in the bestiary is
@@ -165,6 +192,7 @@ Core/      Bootstrap, Localization, Util, Compat, Events, Database
 Shared/    Constants, Cache
 Services/  Search, Notes, Collection, Bestiary, Books, Items, Loot, Locations, Quests, …
 Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Recipes/, Quests/,
+           Fishing/, Gathering/, Encounters/,
            Dashboard, Search, Toolbar
 UI/        Theme, Book, MapPins, Widgets/
 Options/   Settings panel
