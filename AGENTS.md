@@ -1,7 +1,9 @@
 # AGENTS.md — Forever Fieldbook
 
 ## Target Environment
-- Target interface: 16001 (WoW Forever / Build 1.60+), Lua 5.1.
+- Target interfaces: 16001 (WoW Forever / Build 1.60+) and 120107 (Retail / Build 12.1.7), Lua 5.1.
+- One package serves both clients. Handle client differences only in `Core/Compat.lua`, and detect
+  them by the API that differs instead of by the client version.
 - Use the mainline API. Where a `C_*` namespace replaces a deprecated global, call the namespace:
   - `C_Spell.GetSpellInfo` instead of `GetSpellInfo`
   - `C_UnitAuras` instead of `UnitAura`

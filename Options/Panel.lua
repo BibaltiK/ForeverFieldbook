@@ -156,7 +156,7 @@ function Options:Build()
     local title = Theme.CreateText(panel, "GameFontNormalLarge", L["Forever Fieldbook"])
     title:SetPoint("TOPLEFT", 0, 0)
 
-    local subtitle = Theme.CreateMutedText(panel, L["A field journal for the Forever client."])
+    local subtitle = Theme.CreateMutedText(panel, L["A field journal for your adventures."])
     subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
     subtitle:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
     subtitle:SetJustifyH("LEFT")

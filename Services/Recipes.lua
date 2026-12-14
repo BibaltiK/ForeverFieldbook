@@ -45,12 +45,17 @@ local function foundRecipeNames()
     return names
 end
 
+-- Retail recipes also have slots for optional and finishing reagents.
+local function isRequiredSlot(slot)
+    return slot.required or slot.reagentType == Enum.CraftingReagentType.Basic
+end
+
 local function reagentsText(schematic)
     local text
     for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
         local reagent = slot.reagents and slot.reagents[1]
         local quantity = slot.quantityRequired
-        if reagent and reagent.itemID and quantity and quantity > 0 then
+        if isRequiredSlot(slot) and reagent and reagent.itemID and quantity and quantity > 0 then
             text = LootCodec.Add(text, reagent.itemID, quantity)
         end
     end

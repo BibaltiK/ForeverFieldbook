@@ -2,6 +2,9 @@
 
 ## v1.60.1-0.3.0 - Unreleased
 
+- The Fieldbook now also loads on Retail (12.1.7). Each client keeps its own records. Players
+  of other realms are listed as "Name-Realm" there, and recipes list only their required
+  reagents, not the optional ones.
 - Redesigned the overview. Tiles show the number of recorded creatures, items, quests,
   recipes and documents and how many are new today. Below, round icons in loose
   groups show what is recorded for the current place: open quests, most killed

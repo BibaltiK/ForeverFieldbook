@@ -1,11 +1,12 @@
 # Forever Fieldbook
 
-A small field journal for the **WoW Forever** client (Interface `16001`): personal
-notes, a collection browser, a bestiary of the creatures you meet, a library of
-the writings you open, the places where you fished, and the players you met.
+A small field journal for **WoW Forever** (Interface `16001`) and **Retail** (Interface
+`120107`): personal notes, a collection browser, a bestiary of the creatures you meet, a
+library of the writings you open, the places where you fished, and the players you met.
 
-The addon is Forever-only and intentionally dependency-free. Everything is
-resolved through the addon namespace; no Ace3 or other libraries are bundled.
+The same package runs on both clients and is intentionally dependency-free. Each client
+keeps its own records. Everything is resolved through the addon namespace; no Ace3 or
+other libraries are bundled.
 
 ## Features
 
@@ -216,7 +217,10 @@ tests/     Runner, mock, specs
 
 ### Compatibility notes
 
-- Target client: WoW Forever, build `1.60.1`, Interface `16001`, Lua 5.1.
+- Target clients: WoW Forever, build `1.60.1`, Interface `16001`, and Retail, build
+  `12.1.7`, Interface `120107`. Both use Lua 5.1 and the mainline API.
+- Differences between the clients are handled in `Core/Compat.lua`, such as the second
+  value of `UnitName`: a surname on Forever, a realm on Retail.
 - Only the modern `C_*` API is used (`C_Item`, `C_Map`, `C_MountJournal`,
   `C_PetJournal`, `C_ToyBox`, `C_CreatureInfo`, `C_Timer`, `C_Secrets`, …).
 - Unit identity and item reads are routed through `Core/Compat.lua`, which

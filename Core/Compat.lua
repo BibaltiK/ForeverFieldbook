@@ -3,6 +3,9 @@ local _, ns = ...
 local Compat = ns.Compat
 
 local shouldUnitIdentityBeSecret = C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret
+-- Only WoW Forever has surnames and this constant; Retail has realm names instead.
+local surnameConstants = _G.Constants and _G.Constants.CharacterNameSeparatorConsts
+local NAME_SEPARATOR = surnameConstants and surnameConstants.CHARACTERNAME_SURNAME_SEPARATOR or "-"
 
 function Compat.IsSecret(value)
     return issecretvalue ~= nil and issecretvalue(value)
@@ -116,16 +119,16 @@ local function readable(value)
     return value
 end
 
--- WoW Forever characters have a first name and a surname. UnitName returns the
--- surname as its second value there.
+-- The second value of UnitName is the surname on WoW Forever. On Retail it is the
+-- realm, which is missing for players of the own realm.
 function Compat.PlayerFullName(unit)
-    local name, surname = UnitName(unit or "player")
-    name, surname = readable(name), readable(surname)
-    if not name or not surname then
+    local name, suffix = UnitName(unit or "player")
+    name, suffix = readable(name), readable(suffix)
+    if not name or not suffix then
         return name
     end
 
-    return name .. _G.Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR .. surname
+    return name .. NAME_SEPARATOR .. suffix
 end
 
 local function isOtherPlayer(guid)
@@ -167,6 +170,11 @@ function Compat.PlayerByGUID(guid, name)
     name = readable(name) or readable(firstName)
     if not name then
         return nil
+    end
+
+    -- Retail chat events also name the own realm, which units leave out.
+    if not surnameConstants then
+        name = Ambiguate(name, "none")
     end
 
     return { guid = guid, name = name, class = readable(class), race = readable(race) }

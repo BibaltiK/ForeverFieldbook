@@ -2180,6 +2180,31 @@ helpers.test("Gathering records places with positions and links them everywhere"
     mock.spellNames = {}
 end)
 
+helpers.test("Retail names players by realm", function()
+    mock.WithRetailNames(function()
+        local retail = helpers.newNamespace()
+        helpers.loadFile("Core/Compat.lua", retail)
+        local Compat = retail.Compat
+        mock.players.target = { guid = "Player-1-000000E1", name = "Emil" }
+        mock.players.party1 = { guid = "Player-2-000000F1", name = "Frida", surname = "Fremdland" }
+
+        helpers.assertEqual(Compat.PlayerUnit("target").name, "Emil", "own realm")
+        helpers.assertEqual(Compat.PlayerUnit("party1").name, "Frida-Fremdland", "other realm")
+        helpers.assertEqual(Compat.PlayerByGUID("Player-1-000000E1", "Emil-Heimat").name, "Emil", "chat, own realm")
+        helpers.assertEqual(
+            Compat.PlayerByGUID("Player-2-000000F1", "Frida-Fremdland").name,
+            "Frida-Fremdland",
+            "chat, other realm"
+        )
+    end)
+    mock.players.target, mock.players.party1 = nil, nil
+end)
+
+helpers.test("Recipes keep only required reagents", function()
+    ns.Services.Recipes.Capture()
+    helpers.assertEqual(ns.recipesDB.recipes[9001].r, "777:2", "no optional or finishing reagents")
+end)
+
 helpers.test("Encounters count interactions with other players", function()
     local Encounters = ns.Services.Encounters
     local berta = {

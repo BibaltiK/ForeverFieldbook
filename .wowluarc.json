@@ -1,6 +1,6 @@
 {
   "addonRoot": true,
-  "flavors": ["forever"],
+  "flavors": ["forever", "retail"],
   "ignore": [".git/", "tests/"],
   "globals": {
     "write": ["ForeverFieldbook_OnAddonCompartmentClick"]

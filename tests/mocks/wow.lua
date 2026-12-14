@@ -611,6 +611,22 @@ function mock.AcceptPopup()
     return true
 end
 
+-- Runs `fn` with the player name API of Retail, where UnitName returns the realm
+-- and chat events always name it.
+function mock.WithRetailNames(fn)
+    local constants, ambiguate = _G.Constants, _G.Ambiguate
+    _G.Constants = {}
+    _G.Ambiguate = function(name)
+        return (name:gsub("%-Heimat$", ""))
+    end
+
+    local ok, err = pcall(fn)
+    _G.Constants, _G.Ambiguate = constants, ambiguate
+    if not ok then
+        error(err, 0)
+    end
+end
+
 function mock.Install()
     _G.CreateFrame = function(kind, name, parent, template)
         return newWidget(kind, name, parent, template)
@@ -1097,7 +1113,9 @@ function mock.Install()
                 name = "Friedenstrank",
                 outputItemID = 12345,
                 reagentSlotSchematics = {
-                    { quantityRequired = 2, reagents = { { itemID = 777 } } },
+                    { quantityRequired = 2, reagentType = 1, required = true, reagents = { { itemID = 777 } } },
+                    { quantityRequired = 1, reagentType = 0, required = false, reagents = { { itemID = 888 } } },
+                    { quantityRequired = 1, reagentType = 2, required = false, reagents = { { itemID = 889 } } },
                 },
             }
         end,
@@ -1217,6 +1235,7 @@ function mock.Install()
         Profession = { Herbalism = 4, Mining = 6, Fishing = 10, Skinning = 11 },
         LootSlotType = { None = 0, Item = 1, Money = 2, Currency = 3 },
         ItemClass = { Recipe = 9, Questitem = 12 },
+        CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 },
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },
     }
 
