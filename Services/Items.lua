@@ -18,8 +18,9 @@ end
 
 -- Writes the find into every scope and refreshes the name and quality of known
 -- items. Chat and debug output follow the character
--- scope, so they report what this character discovered.
-function Items.Record(itemID, name, quality, quantity)
+-- scope, so they report what this character discovered. With `silent` the caller
+-- announces new items itself.
+function Items.Record(itemID, name, quality, quantity, silent)
     if not ns.recordScopes then
         return
     end
@@ -31,7 +32,7 @@ function Items.Record(itemID, name, quality, quantity)
         if not entry then
             entry = { f = 0, s = time() }
             items[itemID] = entry
-            if scope.character then
+            if scope.character and not silent then
                 ns.Announce(ns.L["New item"], name or ns.L["Item #%d"]:format(itemID), ns.ChatColors.item)
             end
         end

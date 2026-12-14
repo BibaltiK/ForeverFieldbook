@@ -36,6 +36,7 @@ Services\Encounters.lua
 Services\Loot.lua
 Services\Vendor.lua
 Services\Mail.lua
+Services\Inventory.lua
 Services\Quests.lua
 Services\QuestItems.lua
 Services\Recipes.lua

@@ -50,6 +50,10 @@
   once to restore the professions, found recipes and recipes of other characters.
 - Items in your mailbox, such as auction house purchases, are now recorded in the items
   tab without counting as finds. Browsing the auction house records nothing.
+- Your worn equipment and the items in your bags, your bank (including the account bank)
+  and the guild bank tabs you open are now recorded in the items tab without counting as finds, so it also lists
+  what you owned before installing the addon. Larger batches are announced in the
+  chat as one number.
 - Added a resources tab (`/ff resources`) for herbalism, mining and skinning: every
   place where you gathered, by zone, with each herb, vein and skinned creature, the
   chance of its items, your skill at the gathers and the position of the finds on

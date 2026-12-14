@@ -49,6 +49,7 @@ ns.Locales.deDE = {
     ["Vendor price: %s"] = "Verkaufspreis: %s",
     ["Quest rewards: %d"] = "Questbelohnungen: %d",
     ["New item"] = "Neues Item",
+    ["New items"] = "Neue Items",
     ["New creature"] = "Neue Kreatur",
     ["First kill"] = "Erster Kill",
     ["New loot"] = "Neue Beute",

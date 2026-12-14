@@ -429,6 +429,72 @@ helpers.test("Mailed items are recorded without counting as finds", function()
     end
 end)
 
+helpers.test("Items in bags, bank and guild bank are recorded without counting as finds", function()
+    local items = ns.accountItemsDB.items
+    for itemID = 4601, 4607 do
+        mock.items[itemID] = { name = "Besitz " .. itemID, quality = 1 }
+    end
+    mock.items[4602] = nil
+    mock.bags = { [0] = { 4601, nil, 4602 }, [5] = { 4603 }, [7] = { 4604 }, [15] = { 4605 } }
+    mock.guildBank = { { [98] = 4606 }, { 4607 } }
+
+    local printed = {}
+    local originalPrint = print
+    _G.print = function(text)
+        printed[#printed + 1] = text
+    end
+    mock.Fire("BAG_UPDATE_DELAYED")
+    local bankBeforeOpening = items[4604]
+    mock.Fire("BANKFRAME_OPENED")
+    mock.Fire("GUILDBANKBAGSLOTS_CHANGED")
+    mock.RunTimers()
+    local stillLoading = items[4602]
+    mock.items[4602] = { name = "Besitz 4602", quality = 1 }
+    mock.Fire("GET_ITEM_INFO_RECEIVED", 4602, true)
+    mock.Fire("BAG_UPDATE_DELAYED")
+    mock.Fire("BANKFRAME_CLOSED")
+    mock.RunTimers()
+    _G.print = originalPrint
+
+    helpers.assertEqual(bankBeforeOpening, nil, "bank is closed")
+    helpers.assertEqual(stillLoading, nil, "name is still loading")
+    for itemID = 4601, 4606 do
+        helpers.assertEqual(items[itemID].n, "Besitz " .. itemID, "name")
+        helpers.assertEqual(items[itemID].f, 0, "not a find")
+        helpers.assertTrue(ns.characterItemsDB.items[itemID] ~= nil, "character scope")
+    end
+    helpers.assertEqual(items[4607], nil, "guild bank tab that was not opened")
+    local text = table.concat(printed, "\n")
+    helpers.assertTrue(#printed <= 3, "a batch is announced as a number: " .. text)
+    helpers.assertTrue(text:find("Gegenstände", 1, true) ~= nil, "number of new items")
+
+    mock.bags, mock.guildBank = {}, {}
+    for itemID = 4601, 4607 do
+        mock.items[itemID], items[itemID], ns.characterItemsDB.items[itemID] = nil, nil, nil
+    end
+end)
+
+helpers.test("Worn equipment, profession tools and bags are recorded", function()
+    local items = ns.accountItemsDB.items
+    local slots = { [1] = 4611, [19] = 4612, [20] = 4613, [35] = 4614 }
+    for _, itemID in pairs(slots) do
+        mock.items[itemID] = { name = "Angelegt " .. itemID, quality = 2 }
+    end
+
+    mock.equipment = { [1] = 4611 }
+    mock.Fire("BAG_UPDATE_DELAYED")
+    helpers.assertEqual(items[4611].f, 0, "recorded after login, not a find")
+    mock.equipment = slots
+    mock.Fire("PLAYER_EQUIPMENT_CHANGED", 19, false)
+    mock.RunTimers()
+
+    mock.equipment = {}
+    for slot, itemID in pairs(slots) do
+        helpers.assertTrue(items[itemID] ~= nil, "slot " .. slot)
+        mock.items[itemID], items[itemID], ns.characterItemsDB.items[itemID] = nil, nil, nil
+    end
+end)
+
 helpers.test("Cash on delivery items are recorded once they are paid", function()
     local items, money = ns.accountItemsDB.items, mock.money
     mock.money = 500

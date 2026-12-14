@@ -99,10 +99,11 @@ choice of grouping and filters is saved per account.
   and tracked collection items are written to the mode that is active when
   you create them. Switching never deletes or changes data.
 - **Items** – account-wide list of every item that has dropped, been
-  rewarded by a quest, been sold by a merchant or arrived in your mailbox, with
-  total finds across all characters. Items seen in the auction house are not
-  recorded; a purchase is recorded once it is in the mailbox. Mailed and merchant
-  items do not count as finds, and cash on delivery items are
+  rewarded by a quest, been sold by a merchant, arrived in your mailbox, is worn
+  by you or lies in your bags, your bank or a guild bank tab you opened, with total finds across all
+  characters. Items seen in the auction house are not
+  recorded; a purchase is recorded once it is in the mailbox. Mailed, merchant,
+  worn and stored items do not count as finds, and cash on delivery items are
   recorded once you paid for them. The detail view lists the merchants that sell the item by zone
   with their prices, the mobs that drop it by zone with the highest drop chance
   first, the quests that need or reward it and the recipes that need it in

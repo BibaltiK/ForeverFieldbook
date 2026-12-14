@@ -49,6 +49,7 @@ ns.Locales.enUS = {
     ["Vendor price: %s"] = "Vendor price: %s",
     ["Quest rewards: %d"] = "Quest rewards: %d",
     ["New item"] = "New item",
+    ["New items"] = "New items",
     ["New creature"] = "New creature",
     ["First kill"] = "First kill",
     ["New loot"] = "New loot",

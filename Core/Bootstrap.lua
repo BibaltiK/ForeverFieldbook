@@ -41,6 +41,7 @@ ns.Services = {
     LootCodec = {},
     Vendor = {},
     Mail = {},
+    Inventory = {},
     QuestItems = {},
     Quests = {},
     Recipes = {},

@@ -1071,6 +1071,41 @@ function mock.Install()
         return "Beruf " .. index, 136245, 1, 75, 1, 0, 180 + index, 0
     end
 
+    -- Item ids by slot: bags and bank tabs by bag id, guild bank by tab.
+    mock.bags = {}
+    mock.guildBank = {}
+    mock.equipment = {}
+    _G.INVSLOT_FIRST_EQUIPPED = 1
+    _G.GetInventoryItemID = function(_, slot)
+        return mock.equipment[slot]
+    end
+    _G.C_Container = {
+        ContainerIDToInventoryID = function(bagID)
+            return 30 + bagID
+        end,
+        GetContainerNumSlots = function(bagID)
+            return mock.bags[bagID] and 20 or 0
+        end,
+        GetContainerItemID = function(bagID, slot)
+            return mock.bags[bagID][slot]
+        end,
+    }
+    _G.C_Bank = {
+        FetchViewableBankTypes = function()
+            return { 0, 2 }
+        end,
+        FetchPurchasedBankTabIDs = function(bankType)
+            return bankType == 0 and { 6, 7 } or { 15 }
+        end,
+    }
+    _G.GetCurrentGuildBankTab = function()
+        return 1
+    end
+    _G.GetGuildBankItemLink = function(tab, slot)
+        local itemID = mock.guildBank[tab] and mock.guildBank[tab][slot]
+        return itemID and ("|cffffffff|Hitem:%d::::|h[Item]|h|r"):format(itemID)
+    end
+
     _G.ATTACHMENTS_MAX_RECEIVE = 16
     mock.inbox = {}
     _G.GetInboxNumItems = function()
@@ -1232,6 +1267,7 @@ function mock.Install()
     }
 
     _G.Enum = {
+        BagIndex = { Keyring = -1, Backpack = 0, ReagentBag = 5 },
         Profession = { Herbalism = 4, Mining = 6, Fishing = 10, Skinning = 11 },
         LootSlotType = { None = 0, Item = 1, Money = 2, Currency = 3 },
         ItemClass = { Recipe = 9, Questitem = 12 },
