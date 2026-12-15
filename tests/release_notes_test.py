@@ -11,7 +11,7 @@ SPEC.loader.exec_module(notes)
 
 CHANGELOG = """# Changelog
 
-## v1.60.1-0.6.0 - Unreleased
+## Unreleased
 
 - Work in progress.
 
@@ -45,8 +45,12 @@ class ExtractNotesTest(unittest.TestCase):
         self.assertEqual(notes.extract_notes(CHANGELOG, "v1.60.1-0.3.0-beta.1"), "- Beta change.\n")
 
     def test_unreleased_heading_is_rejected(self):
-        with self.assertRaisesRegex(notes.ReleaseNotesError, "Unreleased"):
+        with self.assertRaisesRegex(notes.ReleaseNotesError, "rename '## Unreleased'"):
             notes.extract_notes(CHANGELOG, "v1.60.1-0.6.0")
+
+    def test_released_unreleased_section(self):
+        changelog = CHANGELOG.replace("## Unreleased", "## v1.60.1-0.6.0")
+        self.assertEqual(notes.extract_notes(changelog, "v1.60.1-0.6.0"), "- Work in progress.\n")
 
     def test_crlf_is_normalized(self):
         result = notes.extract_notes(CHANGELOG.replace("\n", "\r\n"), "v1.60.1-0.3.0")

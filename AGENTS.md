@@ -55,8 +55,9 @@ listed in `.pkgmeta`.
 
 - The release notes are only the `CHANGELOG.md` section of the tag, cut out by
   `.github/scripts/prepare_release_notes.py`: the heading must be `## <tag>` or the
-  range `## <first-tag> - <tag>`, without ` - Unreleased`, and `## Version:` in the
-  TOC at that tag must equal the tag's addon version. Otherwise the release fails.
+  range `## <first-tag> - <tag>` (a `## Unreleased` section is never published), and
+  `## Version:` in the TOC at that tag must equal the tag's addon version. Otherwise the
+  release fails.
 - The repository secret `CF_API_TOKEN` holds the CurseForge API token.
 - To publish an existing tag again, run the workflow manually with `release_tag`;
   this does not move the tag.
@@ -66,35 +67,43 @@ listed in `.pkgmeta`.
 
 ## Push & Changelog Workflow
 
-### Before `git push`
-1. Remove ` - Unreleased` from the current version heading in `CHANGELOG.md` (e.g., `## v1.60.1-0.1.0 - Unreleased` → `## v1.60.1-0.1.0`).
-2. Commit the change, then push.
+Unreleased changes carry no version. They are collected under one `## Unreleased`
+heading directly under `# Changelog`, and `## Version:` in `ForeverFieldbook.toc` keeps
+the addon version of the last release until the next release.
 
-### After `git push`
-1. Ask the user which version level to bump for the next cycle (**Major**, **Minor**, or **Patch**).
-2. Update the `MAJOR.MINOR.PATCH` segment (preserving any prefix such as `v1.60.1-`):
+### Plain push (no release)
+1. Add every change of the batch to the `## Unreleased` section (see *Changelog coverage*).
+2. Do not touch any version: neither the `## Unreleased` heading nor `## Version:` in the TOC.
+3. Commit, then push.
+
+### Release
+1. Ask the user which version level to bump (**Major**, **Minor** or **Patch**) and which
+   channel, if any (`-alpha`, `-beta`, `-beta.<N>`), starting from the version of the last
+   release:
    - **Patch:** Increment patch only.
    - **Minor:** Increment minor and reset patch to `0`.
    - **Major:** Increment major and reset minor and patch to `0`.
-3. Insert `## <new-version> - Unreleased` at the top of `CHANGELOG.md` (directly under `# Changelog`).
-4. Set `## Version:` in `ForeverFieldbook.toc` to the same addon version in the same change.
+2. Rename `## Unreleased` to `## <tag>` (e.g., `## Unreleased` → `## v1.60.1-0.6.0`).
+3. Set `## Version:` in `ForeverFieldbook.toc` to the same addon version in the same commit.
+4. Commit, push, then create and push the tag `<tag>`.
+5. Do not add a new `## Unreleased` heading afterwards; the next change adds it.
 
 ### Version consistency
 
-The addon version is the same everywhere in the project. Whenever the newest version in
-`CHANGELOG.md` changes, change `## Version:` in `ForeverFieldbook.toc` with it. The TOC holds
-only the addon version: `## v1.60.1-0.3.0` in the changelog is `## Version: 0.3.0` in the TOC.
-Before a push, check that both match.
+The addon version is the same everywhere in the project. The TOC holds only the addon
+version: `## v1.60.1-0.3.0` in the changelog is `## Version: 0.3.0` in the TOC. The newest
+released heading in `CHANGELOG.md` and `## Version:` in the TOC must always match;
+`## Unreleased` does not count. Check this before every push.
 
 ## Changelog coverage
 
-Group consecutive patch versions that each contain only one or two changes
-under one version-range heading, rather than giving every small patch its own
-heading. For example:
+Small patch releases that each contain only one or two changes may be grouped under
+one version-range heading, rather than giving every small patch its own heading. For
+example:
 
 
 ```markdown
-## v1.60.1-0.1.0 - v1.60.1-0.2.0 - Unreleased
+## v1.60.1-0.1.0 - v1.60.1-0.2.0
 
 - First change.
 - Second change.
@@ -103,35 +112,31 @@ heading. For example:
 
 Keep all changes represented in the combined bullet list. Related adjustments
 may be combined when the final result remains clear. Extend an existing range
-when another qualifying patch follows it; keep larger change sets under their
-own headings. Do not combine released and unreleased entries. Grouping changes
-only the changelog presentation: version changes require the user's
-authorization, and the range must include every version it represents.
+when another qualifying patch release follows it; keep larger change sets under
+their own headings. Never combine released entries with the `## Unreleased`
+section. Grouping changes only the changelog presentation: version changes
+require the user's authorization, and the range must include every version it
+represents.
 
 Every push must include changelog coverage for **all changes since the previous
-push**, not just the latest local version or the most recent user request. Local
-iteration often spans many version increments before one public push.
+push**, not just the most recent user request.
 
 Before committing and pushing a batch:
 
 - Verify and record the current remote commit of `master` as the previous-push
   baseline **before** updating it. Review all commits and intended working-tree
   changes since that baseline, including staged, unstaged and new files.
-- Cross-check that complete change set against every intervening local changelog
-  entry. Include features, fixes, UI changes, behavior/default changes, tests,
+- Cross-check that complete change set against the `## Unreleased` section.
+  Include features, fixes, UI changes, behavior/default changes, tests,
   documentation and workflow changes; group related items for readability.
-- Make the latest version's release entry a self-contained cumulative summary
-  of the whole batch. Do not rely on readers finding older local-version entries
-  to learn what the new release contains. Preserve historical entries and do not
-  invent changes or describe superseded intermediate behavior as current.
-- If any push since the last public release was push-only, the next published
-  release must also cover those still-unreleased changes. Use the last published
-  release tag as the additional baseline so they are not omitted.
-- Ensure the changelog actually supplied to the packager, GitHub Release and
-  CurseForge contains this complete summary. Check the publication configuration
-  (`.pkgmeta`, `.github/scripts/prepare_release_notes.py`): only the section of the
-  tag's own heading is published, not older local entries.
+- Because plain pushes leave everything under `## Unreleased`, that section
+  always covers every change since the last release tag. Keep it a
+  self-contained cumulative summary; do not describe superseded intermediate
+  behavior as current and do not invent changes.
+- For a release, use the last published release tag as the baseline as well, so
+  that no change since that release is missing from the section that becomes
+  `## <tag>`. Only the section of the tag's own heading is published
+  (`.github/scripts/prepare_release_notes.py`), not older entries.
 
 Changelog completeness is a required pre-push check, including for push-only
-requests. A version bump or a final small fix must never hide the rest of the
-accumulated batch. This requirement does not itself authorize a push or release.
+requests. This requirement does not itself authorize a push or release.

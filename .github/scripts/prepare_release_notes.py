@@ -53,15 +53,18 @@ def heading_matches(heading, tag):
 def extract_notes(changelog, tag):
     lines = changelog.replace("\r\n", "\n").split("\n")
     starts = []
+    unreleased = False
     for index, line in enumerate(lines):
         if not line.startswith("## "):
             continue
         heading = line[3:].strip()
         if heading_matches(heading, tag):
             starts.append(index)
-        elif heading.endswith(" - Unreleased") and heading_matches(heading[: -len(" - Unreleased")], tag):
-            raise ReleaseNotesError(f"{CHANGELOG_PATH} heading for '{tag}' is still marked Unreleased")
+        elif heading == "Unreleased":
+            unreleased = True
 
+    if not starts and unreleased:
+        raise ReleaseNotesError(f"{CHANGELOG_PATH} has no heading for '{tag}': rename '## Unreleased' to '## {tag}'")
     if len(starts) != 1:
         raise ReleaseNotesError(
             f"{CHANGELOG_PATH} needs exactly one heading '## {tag}' or '## <first> - {tag}', found {len(starts)}"
