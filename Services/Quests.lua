@@ -55,7 +55,7 @@ end
 -- Called when the reward dialogue opens: remembers the offered items and the
 -- bag counts of the choices, so the picked item can be found afterwards.
 function Quests.Offer()
-    if not ns.recordScopes then
+    if not ns.IsRecording("quests") then
         return
     end
 
@@ -173,6 +173,11 @@ function Quests.TryFinish(force)
     if not offer or not offer.turnedIn then
         return
     end
+    -- Recording was turned off while the reward window was open.
+    if not ns.IsRecording("quests") then
+        pending = nil
+        return
+    end
 
     if offer.choiceCount > 1 and not offer.chosen then
         local index = chosenFromBags(offer)
@@ -224,27 +229,55 @@ function Quests.Title(questID)
     return quest and quest.n or C_QuestLog.GetTitleForQuestID(questID) or ns.L["Quest #%d"]:format(questID)
 end
 
+-- Lists and the toolbar ask for the status of every quest on each rebuild, so
+-- statuses and counts are kept until the records or the quest log change.
+local statuses, counts = {}, {}
+
+local function forgetStatuses()
+    wipe(statuses)
+    wipe(counts)
+end
+
+ns.OnDataChanged(Quests, forgetStatuses)
+for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED" }) do
+    ns.On(event, Quests, forgetStatuses)
+end
+
 -- "active", "done" or "open" for quests that were offered or abandoned.
 function Quests.Status(questID)
-    local quest = Quests.Get(questID)
-    if C_QuestLog.IsOnQuest(questID) then
-        return "active"
-    elseif (quest and quest.turnins > 0) or C_QuestLog.IsQuestFlaggedCompleted(questID) then
-        return "done"
+    local status = statuses[questID]
+    if status then
+        return status
     end
 
-    return "open"
+    local quest = Quests.Get(questID)
+    if C_QuestLog.IsOnQuest(questID) then
+        status = "active"
+    elseif (quest and quest.turnins > 0) or C_QuestLog.IsQuestFlaggedCompleted(questID) then
+        status = "done"
+    else
+        status = "open"
+    end
+
+    statuses[questID] = status
+    return status
 end
 
 -- Number of recorded quests with the given status.
 function Quests.Count(status)
-    local count = 0
+    local count = counts[status]
+    if count then
+        return count
+    end
+
+    count = 0
     for questID in pairs(ns.charDB and ns.charDB.quests or {}) do
         if Quests.Status(questID) == status then
             count = count + 1
         end
     end
 
+    counts[status] = count
     return count
 end
 
@@ -321,7 +354,7 @@ end
 
 local function openQuestID()
     local questID = GetQuestID()
-    if not ns.recordScopes or not questID or Compat.IsSecret(questID) or questID == 0 then
+    if not ns.IsRecording("quests") or not questID or Compat.IsSecret(questID) or questID == 0 then
         return nil
     end
 
@@ -396,7 +429,7 @@ end
 -- Learns the quests that are already in the log, including those accepted
 -- before they were recorded.
 function Quests.ScanLog()
-    if not ns.recordScopes then
+    if not ns.IsRecording("quests") then
         return
     end
 
@@ -438,7 +471,7 @@ ns.On("QUEST_DETAIL", Quests, function(_, startItemID)
 end)
 
 ns.On("QUEST_ACCEPTED", Quests, function(_, questID)
-    if ns.recordScopes and Quests.Learn(questID, { t = time() }) then
+    if ns.IsRecording("quests") and Quests.Learn(questID, { t = time() }) then
         ns.DataChanged()
     end
 end)

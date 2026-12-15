@@ -19,7 +19,7 @@ local backButton
 local sessionStart = time()
 local lastOpened = {}
 
-local MIN_WIDTH, MIN_HEIGHT = 980, 560
+local MIN_WIDTH, MIN_HEIGHT = 980, 600
 local MAX_HISTORY = 50
 
 -- Opened entries to go back to, as { moduleID, target }.
@@ -32,10 +32,25 @@ local function markSeen()
     end
 end
 
+-- New entries per tab as { since, added }. Counting reads every record, and the
+-- tabs ask on every change of tab, so counts are kept until the records change.
+local newCounts = {}
+
 local function countNew(moduleID)
-    local _, added = ns.Services.Overview.CountTab(moduleID, lastOpened[moduleID] or sessionStart)
+    local since = lastOpened[moduleID] or sessionStart
+    local cached = newCounts[moduleID]
+    if cached and cached.since == since then
+        return cached.added
+    end
+
+    local _, added = ns.Services.Overview.CountTab(moduleID, since)
+    newCounts[moduleID] = { since = since, added = added }
     return added
 end
+
+ns.OnDataChanged(Book, function()
+    wipe(newCounts)
+end)
 
 local function saveWindow()
     if not ns.db or not frame then
@@ -114,6 +129,7 @@ local function buildFrame()
     content = CreateFrame("Frame", nil, frame)
     content:SetPoint("TOPLEFT", tabs, "TOPRIGHT", 12, 0)
     content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 50)
+    ns.UI.Help.Build(frame, content)
 
     status = ns.Toolbar.Build(frame)
     status:SetPoint("BOTTOMLEFT", 14, 14)
@@ -189,7 +205,26 @@ end
 
 -- `newest` lists the latest entries first until the tab is opened normally;
 -- false returns to the saved view and nil keeps the current one.
+-- With the option "Timing", opening a tab reports how long its parts took.
+local function reportTiming(moduleID, started, built, refreshed)
+    if not (ns.db and ns.db.options.timing) then
+        return
+    end
+
+    local finished = debugprofilestop()
+    ns.Timing(
+        ("%s: %.1f ms (view %.1f, data %.1f, rest %.1f)"):format(
+            moduleID,
+            finished - started,
+            built - started,
+            refreshed - built,
+            finished - refreshed
+        )
+    )
+end
+
 local function show(moduleID, target, newest)
+    local started = debugprofilestop()
     local modules = ns.SortedModules()
     if #modules == 0 then
         return
@@ -207,11 +242,13 @@ local function show(moduleID, target, newest)
     currentID = module.id
 
     local host, view = moduleView(module)
+    local built = debugprofilestop()
     for hostID, otherHost in pairs(hosts) do
         otherHost:SetShown(hostID == module.id)
     end
 
     host:Show()
+    ns.UI.Help.Refresh(module.id)
     if tabs then
         tabs:SetActive(module.id)
         tabs:RefreshNew(countNew)
@@ -222,6 +259,7 @@ local function show(moduleID, target, newest)
     if module.refresh then
         module.refresh(view)
     end
+    local refreshed = debugprofilestop()
     if newest and view.scroll then
         view.scroll:ScrollToTop()
     end
@@ -234,6 +272,7 @@ local function show(moduleID, target, newest)
     if backButton then
         backButton:SetEnabled(#history > 0)
     end
+    reportTiming(module.id, started, built, refreshed)
 end
 
 -- `target` is an optional record id the module's view reveals after opening.
@@ -309,9 +348,13 @@ function Book:Toggle()
     end
 end
 
+-- Records change often while fighting and looting; the open tab rebuilds once
+-- they settle.
+local DATA_REFRESH_DELAY = 1
+
 ns.OnDataChanged(Book, function()
     if Book:IsOpen() then
-        ns.Debounce("book-refresh", 0.2, function()
+        ns.Debounce("book-refresh", DATA_REFRESH_DELAY, function()
             Book:Refresh()
         end)
     end
@@ -320,8 +363,34 @@ end)
 -- Commands that differ from the module id. The id itself keeps working.
 local COMMAND_ALIASES = { items = "compendium", resources = "gathering" }
 
+-- Writes a note at the player's position. Without a text the new note opens.
+local function quickNote(text)
+    local Locations = ns.Services.Locations
+    local spot = Locations.Here()
+    local noteID = ns.Services.Notes.Create({ title = text, spot = spot and Locations.Encode(spot) })
+    if not noteID then
+        return
+    end
+
+    if text == "" then
+        Book:Open("notes")
+        Book:Select("notes", noteID)
+        return
+    end
+
+    local zone = spot and ns.Compat.MapName(spot.mapID)
+    ns.Announce(L["Note saved"], ns.Util.JoinParts(text, zone), ns.ChatColors.chronicle)
+end
+
 local function handleSlash(input)
-    local command = ns.Util.Trim(input):lower()
+    local text = ns.Util.Trim(input)
+    local word, rest = text:match("^(%S*)%s*(.-)$")
+    if (word or ""):lower() == "note" then
+        quickNote(rest)
+        return
+    end
+
+    local command = text:lower()
     command = COMMAND_ALIASES[command] or command
     if command == "" then
         Book:Toggle()
@@ -333,11 +402,15 @@ local function handleSlash(input)
         ns.UI.TargetInfo.TogglePlacing()
     elseif command == "debug" then
         ns.ToggleDebug()
+    elseif command == "timing" then
+        ns.ToggleTiming()
+    elseif command == "pause" then
+        ns.SetRecordingPaused(not ns.db.options.recording.paused)
     elseif ns.moduleByID[command] then
         Book:Open(command)
     else
         print(
-            L["Usage: /ff [dashboard|search|notes|collection|bestiary|books|items|quests|recipes|fishing|gathering|encounters|target|settings]"]
+            L["Usage: /ff [dashboard|search|goals|notes|collection|bestiary|books|items|quests|recipes|fishing|gathering|encounters|chronicle|target|pause|settings] or /ff note <text>"]
         )
     end
 end

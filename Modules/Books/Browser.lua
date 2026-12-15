@@ -6,6 +6,8 @@ local Constants = ns.Constants
 local Books = ns.Services.Books
 local Grouping = ns.Grouping
 local Facets = ns.Widgets.Facets
+local Search = ns.Services.Search
+local dates = ns.Services.DataSets.Get("books")
 
 local BooksBrowser = {}
 ns.Modules.BooksBrowser = BooksBrowser
@@ -62,6 +64,7 @@ function BooksBrowser.Build(parent)
         end, function(entry)
             return entry.maps
         end),
+        Facets.Date("booksDate", dates.addedAt, dates.lastAt),
     }, function()
         object:Rebuild()
     end)
@@ -158,14 +161,20 @@ function BooksBrowser.Build(parent)
         }
     end
 
+    local function matches(key, entry, query)
+        return facets:Matches(entry, key)
+            and Books.Matches(entry, query.text)
+            and Search.MatchesRelations("books", entry, key, query)
+    end
+
     -- Groups keep the order of the sorted keys inside each zone.
-    local function appendGrouped(data, needle)
+    local function appendGrouped(data, query)
         local groups = {}
         local ordered = {}
         for index = 1, #keyBuffer do
             local key = keyBuffer[index]
             local entry = Books.Get(key)
-            if entry and facets:Matches(entry) and Books.Matches(entry, needle) then
+            if entry and matches(key, entry, query) then
                 local zoneKey, zoneTitle = Grouping.ZoneGroup(entry.maps)
                 local group = groups[zoneKey]
                 if not group then
@@ -185,17 +194,17 @@ function BooksBrowser.Build(parent)
     end
 
     function object:Rebuild()
-        local needle = ns.Util.Normalize(search:GetText())
+        local query = Search.Query(search:GetText())
         Books.SortedKeys(filter, keyBuffer, sortMode)
         local data = {}
 
         if grouping == "zone" then
-            appendGrouped(data, needle)
+            appendGrouped(data, query)
         else
             for index = 1, #keyBuffer do
                 local key = keyBuffer[index]
                 local entry = Books.Get(key)
-                if entry and facets:Matches(entry) and Books.Matches(entry, needle) then
+                if entry and matches(key, entry, query) then
                     data[#data + 1] = rowFor(key, entry)
                 end
             end
@@ -245,7 +254,7 @@ end
 
 ns.RegisterModule({
     id = "books",
-    title = L["Library"],
+    title = "Library",
     icon = Constants.icons.books,
     order = 110,
     section = "Records",

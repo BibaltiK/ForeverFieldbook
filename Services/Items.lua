@@ -22,7 +22,7 @@ end
 -- scope, so they report what this character discovered. With `silent` the caller
 -- announces new items itself.
 function Items.Record(itemID, name, quality, quantity, silent)
-    if not ns.recordScopes then
+    if not ns.IsRecording("items") then
         return
     end
 
@@ -67,7 +67,7 @@ end
 
 -- Name of the world object the item was gathered from, e.g. an herb node.
 function Items.SetSource(itemID, sourceName)
-    if not sourceName or not ns.recordScopes then
+    if not sourceName or not ns.IsRecording("items") then
         return
     end
 
@@ -151,23 +151,21 @@ local SORTS = {
 }
 
 function Items.SortedIDs(out, mode)
-    wipe(out)
-
     local items = store()
     if not items then
-        return out
-    end
-
-    for itemID in pairs(items) do
-        out[#out + 1] = itemID
+        return wipe(out)
     end
 
     local comparator = SORTS[mode] or SORTS.name_asc
-    table.sort(out, function(left, right)
-        return comparator(items, left, right)
+    return ns.Util.CachedSort("items:" .. tostring(mode), items, out, function(sorted)
+        for itemID in pairs(items) do
+            sorted[#sorted + 1] = itemID
+        end
+        table.sort(sorted, function(left, right)
+            return comparator(items, left, right)
+        end)
+        return sorted
     end)
-
-    return out
 end
 
 local function buildSourceIndex()
@@ -336,16 +334,6 @@ ns.OnDataChanged(Items, function()
     recipeIndex = nil
     neededIndex = nil
 end)
-
-function Items.ForgetAll()
-    local items = store()
-    if not items then
-        return
-    end
-
-    wipe(items)
-    ns.DataChanged()
-end
 
 local function firstFoundAt(item)
     return item.s

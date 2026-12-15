@@ -73,7 +73,7 @@ local function scanContainer(bagID)
 end
 
 function Inventory.ScanBags()
-    if not ns.recordScopes then
+    if not ns.IsRecording("items") then
         return
     end
 
@@ -85,7 +85,7 @@ end
 -- The inventory slots run from the head over the profession tools to the worn
 -- bags, with the reagent bag as the last one.
 function Inventory.ScanEquipment()
-    if not ns.recordScopes then
+    if not ns.IsRecording("items") then
         return
     end
 
@@ -96,7 +96,7 @@ end
 
 -- Covers the bank of the character and, where the client has one, of the account.
 function Inventory.ScanBank()
-    if not ns.recordScopes then
+    if not ns.IsRecording("items") then
         return
     end
 
@@ -109,7 +109,7 @@ end
 
 -- The client only loads the guild bank tab the player looks at.
 function Inventory.ScanGuildBank()
-    if not ns.recordScopes then
+    if not ns.IsRecording("items") then
         return
     end
 

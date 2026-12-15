@@ -26,6 +26,7 @@ function Notes.Create(fields)
         body = fields.body or "",
         tags = fields.tags or {},
         link = fields.link,
+        spot = fields.spot,
         created = now,
         updated = now,
     }
@@ -100,6 +101,58 @@ function Notes.ForRecord(moduleID, target)
     end
 
     table.sort(out)
+    return out
+end
+
+-- A note can keep one place, stored like the places of records as "mapID:x:y".
+function Notes.SetSpot(noteID, spot)
+    local note = Notes.Get(noteID)
+    if not note then
+        return false
+    end
+
+    note.spot = spot and ns.Services.Locations.Encode(spot) or nil
+    note.updated = time()
+    ns.DataChanged()
+    return true
+end
+
+function Notes.Spot(note)
+    return note and note.spot and ns.Services.Locations.Decode(note.spot)[1] or nil
+end
+
+-- Ids of the notes with a place on `mapID`.
+function Notes.OnMap(mapID, out)
+    wipe(out)
+    for noteID, note in pairs(store() or {}) do
+        local spot = Notes.Spot(note)
+        if spot and spot.mapID == mapID then
+            out[#out + 1] = noteID
+        end
+    end
+
+    table.sort(out)
+    return out
+end
+
+local MENTION_KINDS = { item = true, quest = true, spell = true }
+
+-- The items, quests and spells linked in a text, in their order and each once,
+-- as { kind, id }.
+function Notes.Mentions(text)
+    local out, seen = {}, {}
+    if type(text) ~= "string" then
+        return out
+    end
+
+    for kind, id in text:gmatch("|H(%a+):(%d+)") do
+        local key = kind .. ":" .. id
+        if MENTION_KINDS[kind] and not seen[key] then
+            seen[key] = true
+            out[#out + 1] = { kind = kind, id = tonumber(id) }
+        end
+    end
+
     return out
 end
 

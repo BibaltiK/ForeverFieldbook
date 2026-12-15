@@ -70,6 +70,73 @@ local function countSighting(guid)
     return true
 end
 
+-- Rare creatures keep the times of their latest sightings, so the bestiary can
+-- tell how long ago one was seen and roughly how often it appears.
+local MAX_RARE_SIGHTINGS = 5
+-- Sightings closer than this belong to the same appearance.
+local MIN_SIGHTING_GAP = 300
+-- A rare creature is reported again at the earliest after this time.
+local RARE_REPORT_DELAY = 600
+local reportedRares = {}
+
+function Bestiary.IsRare(entry)
+    return entry.classification == "rare" or entry.classification == "rareelite"
+end
+
+-- Times of the latest sightings of a rare creature, oldest first.
+function Bestiary.Sightings(entry)
+    local times = {}
+    for value in (entry.seen or ""):gmatch("%d+") do
+        times[#times + 1] = tonumber(value)
+    end
+
+    return times
+end
+
+local function addSightingTime(entry, now)
+    local times = Bestiary.Sightings(entry)
+    times[#times + 1] = now
+    while #times > MAX_RARE_SIGHTINGS do
+        table.remove(times, 1)
+    end
+
+    entry.seen = table.concat(times, ",")
+end
+
+-- Average time between the recorded appearances, or nil with fewer than two.
+function Bestiary.SightingGap(entry)
+    local times = Bestiary.Sightings(entry)
+    local total, gaps = 0, 0
+    for index = 2, #times do
+        local gap = times[index] - times[index - 1]
+        if gap >= MIN_SIGHTING_GAP then
+            total = total + gap
+            gaps = gaps + 1
+        end
+    end
+
+    return gaps > 0 and math.floor(total / gaps) or nil
+end
+
+local function reportRare(creatureID, entry, displayName, previousSeen, isNew, now)
+    if isNew then
+        ns.Services.Chronicle.Add("rare", { id = creatureID, n = entry.name })
+    end
+
+    local last = reportedRares[creatureID]
+    if not ns.db.options.announceRares or (last and now - last < RARE_REPORT_DELAY) then
+        return
+    end
+
+    reportedRares[creatureID] = now
+    local text = displayName
+    if previousSeen and not isNew then
+        text = ns.L["%s, last seen %s ago"]:format(displayName, ns.Util.FormatDuration(now - previousSeen))
+    end
+    ns.Announce(ns.L["Rare creature"], text, ns.ChatColors.rare)
+    PlaySound(SOUNDKIT.RAID_WARNING)
+end
+
 local function applySighting(entry, name, mapID, level, classification, creatureType, counted, now, who)
     entry.lastSeen = now
     entry.lastSeenBy = who
@@ -82,7 +149,8 @@ local function applySighting(entry, name, mapID, level, classification, creature
 
     if name then
         entry.name = name
-        entry.nameLocale = ns.locale
+        -- Names come from the client, whatever language the addon shows.
+        entry.nameLocale = GetLocale()
     end
 
     if mapID then
@@ -96,12 +164,15 @@ local function applySighting(entry, name, mapID, level, classification, creature
 
     entry.classification = classification or entry.classification
     entry.creatureType = creatureType or entry.creatureType
+    if counted and Bestiary.IsRare(entry) then
+        addSightingTime(entry, now)
+    end
 end
 
 -- Writes the sighting into every scope. Chat and debug output follow the
 -- character scope, so they report what this character discovered.
 function Bestiary.Record(unit)
-    if not unit or not ns.recordScopes then
+    if not unit or not ns.IsRecording("bestiary") then
         return
     end
 
@@ -132,12 +203,16 @@ function Bestiary.Record(unit)
     for _, scope in ipairs(ns.recordScopes) do
         local entry = ensure(scope.bestiary, creatureID, attackable)
         local isNew = entry.sightings == 0
+        local previousSeen = entry.lastSeen
         applySighting(entry, name, mapID, level, classification, creatureType, counted, now, who)
 
         if scope.character then
             local displayName = entry.name or ns.L["Unknown creature #%d"]:format(creatureID)
             if isNew then
                 ns.Announce(ns.L["New creature"], displayName, ns.ChatColors.creature)
+            end
+            if counted and Bestiary.IsRare(entry) then
+                reportRare(creatureID, entry, displayName, previousSeen, isNew, now)
             end
             local detail = ("%s [%s]"):format(displayName, guid:sub(-8))
             if not counted then
@@ -163,7 +238,7 @@ function Bestiary.Find(creatureID)
 end
 
 function Bestiary.RecordKill(creatureID)
-    if not ns.recordScopes then
+    if not ns.IsRecording("bestiary") then
         return
     end
 
@@ -189,7 +264,7 @@ end
 
 -- Adds money looted from the creature, in copper.
 function Bestiary.AddMoney(creatureID, copper)
-    if not ns.recordScopes then
+    if not ns.IsRecording("bestiary") then
         return
     end
 
@@ -201,7 +276,7 @@ end
 
 -- Adds the merchant value of items looted from the creature, in copper.
 function Bestiary.AddLootValue(creatureID, copper)
-    if not ns.recordScopes then
+    if not ns.IsRecording("bestiary") then
         return
     end
 
@@ -246,7 +321,7 @@ end
 -- Counts corpses that dropped the item, not the stack size, so the drop chance
 -- is drops divided by kills.
 function Bestiary.AddDrop(creatureID, itemID)
-    if not ns.recordScopes then
+    if not ns.IsRecording("bestiary") then
         return
     end
 
@@ -271,7 +346,7 @@ end
 -- or "buff"; `dispel` is the dispel type of the aura, if it has one; `control`
 -- is the effect id of a loss of control that the client reported.
 function Bestiary.AddAbility(creatureID, spellID, kind, dispel, control)
-    if not ns.recordScopes then
+    if not ns.IsRecording("bestiary") then
         return
     end
 
@@ -304,7 +379,7 @@ end
 
 -- Remembers that a known mob tries to run away at low health.
 function Bestiary.SetFlees(creatureID)
-    if not ns.recordScopes then
+    if not ns.IsRecording("bestiary") then
         return
     end
 
@@ -323,7 +398,7 @@ end
 
 -- Counts a cast of a known mob. `kind` is "cast", "channel" or "instant".
 function Bestiary.CountCast(creatureID, kind)
-    if not ns.recordScopes then
+    if not ns.IsRecording("bestiary") then
         return
     end
 
@@ -338,7 +413,7 @@ function Bestiary.CountCast(creatureID, kind)
 end
 
 function Bestiary.SetVendor(creatureID, stock, classID)
-    if not ns.recordScopes then
+    if not ns.IsRecording("bestiary") then
         return
     end
 
@@ -404,16 +479,6 @@ function Bestiary.Forget(kind, creatureID)
     return true
 end
 
-function Bestiary.ForgetAll()
-    if not ns.bestiaryDB then
-        return
-    end
-
-    wipe(ns.bestiaryDB.mobs)
-    wipe(ns.bestiaryDB.npcs)
-    ns.DataChanged()
-end
-
 -- The creature types the list can be filtered and grouped by. Totems, gas clouds,
 -- pets and creatures without a type count as "other".
 Bestiary.typeIDs = { 1, 7, 2, 3, 4, 5, 6, 9, 8, 15 }
@@ -470,6 +535,9 @@ end
 
 local sortValueOf = {
     newest = firstSeenAt,
+    last_seen = function(entry)
+        return entry.lastSeen
+    end,
     average_money = Bestiary.AverageMoney,
     total_value = Bestiary.TotalValue,
     kills = function(entry)
@@ -485,18 +553,24 @@ local sortValueOf = {
 
 -- `mode` is "name" (default) or a key of `sortValueOf`: highest first, creatures
 -- without a value last.
-function Bestiary.SortedIDs(kind, out, mode)
-    wipe(out)
+local sortIDs
 
+function Bestiary.SortedIDs(kind, out, mode)
     local store = storeFor(kind)
     if not store then
-        return out
+        return wipe(out)
     end
 
-    for creatureID in pairs(store) do
-        out[#out + 1] = creatureID
-    end
+    return ns.Util.CachedSort("bestiary:" .. kind .. ":" .. tostring(mode), store, out, function(sorted)
+        for creatureID in pairs(store) do
+            sorted[#sorted + 1] = creatureID
+        end
+        return sortIDs(store, sorted, mode)
+    end)
+end
 
+-- Sorts creature ids of `store` by `mode`.
+function sortIDs(store, out, mode)
     local valueOf = sortValueOf[mode]
     table.sort(out, function(left, right)
         local leftEntry, rightEntry = store[left], store[right]

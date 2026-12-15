@@ -11,10 +11,28 @@ local function accountDefaults()
             showKillTooltip = true,
             showTargetInfo = true,
             debug = false,
+            -- Reports how long opening a tab and drawing portraits take.
+            timing = false,
             trackNameplates = false,
             captureAllPages = true,
             pinSize = 22,
             useTomTom = true,
+            announceRares = true,
+            showNotePins = true,
+            -- What is recorded. A category that is off keeps its data; `paused`
+            -- stops every recording, also of the chronicle, recipes and collection.
+            recording = {
+                paused = false,
+                bestiary = true,
+                items = true,
+                quests = true,
+                fishing = true,
+                gathering = true,
+                encounters = true,
+                books = true,
+            },
+            -- "auto" follows the client, otherwise a locale of ns.languages.
+            language = "auto",
             -- Points added to the fonts of each group of texts.
             fontSizes = { tabs = 0, overview = 0, lists = 0, details = 0, texts = 0 },
         },
@@ -46,6 +64,7 @@ local function accountDefaults()
             bestiaryTypes = {},
             bestiaryRanks = {},
             bestiaryZones = {},
+            bestiaryServices = {},
             books = "all",
             booksSort = "name",
             booksGroup = "none",
@@ -62,7 +81,23 @@ local function accountDefaults()
             questsSort = "name",
             questsGroup = "none",
             questsZones = {},
+            -- Zone filters chosen by hand; the others follow the current zone.
+            manualZones = {},
             notesGroup = "none",
+            notesTags = {},
+            -- Date filters keep { preset, basis, from, to }.
+            notesDate = {},
+            bestiaryDate = {},
+            compendiumDate = {},
+            questsDate = {},
+            recipesDate = {},
+            booksDate = {},
+            fishingDate = {},
+            gatheringDate = {},
+            encountersDate = {},
+            chronicleDate = {},
+            chronicleKinds = {},
+            chronicleGroup = "month",
             fishingSort = "name",
             fishingGroup = "zone",
             fishingZones = {},
@@ -76,12 +111,39 @@ local function accountDefaults()
             encountersClasses = {},
         },
         collapsed = {},
+        -- Display ids of creature portraits by creature id.
+        portraits = {},
     }
 end
 
+-- Whether observations of `category` are recorded now. Without a category only
+-- the pause decides, for records that belong to no category.
+function ns.IsRecording(category)
+    if not ns.recordScopes then
+        return false
+    end
+
+    local recording = ns.db.options.recording
+    if recording.paused then
+        return false
+    end
+
+    return category == nil or recording[category] ~= false
+end
+
+function ns.SetRecordingPaused(paused)
+    if not ns.db then
+        return
+    end
+
+    ns.db.options.recording.paused = paused
+    print(("|cffd4af6bFFB:|r %s"):format(paused and ns.L["Recording paused"] or ns.L["Recording resumed"]))
+    ns.DataChanged()
+end
+
 -- Data that follows the active mode: notes, opened writings, tracked collection
--- items, quests, fishing and gathering places, met players and the dates of newly
--- acquired mounts and pets.
+-- items, quests, fishing and gathering places, met players, the events of the
+-- chronicle, the goals and the dates of newly acquired mounts and pets.
 local function bundleDefaults()
     return {
         notes = {},
@@ -93,6 +155,8 @@ local function bundleDefaults()
         fishing = {},
         gathering = {},
         encounters = {},
+        chronicle = {},
+        goals = {},
     }
 end
 
@@ -291,15 +355,6 @@ function ns.ResetCharacterData()
     return true
 end
 
-function ns.ResetBooksData()
-    if not ns.charDB or not ns.charDB.books then
-        return false
-    end
-
-    wipe(ns.charDB.books)
-    return true
-end
-
 function ns.ResetBestiaryData()
     if not ns.bestiaryDB then
         return false
@@ -402,7 +457,11 @@ function ns.ResolveDataMode()
 
     if not ns.characterDB.meta.modeHint then
         ns.characterDB.meta.modeHint = true
-        print(("|cffd4af6bFFB:|r %s"):format(ns.L["Data mode hint"]))
+        print(
+            ("|cffd4af6bFFB:|r %s"):format(
+                ns.L["Your data is shared by all characters (account mode). Options → Character mode keeps data for this character only."]
+            )
+        )
     end
 end
 
@@ -435,6 +494,8 @@ ns.On("ADDON_LOADED", ns, function(_, loadedAddon)
     end
 
     ns.db = loadTable("ForeverFieldbookDB", accountDefaults())
+    -- Before any window is built, so every text appears in the chosen language.
+    ns.ApplyLanguage(ns.db.options.language)
     ns.accountItemsDB = loadTable("ForeverFieldbookItemsDB", itemsDefaults())
     ns.sharedDB = loadTable("ForeverFieldbookSharedDB", sharedDefaults())
     local storedRecipes = _G.ForeverFieldbookRecipesDB
@@ -474,5 +535,9 @@ ns.On("PLAYER_LOGIN", ns, function()
     local who = ns.Compat.PlayerFullName()
     if who and ns.characterScope then
         ns.FillAuthors(ns.characterScope, ns.accountScope, who)
+    end
+    -- A forgotten pause would silently lose every record of the session.
+    if ns.db and ns.db.options.recording.paused then
+        print(("|cffd4af6bFFB:|r %s"):format(ns.L["Recording is paused. /ff pause resumes it."]))
     end
 end)

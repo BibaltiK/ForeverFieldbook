@@ -33,7 +33,7 @@ end
 
 -- Records one catch. `itemIDs` lists every item of the catch once.
 function Fishing.RecordCatch(itemIDs)
-    if not ns.recordScopes then
+    if not ns.IsRecording("fishing") then
         return
     end
 

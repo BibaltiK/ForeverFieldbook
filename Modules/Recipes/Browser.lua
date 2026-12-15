@@ -4,6 +4,8 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Search = ns.Services.Search
+local Goals = ns.Services.Goals
+local dates = ns.Services.DataSets.Get("recipes")
 local Facets = ns.Widgets.Facets
 
 local RecipesBrowser = {}
@@ -80,6 +82,7 @@ function RecipesBrowser.Build(parent)
         end, function(recipe)
             return recipe.p or "", recipe.p or L["Unknown profession"], recipe.p and 0 or 1
         end),
+        Facets.Date("recipesDate", dates.addedAt),
     }, function()
         object:Rebuild()
     end)
@@ -126,6 +129,7 @@ function RecipesBrowser.Build(parent)
             {
                 title = L["Group by"],
                 items = groupDefinitions,
+                default = "profession",
                 getValue = function()
                     return grouping
                 end,
@@ -169,7 +173,8 @@ function RecipesBrowser.Build(parent)
     bar:AttachList(scroll)
 
     function object:Rebuild()
-        local needle = ns.Util.Normalize(search:GetText())
+        local query = Search.Query(search:GetText())
+        local needle = query.text
         local recipes = ns.recipesDB and ns.recipesDB.recipes or {}
         local known = ns.characterDB.meta.recipesKnown
         local groups = {}
@@ -181,7 +186,8 @@ function RecipesBrowser.Build(parent)
             local isKnown = known[recipeID] == true
             if
                 matchesStatus(isKnown, status)
-                and facets:Matches(recipe)
+                and facets:Matches(recipe, recipeID)
+                and Search.MatchesRelations("recipes", recipe, recipeID, query)
                 and (Search.Matches(name, needle) or Search.Matches(tostring(recipeID), needle))
             then
                 local profession = recipe.p or L["Unknown profession"]
@@ -195,6 +201,7 @@ function RecipesBrowser.Build(parent)
 
                 group.rows[#group.rows + 1] = {
                     key = "recipe:" .. recipeID,
+                    goal = Goals.Has("recipes", recipeID),
                     recipeID = recipeID,
                     entry = detailEntry(recipeID, recipe),
                     text = name,
@@ -281,7 +288,7 @@ end
 
 ns.RegisterModule({
     id = "recipes",
-    title = L["Recipes"],
+    title = "Recipes",
     icon = Constants.icons.profession,
     order = 90,
     section = "Finds",

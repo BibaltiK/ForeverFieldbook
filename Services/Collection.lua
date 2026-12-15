@@ -218,7 +218,7 @@ function Collection.Newest(limit)
 end
 
 local function recordAcquired(key)
-    if key and ns.recordScopes then
+    if key and ns.IsRecording() then
         local now = time()
         for _, scope in ipairs(ns.recordScopes) do
             scope.bundle.acquired[key] = now

@@ -22,9 +22,37 @@ end
 local ns = helpers.newNamespace()
 local files = tocFiles()
 
+-- Texts translated while the files load would keep the client language, because
+-- the chosen language is read only at ADDON_LOADED. They are recorded here.
+local loadTimeTexts = {}
+
 local function loadAddon()
+    local translations, current
     for index = 1, #files do
-        helpers.loadFile(files[index], ns)
+        current = files[index]
+        helpers.loadFile(current, ns)
+        if current == "Core/Localization.lua" then
+            translations = {}
+            for key, text in pairs(ns.L) do
+                translations[key] = text
+            end
+            wipe(ns.L)
+            setmetatable(ns.L, {
+                __index = function(_, key)
+                    loadTimeTexts[#loadTimeTexts + 1] = current .. ": " .. tostring(key)
+                    return key
+                end,
+            })
+        end
+    end
+
+    setmetatable(ns.L, {
+        __index = function(_, key)
+            return key
+        end,
+    })
+    for key, text in pairs(translations) do
+        ns.L[key] = text
     end
 end
 
@@ -38,12 +66,20 @@ helpers.test("All TOC files load and initialize the databases", function()
     loadAddon()
     mock.Fire("ADDON_LOADED", "ForeverFieldbook")
 
+    helpers.assertEqual(table.concat(loadTimeTexts, ", "), "", "no texts are translated while the files load")
     helpers.assertTrue(ns.db ~= nil, "account database")
     helpers.assertTrue(ns.charDB ~= nil, "character database")
     helpers.assertTrue(ns.bestiaryDB ~= nil, "bestiary database")
     helpers.assertTrue(ns.itemsDB ~= nil, "items database")
     helpers.assertEqual(ns.db.version, 5)
     helpers.assertEqual(ns.charDB.nextNoteID, 1)
+    helpers.assertEqual(next(ns.db.filters.manualZones), nil, "zone filters follow the player")
+
+    -- The tests below expect every zone; "The zone filters follow the player"
+    -- covers the automatic choice.
+    for _, key in ipairs({ "bestiaryZones", "booksZones", "questsZones", "fishingZones", "gatheringZones" }) do
+        ns.db.filters.manualZones[key] = true
+    end
 end)
 
 local frame
@@ -64,6 +100,24 @@ helpers.test("The book opens and builds every module lazily", function()
     helpers.assertTrue(ns.Modules.NotesList ~= nil)
     helpers.assertTrue(ns.Modules.CollectionBrowser ~= nil)
     helpers.assertTrue(ns.Modules.BestiaryBrowser ~= nil)
+end)
+
+helpers.test("The help covers every tab and follows the open tab", function()
+    local covered = {}
+    for _, topic in ipairs(ns.UI.Help.topics) do
+        if topic.module then
+            covered[topic.module] = true
+        end
+    end
+    for _, module in ipairs(ns.modules) do
+        helpers.assertTrue(covered[module.id], "help topic for tab " .. module.id)
+    end
+
+    ns.UI.Help.Toggle()
+    ns.UI.Book:Select("bestiary")
+    ns.UI.Book:Select("chronicle")
+    ns.UI.Help.Toggle()
+    ns.UI.Book:Select("notes")
 end)
 
 helpers.test("Bestiary records target, mouseover and nameplates on demand", function()
@@ -445,7 +499,10 @@ helpers.test("Items in bags, bank and guild bank are recorded without counting a
     end
     mock.Fire("BAG_UPDATE_DELAYED")
     local bankBeforeOpening = items[4604]
+    -- The account bank opens without a banker, so only the items are announced.
+    mock.players.npc = { guid = "Player-0-1-0-0-0000000077", name = "Truhe" }
     mock.Fire("BANKFRAME_OPENED")
+    mock.players.npc = nil
     mock.Fire("GUILDBANKBAGSLOTS_CHANGED")
     mock.RunTimers()
     local stillLoading = items[4602]
@@ -585,7 +642,7 @@ helpers.test("The items tab opens with its new and its old command", function()
     SlashCmdList.FOREVERFIELDBOOK("compendium")
     ns.UI.Book.Open = originalOpen
     helpers.assertEqual(table.concat(opened, ","), "compendium,compendium")
-    helpers.assertEqual(ns.moduleByID.compendium.title, "Gegenstände")
+    helpers.assertEqual(ns.L[ns.moduleByID.compendium.title], "Gegenstände")
 end)
 
 helpers.test("Compendium sorting orders items by name, newest, finds and quality", function()
@@ -1814,8 +1871,10 @@ helpers.test("Offered, accepted and finished quests fill the quest tab", functio
     helpers.assertEqual(Quests.Status(880), "done")
     local completed = Quests.Count("done")
     Quests.Get(880).turnins = 0
+    ns.DataChanged()
     helpers.assertEqual(Quests.Count("done"), completed - 1, "only completed quests count")
     Quests.Get(880).turnins = 1
+    ns.DataChanged()
     ns.UI.Book:Refresh()
     local footer = completed .. " abgeschlossene Quests"
     helpers.assertTrue(mock.Find(frame, function(widget)
@@ -1913,12 +1972,39 @@ helpers.test("Notes can be linked to a record and unlinked", function()
     mock.RunTimers()
 end)
 
+helpers.test("The language option is stored and asks for a reload", function()
+    local reloads = 0
+    _G.ReloadUI = function()
+        reloads = reloads + 1
+    end
+    helpers.assertEqual(ns.db.options.language, "auto", "client language by default")
+
+    local item = mock.MenuItem("Sprache", "enUS")
+    helpers.assertTrue(item ~= nil, "English offered")
+    helpers.assertTrue(mock.MenuItem("Sprache", "auto").isSelected("auto"), "auto chosen")
+    item.setSelected("enUS")
+    helpers.assertEqual(ns.db.options.language, "enUS", "choice stored")
+    helpers.assertTrue(mock.AcceptPopup(), "reload asked")
+    helpers.assertEqual(reloads, 1, "interface reloaded")
+    helpers.assertEqual(ns.L["Notes"], "Notizen", "texts change only after the reload")
+
+    ns.db.options.language = "auto"
+    _G.ReloadUI = nil
+end)
+
 helpers.test("Options panel registers with Settings and toggles options", function()
     ns.UI.Options:Open()
     helpers.assertEqual(mock.Settings.opened, 1)
     helpers.assertTrue(mock.named.ForeverFieldbookOptionsPanel:IsShown())
 
-    local showIDs = mock.FindCheckBoxByText(mock.named.ForeverFieldbookOptionsPanel, "IDs anzeigen")
+    local main = mock.named.ForeverFieldbookOptionsPanel
+    local debugPanel = mock.named.ForeverFieldbookDebugPanel
+    helpers.assertEqual(mock.FindCheckBoxByText(main, "Debugmodus"), nil, "debug options left the main page")
+    helpers.assertTrue(mock.FindCheckBoxByText(debugPanel, "Debugmodus") ~= nil, "debug mode on its page")
+    helpers.assertTrue(mock.FindCheckBoxByText(debugPanel, "Zeitmessung") ~= nil, "timing on the debug page")
+    helpers.assertTrue(mock.FindButtonByText(main, "Debug") ~= nil, "button to the debug page")
+
+    local showIDs = mock.FindCheckBoxByText(debugPanel, "IDs anzeigen")
     helpers.assertTrue(showIDs ~= nil, "show IDs checkbox")
 
     showIDs:SetChecked(true)
@@ -1926,16 +2012,87 @@ helpers.test("Options panel registers with Settings and toggles options", functi
     helpers.assertEqual(ns.db.options.showIDs, true)
 end)
 
+-- The row of a data set on the options page "Data".
+local function dataRow(setID)
+    return mock.Find(mock.named.ForeverFieldbookDataPanel, function(widget)
+        local set = rawget(widget, "set")
+        return set ~= nil and set.id == setID
+    end)
+end
+
+-- Clicks a button that opens Widgets.ConfirmChoice and returns the dialog.
+local function openChoice(button)
+    local original = ns.Widgets.ConfirmChoice
+    local dialog
+    ns.Widgets.ConfirmChoice = function(options)
+        dialog = original(options)
+        return dialog
+    end
+    button.__scripts.OnClick(button)
+    ns.Widgets.ConfirmChoice = original
+    return dialog
+end
+
+helpers.test("The data page chooses the mode whose data it uses", function()
+    local panel = mock.named.ForeverFieldbookDataPanel
+    local account = mock.FindCheckBoxByText(panel, "Account-Modus")
+    local character = mock.FindCheckBoxByText(panel, "Charakter-Modus")
+    helpers.assertTrue(account ~= nil and character ~= nil, "both modes offered")
+
+    local displayed = ns.dataMode
+    character.__scripts.OnClick(character)
+    helpers.assertEqual(ns.Services.Backup.Mode(), "character")
+    helpers.assertTrue(character:GetChecked() and not account:GetChecked(), "one choice at a time")
+    helpers.assertEqual(ns.dataMode, displayed, "the shown mode stays")
+
+    account.__scripts.OnClick(account)
+    helpers.assertEqual(ns.Services.Backup.Mode(), "account")
+    ns.Services.Backup.SetMode(nil)
+end)
+
 helpers.test("Bestiary reset keeps the account data intact", function()
-    local resetButton = mock.FindButtonByText(mock.named.ForeverFieldbookOptionsPanel, "Bestiarium zurücksetzen")
-    helpers.assertTrue(resetButton ~= nil, "bestiary reset button")
-    resetButton.__scripts.OnClick(resetButton)
-    helpers.assertTrue(mock.AcceptPopup(), "bestiary reset confirmation")
+    local row = dataRow("bestiary")
+    helpers.assertTrue(row ~= nil, "bestiary row on the data page")
+    local dialog = openChoice(row.reset)
+    helpers.assertTrue(dialog ~= nil and dialog:IsShown(), "bestiary reset confirmation")
+    helpers.assertTrue(dialog.check:IsShown(), "choice of the other mode")
+    dialog.accept.__scripts.OnClick(dialog.accept)
     mock.RunTimers()
 
     helpers.assertEqual(ns.Services.Bestiary.Count("mob"), 0)
     helpers.assertEqual(ns.Services.Bestiary.Count("npc"), 0)
+    helpers.assertEqual(row.count:GetText(), "0", "count of the row")
     helpers.assertTrue(ns.Services.Notes.Create({ title = "bleibt" }) ~= nil)
+end)
+
+helpers.test("Data page exports a set, imports it back and thins out old notes", function()
+    local Backup = ns.Services.Backup
+    local notes = ns.charDB.notes
+    wipe(notes)
+    ns.charDB.nextNoteID = 1
+    local old = ns.Services.Notes.Create({ title = "alt" })
+    notes[old].updated = time() - 200 * 86400
+    ns.Services.Notes.Create({ title = "neu" })
+
+    local row = dataRow("notes")
+    local export = row.export
+    export.__scripts.OnClick(export)
+    local box = mock.Find(UIParent, function(widget)
+        return widget.__kind == "EditBox" and (widget:GetText() or ""):sub(1, 5) == "FFB1:"
+    end)
+    helpers.assertTrue(box ~= nil, "export text shown")
+    local packed = box:GetText()
+
+    local purge = openChoice(row.purge)
+    helpers.assertEqual(purge.days:GetText(), "90", "default days")
+    helpers.assertEqual(purge.preview:GetText(), "Einträge in diesem Modus, die gelöscht werden: 1.", "preview")
+    purge.accept.__scripts.OnClick(purge.accept)
+    helpers.assertEqual(ns.Services.Notes.Count(), 1, "old note deleted")
+
+    local inspected = Backup.Inspect(packed)
+    helpers.assertEqual(inspected.counts.notes, 2, "two notes in the export")
+    helpers.assertEqual(Backup.Import(inspected, { "notes" }, "merge"), 1, "only the missing note is added")
+    helpers.assertEqual(ns.Services.Notes.Count(), 2, "notes after the import")
 end)
 
 helpers.test("The library lists an opened writing and shows its pages", function()
@@ -1972,7 +2129,7 @@ helpers.test("The library lists an opened writing and shows its pages", function
 end)
 
 helpers.test("Full reset clears notes, tracked items and options", function()
-    local resetButton = mock.FindButtonByText(mock.named.ForeverFieldbookOptionsPanel, "Alle Daten zurücksetzen")
+    local resetButton = mock.FindButtonByText(mock.named.ForeverFieldbookDataPanel, "Alle Daten zurücksetzen")
     helpers.assertTrue(resetButton ~= nil, "full reset button")
     resetButton.__scripts.OnClick(resetButton)
     helpers.assertTrue(mock.AcceptPopup(), "full reset confirmation")
@@ -2007,7 +2164,7 @@ helpers.test("Secret values are filtered by the compat layer", function()
     _G.C_Map.GetMapInfo = function()
         return { mapID = 1, name = marker }
     end
-    helpers.assertEqual(ns.Compat.MapName(1), nil, "secret map name")
+    helpers.assertEqual(ns.Compat.MapName(987654), nil, "secret map name")
     _G.C_Map.GetMapInfo = originalMapInfo
 
     local originalExists = _G.UnitExists
@@ -2578,17 +2735,18 @@ helpers.test("Tabs are grouped, fit the smallest window and count new entries", 
     end
     helpers.assertEqual(
         table.concat(order, " "),
-        "dashboard search bestiary quests encounters compendium gathering fishing recipes collection books notes"
+        "dashboard goals search bestiary quests encounters compendium gathering fishing recipes collection books notes chronicle"
     )
-    -- The smallest window leaves 560 - 58 - 50 pixels.
-    helpers.assertTrue(tabs.totalHeight <= 452, "height")
+    -- The smallest window leaves 600 - 58 - 50 pixels.
+    helpers.assertTrue(tabs.totalHeight <= 492, "height")
 
-    local bestiary = tabs.buttons[3]
+    local bestiary = tabs.buttons[4]
     local mobs = ns.bestiaryDB.mobs
     ns.UI.Book:Select("bestiary")
     ns.UI.Book:Select("dashboard")
     helpers.assertEqual(bestiary.new:GetText(), "", "nothing new after a visit")
     mobs[8951] = { name = "Neu", sightings = 1, firstSeen = os.time() + 60, maps = {} }
+    ns.DataChanged()
     ns.UI.Book:Refresh()
     helpers.assertEqual(bestiary.new:GetText(), "+1", "new entry")
     ns.UI.Book:Select("bestiary")
@@ -2644,11 +2802,23 @@ helpers.test("Creatures show their portrait once the client knows it", function(
     helpers.assertEqual(wolf.icon:GetTexture(), "portrait:902")
     helpers.assertEqual(unknown.icon:GetTexture(), "fallback", "never the portrait of another creature")
 
-    helpers.assertEqual(creature(51).icon:GetTexture(), "portrait:901", "known portraits appear at once")
+    local again = creature(51)
+    helpers.assertEqual(again.icon:GetTexture(), "fallback", "drawing waits for the next frame")
+    mock.RunTimers()
+    helpers.assertEqual(again.icon:GetTexture(), "portrait:901", "known portraits need no model")
+    local draws = 0
+    local previousDraw = _G.SetPortraitTextureFromCreatureDisplayID
+    _G.SetPortraitTextureFromCreatureDisplayID = function(...)
+        draws = draws + 1
+        previousDraw(...)
+    end
     boar:Hide()
-    helpers.assertEqual(boar.icon:GetTexture(), nil, "hidden rows free their portrait")
+    helpers.assertEqual(boar.icon:GetTexture(), "portrait:901", "hidden rows keep their portrait")
     boar:Show()
+    mock.RunTimers()
     helpers.assertEqual(boar.icon:GetTexture(), "portrait:901", "shown again")
+    helpers.assertEqual(draws, 0, "without drawing it again")
+    _G.SetPortraitTextureFromCreatureDisplayID = previousDraw
     boar:SetEntry({ text = "Item", icon = "item" })
     helpers.assertEqual(boar.icon:GetTexture(), "item", "a reused row shows its own icon")
     for _ = 1, 10 do
@@ -2811,6 +2981,7 @@ helpers.test("Bestiary filters and groups by type, rarity and zone", function()
     local mobs, filters = ns.bestiaryDB.mobs, ns.db.filters
     local previousKind, previousGroup = filters.bestiary, filters.bestiaryGroup
     filters.bestiary, filters.bestiaryGroup = "mob", "none"
+    filters.manualZones.bestiaryZones = true
     mock.mapNames[2] = "Westfall"
     mobs[9101] = { name = "Wolf", creatureType = 1, classification = "elite", kills = 2, maps = { [1] = true } }
     mobs[9102] = { name = "Bandit", creatureType = 7, levelMin = 9, levelMax = 9, maps = { [1] = true, [2] = true } }
@@ -2845,7 +3016,10 @@ helpers.test("Bestiary filters and groups by type, rarity and zone", function()
     helpers.assertEqual(shown(), "Bandit", "filters combine")
     dropdown.__resetFilters()
     helpers.assertTrue(dropdown.__isDefault(), "no filter left")
-    helpers.assertEqual(shown(), "Alt,Bandit,Totem,Wolf", "all after the reset")
+    helpers.assertEqual(shown(), "Bandit,Wolf", "the zone follows the player after the reset")
+    toggle("Zone", nil)
+    helpers.assertFalse(dropdown.__isDefault(), "every zone is a choice")
+    helpers.assertEqual(shown(), "Alt,Bandit,Totem,Wolf", "every zone")
 
     toggle("Art", "other")
     toggle("Art", "unknown")
@@ -2907,7 +3081,7 @@ helpers.test("A sighting records the creature type", function()
     helpers.assertEqual(typed, 1, "type id")
 end)
 
-helpers.test("Spell texts name their effects in English and German", function()
+helpers.test("Spell texts name their effects in the client language only", function()
     local function effects(text)
         local ids = {}
         for id in pairs(ns.Services.SpellEffects.FromText(text)) do
@@ -2918,23 +3092,23 @@ helpers.test("Spell texts name their effects in English and German", function()
     end
 
     local texts = {
-        { "Stuns the target for 3 sec.", "stun" },
+        { "Stuns the target for 3 sec.", "" },
         { "Betäubt das Ziel 3 Sek. lang.", "stun" },
         { "Hält 2 Stunden lang an.", "" },
-        { "Inflicts 12 Nature damage every 3 sec. for 15 sec.", "dot" },
+        { "Inflicts 12 Nature damage every 3 sec. for 15 sec.", "" },
         { "Verursacht alle 3 Sek. 12 Naturschaden.", "dot" },
         { "Verursacht 40 Feuerschaden.", "" },
-        { "Reduces the target's movement speed by 50% for 8 sec.", "slow" },
+        { "Reduces the target's movement speed by 50% for 8 sec.", "" },
         { "Verringert das Bewegungstempo des Ziels um 50%.", "slow" },
-        { "Immobilizes an enemy for 5 sec.", "root" },
+        { "Immobilizes an enemy for 5 sec.", "" },
         { "Macht das Ziel bewegungsunfähig.", "root" },
-        { "Heals an ally for 100.", "heal" },
+        { "Heals an ally for 100.", "" },
         { "Heilt das Ziel alle 3 Sek. um 10.", "hot" },
         { "Der Feind ist verflucht.", "" },
         { "Der Feind flieht voller Furcht.", "fear" },
         { "Reduces healing received by 50%.", "" },
         { "Verringert die Rüstung des Ziels um 90.", "vulnerability" },
-        { "Increases attack speed by 30%. Enraged.", "enrage" },
+        { "Increases attack speed by 30%. Enraged.", "" },
         { "Entwaffnet das Ziel.", "disarm" },
     }
     for _, case in ipairs(texts) do
@@ -3091,6 +3265,8 @@ helpers.test("The emote of a fleeing mob is remembered", function()
     mob.flees = nil
     mock.inCombat = false
     emote("%s attempts to run away in fear!", "Jemand anderes", guid)
+    helpers.assertEqual(mob.flees, nil, "a German client sends no English emote")
+    emote("%s versucht zu flüchten!", "Jemand anderes", guid)
     helpers.assertTrue(mob.flees, "found by the GUID")
     helpers.assertEqual(rowsOf(mob)[1].text, "Flüchtet bei wenig Leben")
 
@@ -3177,7 +3353,12 @@ helpers.test("Every list filters by its own choices", function()
     ns.recipesDB.recipes = { [1] = { n = "A", p = "Kochkunst" }, [2] = { n = "B" } }
     ns.DataChanged()
 
-    local function check(module, title, id, total)
+    -- Lists with a zone filter show `following` rows of the current zone after
+    -- the reset.
+    local function check(module, title, id, total, zoneKey, following)
+        if zoneKey then
+            ns.db.filters.manualZones[zoneKey] = true
+        end
         local view = ns.Modules[module].Build(CreateFrame("Frame", nil, frame))
         view:Refresh()
         local function count()
@@ -3192,18 +3373,23 @@ helpers.test("Every list filters by its own choices", function()
         item.setSelected(id)
         helpers.assertEqual(count(), 1, module .. " filtered by " .. title)
         dropdown.__resetFilters()
-        helpers.assertEqual(count(), total, module .. " reset")
+        helpers.assertEqual(count(), following or total, module .. " reset")
+        if zoneKey then
+            helpers.assertEqual(ns.db.filters.manualZones[zoneKey], nil, module .. " follows the player again")
+            ns.db.filters.manualZones[zoneKey] = true
+            view:Refresh()
+        end
         return view
     end
 
-    check("QuestsBrowser", "Zone", "Westfall", 3)
-    check("QuestsBrowser", "Zone", "none", 3)
-    check("FishingBrowser", "Zone", "Westfall", 2)
-    local resources = check("GatheringBrowser", "Zone", "Westfall", 2)
+    check("QuestsBrowser", "Zone", "Westfall", 3, "questsZones", 1)
+    check("QuestsBrowser", "Zone", "none", 3, "questsZones", 1)
+    check("FishingBrowser", "Zone", "Westfall", 2, "fishingZones", 1)
+    local resources = check("GatheringBrowser", "Zone", "Westfall", 2, "gatheringZones", 1)
     mock.MenuItem("Gruppieren nach", "profession").setSelected("profession")
     helpers.assertEqual(resources.scroll.data[1].text, "Bergbau", "resources by profession")
     mock.MenuItem("Gruppieren nach", "zone").setSelected("zone")
-    local library = check("BooksBrowser", "Zone", "Westfall", 2)
+    local library = check("BooksBrowser", "Zone", "Westfall", 2, "booksZones", 1)
     mock.MenuItem("Sortieren", "newest").setSelected("newest")
     helpers.assertEqual(library.scroll.data[1].text, "B", "last read writing first")
     mock.MenuItem("Sortieren", "name").setSelected("name")
@@ -3283,4 +3469,705 @@ helpers.test("Detail views show when and by whom an entry was added", function()
     for _, scope in ipairs(ns.recordScopes) do
         scope.items.items[8990], scope.items.items[8991] = nil, nil
     end
+end)
+
+helpers.test("Notes find the items, quests and spells linked in their text", function()
+    local text = "Kauf |cff0070dd|Hitem:12345|h[Test Item]|h|r bei |Hquest:77:12|h[Quest]|h, "
+        .. "dann |Hspell:603|h[Zauber]|h und nochmal |Hitem:12345|h[Test Item]|h |Hachievement:1|h[x]|h"
+    local mentions = ns.Services.Notes.Mentions(text)
+    helpers.assertEqual(#mentions, 3, "each link once, unknown kinds skipped")
+    helpers.assertEqual(mentions[1].kind .. ":" .. mentions[1].id, "item:12345")
+    helpers.assertEqual(mentions[2].kind .. ":" .. mentions[2].id, "quest:77")
+    helpers.assertEqual(mentions[3].kind .. ":" .. mentions[3].id, "spell:603")
+end)
+
+helpers.test("Shift-clicked links go into the focused note and are listed below it", function()
+    local noteID = ns.Services.Notes.Create({ title = "Einkauf" })
+    -- The newest editor owns the hook of the mock.
+    local host = CreateFrame("Frame", nil, frame)
+    local editor = ns.Modules.NotesEditor.Build(host)
+    editor:SetNote(noteID)
+    local body = editor.body.EditBox
+
+    mock.hooks.ChatEdit_InsertLink("|Hitem:12345|h[Test Item]|h")
+    helpers.assertEqual(body:GetText(), "", "no focus, no link")
+    body:SetFocus()
+    mock.hooks.ChatEdit_InsertLink("|Hitem:12345|h[Test Item]|h")
+    body:ClearFocus()
+    mock.RunTimers()
+
+    helpers.assertEqual(body:GetText(), "|Hitem:12345|h[Test Item]|h")
+    helpers.assertTrue(editor.mentions.scroll:IsShown(), "mentions shown")
+    helpers.assertEqual(editor.mentions.data[1].moduleID, "compendium", "opens the item")
+    helpers.assertTrue(ns.Services.Notes.Get(noteID).body:find("item:12345", 1, true) ~= nil, "saved")
+
+    editor.placeButton.__scripts.OnClick(editor.placeButton)
+    helpers.assertTrue(editor.place:IsShown(), "place of the note")
+    helpers.assertEqual(editor.place.entry.value, "45.1, 67.2", "coordinates")
+    editor.removePlaceButton.__scripts.OnClick(editor.removePlaceButton)
+    helpers.assertTrue(not editor.place:IsShown(), "place removed")
+
+    ns.Services.Notes.Delete(noteID)
+    host:Hide()
+    mock.RunTimers()
+end)
+
+helpers.test("The note editor saves a new note in the selected data mode", function()
+    helpers.assertEqual(ns.dataMode, "account", "start in account mode")
+    local host = CreateFrame("Frame", nil, frame)
+    local editor = ns.Modules.NotesEditor.Build(host)
+    editor:SetNote(nil)
+    helpers.assertTrue(editor.mode:IsEnabled(), "mode can be chosen for a new note")
+
+    mock.MenuItem(ns.L["Save note in"], "character").setSelected("character")
+    helpers.assertEqual(editor:TargetMode(), "character", "character mode selected")
+
+    local noteID = editor:CreateNote({ title = "Nur für diesen Charakter" })
+    helpers.assertTrue(noteID ~= nil, "note created")
+    helpers.assertEqual(ns.dataMode, "character", "view follows the chosen mode")
+    helpers.assertTrue(ns.characterDB.notes[noteID] ~= nil, "stored in the character data")
+    helpers.assertTrue(ns.sharedDB.bundle.notes[noteID] == nil, "not in the account data")
+
+    editor:SetNote(noteID)
+    helpers.assertFalse(editor.mode:IsEnabled(), "mode fixed once the note exists")
+    editor:SetNote(nil)
+    ns.Services.Notes.Delete(noteID)
+    ns.SetDataMode("account")
+    host:Hide()
+    mock.RunTimers()
+end)
+
+helpers.test("Quick notes keep the place and appear on the world map", function()
+    mock.playerPosition = { 0.25, 0.5 }
+    SlashCmdList.FOREVERFIELDBOOK("note Schatz unter dem Baum")
+    mock.RunTimers()
+
+    local noteID
+    for id, note in pairs(ns.charDB.notes) do
+        if note.title == "Schatz unter dem Baum" then
+            noteID = id
+        end
+    end
+    helpers.assertTrue(noteID ~= nil, "note created")
+    local spot = ns.Services.Notes.Spot(ns.Services.Notes.Get(noteID))
+    helpers.assertEqual(spot.mapID, 1, "map")
+    helpers.assertEqual(spot.x, 250, "x")
+    helpers.assertEqual(spot.y, 500, "y")
+
+    local function notePin()
+        return mock.Find(mock.mapCanvas, function(widget)
+            local pinSpot = rawget(widget, "spot")
+            return pinSpot ~= nil and pinSpot.kind == "note" and widget:IsShown()
+        end)
+    end
+
+    mock.Fire("PLAYER_LOGIN")
+    mock.worldMapID = 1
+    WorldMapFrame:Show()
+    mock.hooks.OnMapChanged()
+    local pin = notePin()
+    helpers.assertTrue(pin ~= nil, "note pin")
+    helpers.assertEqual(pin.spot.label, "Schatz unter dem Baum", "pin label")
+
+    ns.db.options.showNotePins = false
+    ns.UI.MapPins.Refresh()
+    helpers.assertEqual(notePin(), nil, "turned off")
+    ns.db.options.showNotePins = true
+    WorldMapFrame:Hide()
+
+    ns.Services.Notes.SetSpot(noteID, nil)
+    helpers.assertEqual(ns.Services.Notes.Get(noteID).spot, nil, "place removed")
+    ns.Services.Notes.Delete(noteID)
+    mock.playerPosition = { 0.451, 0.672 }
+end)
+
+helpers.test("NPC services are recorded when their window opens", function()
+    local guid = "Creature-0-1-0-0-6100-0000000001"
+    mock.players.npc = nil
+    local originalGUID = _G.UnitGUID
+    local originalCanAttack = _G.UnitCanAttack
+    _G.UnitGUID = function(unit)
+        return unit == "npc" and guid or originalGUID(unit)
+    end
+    _G.UnitCanAttack = function()
+        return false
+    end
+
+    mock.Fire("TAXIMAP_OPENED", 1)
+    mock.canRepair = true
+    mock.Fire("MERCHANT_SHOW")
+    mock.Fire("MERCHANT_CLOSED")
+    mock.canRepair = false
+    mock.Fire("TAXIMAP_OPENED", 1)
+    mock.RunTimers()
+
+    _G.UnitGUID = originalGUID
+    _G.UnitCanAttack = originalCanAttack
+
+    local Services = ns.Services.NpcServices
+    for _, scope in ipairs(ns.recordScopes) do
+        local entry = scope.bestiary.npcs[6100]
+        helpers.assertTrue(entry ~= nil, "npc recorded")
+        helpers.assertEqual(entry.services, "flight,repair", "each service once")
+        helpers.assertTrue(entry.spots ~= nil, "precise place")
+    end
+    local entry = ns.bestiaryDB.npcs[6100]
+    helpers.assertEqual(Services.Text(entry), "Flugmeister, Reparatur", "titles in order")
+
+    -- The service filter of the bestiary only lists NPCs with a chosen service.
+    local function npcRow()
+        local row = mock.FindRowByKey(frame, "npc:6100")
+        return row ~= nil and row:IsShown()
+    end
+    ns.db.filters.bestiaryServices = { flight = true }
+    ns.UI.Book:Select("bestiary", 6100)
+    helpers.assertTrue(npcRow(), "npc with service")
+    ns.db.filters.bestiaryServices = { stable = true }
+    ns.UI.Book:Select("bestiary", 6100)
+    helpers.assertTrue(not npcRow(), "other service")
+    ns.db.filters.bestiaryServices = {}
+    ns.UI.Book:Select("bestiary", 1234)
+    ns.UI.Book:Select("dashboard")
+
+    local zone = ns.Services.Overview.Zone({ [1] = true })
+    local listed = false
+    for _, top in ipairs(zone.topServices) do
+        listed = listed or top.id == 6100
+    end
+    helpers.assertTrue(listed, "overview lists the service")
+
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bestiary.npcs[6100] = nil
+    end
+end)
+
+helpers.test("Rare creatures keep their sightings and are reported", function()
+    local guids = { "Creature-0-1-0-0-6200-0000000001", "Creature-0-1-0-0-6200-0000000002" }
+    local current = guids[1]
+    local originalGUID = _G.UnitGUID
+    local originalClassification = _G.UnitClassification
+    _G.UnitGUID = function(unit)
+        return unit == "target" and current or originalGUID(unit)
+    end
+    _G.UnitClassification = function()
+        return "rare"
+    end
+    local printed = {}
+    local originalPrint = print
+    _G.print = function(text)
+        printed[#printed + 1] = text
+    end
+    local sounds = #mock.sounds
+
+    ns.Services.Bestiary.Record("target")
+    mock.RunTimers()
+    local entry = ns.bestiaryDB.mobs[6200]
+    entry.seen = tostring(os.time() - 3600)
+    current = guids[2]
+    ns.Services.Bestiary.Record("target")
+    mock.RunTimers()
+
+    _G.print = originalPrint
+    _G.UnitGUID = originalGUID
+    _G.UnitClassification = originalClassification
+
+    helpers.assertEqual(#ns.Services.Bestiary.Sightings(entry), 2, "sightings")
+    helpers.assertEqual(ns.Services.Bestiary.SightingGap(entry), 3600, "an hour between the sightings")
+    helpers.assertEqual(#mock.sounds, sounds + 1, "one report within ten minutes")
+    helpers.assertTrue(table.concat(printed, "\n"):find("Seltener Gegner", 1, true) ~= nil, "reported")
+
+    entry.seen = table.concat({ 1000, 1000 + 7200, 1000 + 7200 + 3600 }, ",")
+    helpers.assertEqual(ns.Services.Bestiary.SightingGap(entry), 5400, "average gap")
+
+    local rare = 0
+    for _, event in ipairs(ns.charDB.chronicle) do
+        if event.k == "rare" and event.id == 6200 then
+            rare = rare + 1
+        end
+    end
+    helpers.assertEqual(rare, 1, "first sighting in the chronicle")
+
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bestiary.mobs[6200] = nil
+    end
+end)
+
+helpers.test("The chronicle lists stored and derived events by day", function()
+    local Chronicle = ns.Services.Chronicle
+    local before = #ns.charDB.chronicle
+    mock.Fire("PLAYER_LEVEL_UP", 13)
+    mock.Fire("UI_INFO_MESSAGE", 0, "Entdeckt: Goldhain")
+    mock.Fire("UI_INFO_MESSAGE", 0, "Nordhain entdeckt: 120 Erfahrung erhalten.")
+    mock.Fire("UI_INFO_MESSAGE", 0, "Etwas anderes")
+    mock.Fire("HEARTHSTONE_BOUND")
+    mock.taxiNodes = { { name = "Sturmwind", state = 1 }, { name = "Seenhain", state = 0 } }
+    mock.Fire("UI_INFO_MESSAGE", 0, "Neue Flugroute entdeckt!")
+    mock.recap = { { spellId = 603, sourceGUID = "Creature-0-1-0-0-1234-0000000001" } }
+    mock.Fire("PLAYER_DEAD")
+    mock.RunTimers()
+    mock.recap = {}
+    mock.taxiNodes = {}
+
+    local stored = {}
+    for index = before + 1, #ns.charDB.chronicle do
+        local event = ns.charDB.chronicle[index]
+        stored[#stored + 1] = event.k .. "=" .. tostring(event.n or event.id)
+    end
+    helpers.assertEqual(
+        table.concat(stored, " "),
+        "level=13 discovery=Goldhain discovery=Nordhain bind=Goldhain flight=Seenhain death=1234"
+    )
+    helpers.assertEqual(#ns.characterDB.chronicle, #ns.sharedDB.bundle.chronicle, "both scopes")
+
+    local events = Chronicle.Collect()
+    local kinds = {}
+    for _, event in ipairs(events) do
+        kinds[event.kind] = (kinds[event.kind] or 0) + 1
+    end
+    helpers.assertTrue(kinds.creature and kinds.creature > 0, "creatures from the bestiary")
+    helpers.assertTrue(kinds.item and kinds.item > 0, "items")
+
+    local death
+    for _, event in ipairs(events) do
+        if event.kind == "death" then
+            death = event
+        end
+    end
+    helpers.assertEqual(Chronicle.Text(death), "Getötet von Waldwolf", "killer")
+    helpers.assertEqual(death.target, 1234, "opens the killer")
+
+    local days = Chronicle.Days(events)
+    local today = Chronicle.DayKey(os.time())
+    helpers.assertEqual(days[1].key, today, "newest day first")
+    for index = 2, #days[1].events do
+        helpers.assertTrue(days[1].events[index - 1].time <= days[1].events[index].time, "in order")
+    end
+
+    ns.db.filters.chronicleKinds = { level = true }
+    ns.UI.Book:Select("chronicle")
+    mock.RunTimers()
+    local row = mock.FindRowByKey(frame, "day:" .. today)
+    helpers.assertTrue(row ~= nil, "day row")
+    helpers.assertTrue(row.entry.value:find("^1 ") ~= nil, "filtered to the level")
+    row.__scripts.OnClick(row, "LeftButton")
+    local eventRow = mock.Find(frame, function(widget)
+        local entry = rawget(widget, "entry")
+        return entry ~= nil and entry.text == "Stufe 13 erreicht" and widget:IsShown()
+    end)
+    helpers.assertTrue(eventRow ~= nil, "event row")
+    ns.db.filters.chronicleKinds = {}
+    ns.UI.Book:Select("dashboard")
+end)
+
+-- Creates a creature that drops an item in a named zone, plus a creature seen
+-- only today, runs `fn` and removes them again.
+local function withTestRecords(fn)
+    ns.db.filters.manualZones.bestiaryZones = true
+    local old = os.time() - 40 * 86400
+    local now = os.time()
+    mock.mapNames[630] = "Prüftal"
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bestiary.mobs[6300] = {
+            name = "Prüfwolf",
+            sightings = 1,
+            firstSeen = old,
+            lastSeen = old,
+            maps = { [630] = true },
+            loot = "6301:2",
+            kills = 3,
+        }
+        scope.bestiary.mobs[6302] = { name = "Prüfneuling", sightings = 1, firstSeen = now, lastSeen = now }
+        scope.items.items[6301] = { n = "Prüffell", q = 1, f = 2, s = old, l = old }
+    end
+    ns.DataChanged()
+
+    local ok, err = pcall(fn)
+
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bestiary.mobs[6300], scope.bestiary.mobs[6302], scope.items.items[6301] = nil, nil, nil
+    end
+    mock.mapNames[630] = nil
+    ns.db.filters.bestiaryDate = {}
+    ns.DataChanged()
+    assert(ok, err)
+end
+
+helpers.test("Prefixes find records by their connections", function()
+    withTestRecords(function()
+        local Search = ns.Services.Search
+        local wolf, fur = ns.bestiaryDB.mobs[6300], ns.itemsDB.items[6301]
+        local function matches(moduleID, record, id, input)
+            return Search.MatchesRelations(moduleID, record, id, Search.Query(input))
+        end
+
+        helpers.assertTrue(matches("bestiary", wolf, 6300, "item:prüffell"), "creature drops the item")
+        helpers.assertTrue(matches("compendium", fur, 6301, "mob:prüfwolf"), "item dropped by the creature")
+        helpers.assertTrue(matches("compendium", fur, 6301, 'zone:"prüftal"'), "zone of the item's source")
+        helpers.assertTrue(matches("bestiary", wolf, 6300, "zone:tal mob:wolf"), "every prefix must match")
+        helpers.assertFalse(matches("bestiary", wolf, 6300, "zone:sturmwind"), "other zone")
+        helpers.assertFalse(matches("books", {}, "x", "item:prüffell"), "tabs without the relation")
+
+        local host = CreateFrame("Frame", nil, frame)
+        local page = ns.Modules.SearchPage.Build(host)
+        page:SetQuery("mob:prüfwolf")
+        helpers.assertTrue(rowIn(page.results, "item:6301") ~= nil, "search tab lists the drop")
+        helpers.assertTrue(rowIn(page.results, "creature:6300") ~= nil, "and the creature itself")
+        helpers.assertTrue(rowIn(page.results, "creature:6302") == nil, "but no other creature")
+        host:Hide()
+    end)
+end)
+
+helpers.test("The date filter keeps what was seen in the chosen period", function()
+    withTestRecords(function()
+        local host = CreateFrame("Frame", nil, frame)
+        local view = ns.Modules.BestiaryBrowser.Build(host)
+        ns.db.filters.bestiaryDate = { preset = "today" }
+        view:Refresh()
+        helpers.assertTrue(rowIn(view.scroll, "mob:6302") ~= nil, "seen today")
+        helpers.assertEqual(rowIn(view.scroll, "mob:6300"), nil, "seen 40 days ago")
+
+        local day = 86400
+        local today = ns.Util.StartOfDay(time())
+        ns.db.filters.bestiaryDate = { preset = "range", from = today - 45 * day, to = today - 35 * day }
+        view:Refresh()
+        helpers.assertTrue(rowIn(view.scroll, "mob:6300") ~= nil, "seen inside the period")
+        helpers.assertEqual(rowIn(view.scroll, "mob:6302"), nil, "seen after the period")
+        helpers.assertEqual(ns.Widgets.Facets.DateSpan(ns.db.filters.bestiaryDate), today - 45 * day)
+        host:Hide()
+    end)
+end)
+
+helpers.test("The period dialog reads typed dates", function()
+    local first, last
+    local dialog = ns.Widgets.OpenDateRange(nil, nil, function(from, to)
+        first, last = from, to
+    end)
+    helpers.assertTrue(dialog:IsShown(), "dialog open")
+    helpers.assertEqual(dialog.from:GetText(), "", "no start yet")
+
+    dialog.from:SetText("31.02.2026")
+    dialog.accept.__scripts.OnClick(dialog.accept)
+    helpers.assertTrue(dialog:IsShown(), "an impossible day keeps the dialog open")
+    helpers.assertEqual(first, nil)
+    helpers.assertEqual(
+        dialog.hint:GetText(),
+        ns.L["Unknown date. Example: %s"]:format(ns.Util.FormatDateInput(time()))
+    )
+
+    dialog.from:SetText("20.03.2026")
+    dialog.to:SetText("2026-03-10")
+    dialog.from.__scripts.OnEnterPressed(dialog.from)
+    helpers.assertFalse(dialog:IsShown(), "applied")
+    helpers.assertEqual(first, time({ year = 2026, month = 3, day = 10, hour = 0 }), "swapped start")
+    helpers.assertEqual(last, time({ year = 2026, month = 3, day = 20, hour = 0 }), "swapped end")
+end)
+
+helpers.test("Notes can be filtered by tag and date", function()
+    local Notes = ns.Services.Notes
+    local tagged = Notes.Create({ title = "Prüfnotiz Erz", tags = { "erz" } })
+    local plain = Notes.Create({ title = "Prüfnotiz Kräuter", tags = { "kräuter" } })
+    ns.charDB.notes[plain].created, ns.charDB.notes[plain].updated = time() - 40 * 86400, time() - 40 * 86400
+
+    local host = CreateFrame("Frame", nil, frame)
+    local list = ns.Modules.NotesList.Build(host, function() end, function() end)
+    local function ids()
+        list:Refresh()
+        local found = {}
+        for _, row in ipairs(list.list.data) do
+            found[row.key or ""] = true
+        end
+        return found
+    end
+
+    ns.db.filters.notesTags = { erz = true }
+    local found = ids()
+    helpers.assertTrue(found["note:" .. tagged], "tagged note")
+    helpers.assertFalse(found["note:" .. plain] == true, "other tag")
+
+    ns.db.filters.notesTags = {}
+    ns.db.filters.notesDate = { preset = "week" }
+    found = ids()
+    helpers.assertTrue(found["note:" .. tagged], "written today")
+    helpers.assertFalse(found["note:" .. plain] == true, "written long ago")
+
+    helpers.assertTrue(
+        ns.Services.Search.MatchesRelations(
+            "notes",
+            ns.charDB.notes[tagged],
+            tagged,
+            ns.Services.Search.Query("tag:erz")
+        ),
+        "tag prefix"
+    )
+
+    ns.db.filters.notesDate = {}
+    Notes.Delete(tagged)
+    Notes.Delete(plain)
+    host:Hide()
+end)
+
+helpers.test("The zone filters follow the player until they are chosen by hand", function()
+    local mobs, filters = ns.bestiaryDB.mobs, ns.db.filters
+    local previousKind, previousGroup = filters.bestiary, filters.bestiaryGroup
+    filters.bestiary, filters.bestiaryGroup = "mob", "none"
+    filters.manualZones.bestiaryZones = nil
+    wipe(filters.bestiaryZones)
+    mock.mapNames[2] = "Westfall"
+    mobs[9201] = { name = "Hiesig", maps = { [1] = true } }
+    mobs[9202] = { name = "Fremd", maps = { [2] = true } }
+
+    local view = ns.Modules.BestiaryBrowser.Build(CreateFrame("Frame", nil, frame))
+    view:Refresh()
+    local function shown()
+        local names = {}
+        for _, row in ipairs(view.scroll.data) do
+            if row.creatureID == 9201 or row.creatureID == 9202 then
+                names[#names + 1] = row.text
+            end
+        end
+        return table.concat(names, ",")
+    end
+
+    local bar = view.bar
+    helpers.assertTrue(bar ~= nil and bar.reset ~= nil, "reset button")
+    helpers.assertEqual(shown(), "Hiesig", "only the current zone")
+    local current, dropdown = mock.MenuItem("Zone", "@current")
+    helpers.assertTrue(current.isSelected("@current"), "the menu shows the automatic choice")
+    helpers.assertTrue(dropdown.__isDefault(), "following is the default")
+    bar:Sync()
+    helpers.assertFalse(bar.reset:IsEnabled(), "nothing to reset")
+
+    mock.MenuItem("Zone", "Westfall").setSelected("Westfall")
+    helpers.assertEqual(shown(), "Fremd,Hiesig", "a choice adds to the current zone")
+    helpers.assertTrue(filters.manualZones.bestiaryZones, "chosen by hand")
+    mock.MenuItem("Gruppieren nach", "zone").setSelected("zone")
+    bar:Sync()
+    helpers.assertTrue(bar.reset:IsEnabled(), "something to reset")
+
+    bar.reset.__scripts.OnClick(bar.reset)
+    helpers.assertEqual(filters.manualZones.bestiaryZones, nil, "follows the player again")
+    helpers.assertEqual(filters.bestiaryGroup, "none", "grouping reset")
+    helpers.assertEqual(shown(), "Hiesig", "the current zone again")
+    helpers.assertFalse(bar.reset:IsEnabled(), "all reset")
+
+    mock.MenuItem("Zone", nil).setSelected(nil)
+    helpers.assertEqual(shown(), "Fremd,Hiesig", "every zone is kept as a choice")
+    helpers.assertTrue(filters.manualZones.bestiaryZones, "every zone was chosen by hand")
+
+    mobs[9201], mobs[9202] = nil, nil
+    filters.bestiary, filters.bestiaryGroup = previousKind, previousGroup
+    mock.mapNames[2] = nil
+end)
+
+helpers.test("Grouping resets to the default of its list", function()
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.RecipesBrowser.Build(host)
+    local item, dropdown = mock.MenuItem("Gruppieren nach", "none")
+    helpers.assertTrue(dropdown.__isDefault(), "recipes are grouped by profession by default")
+    item.setSelected("none")
+    helpers.assertFalse(dropdown.__isDefault(), "changed")
+    dropdown.__resetFilters()
+    helpers.assertEqual(ns.db.filters.recipesGroup, "profession", "back to the profession")
+    helpers.assertTrue(view ~= nil)
+    host:Hide()
+end)
+
+helpers.test("Scrolling draws only the rows that show another entry", function()
+    local host = CreateFrame("Frame", nil, frame)
+    local list = ns.Widgets.CreateScrollList(host, { rowHeight = 30 })
+    list.scroll:SetSize(200, 300)
+    local data = {}
+    for index = 1, 100 do
+        data[index] = { key = "row:" .. index, text = "Zeile " .. index }
+    end
+    list:SetData(data)
+
+    local drawn = 0
+    for _, row in ipairs(list.slots) do
+        local setEntry = row.SetEntry
+        row.SetEntry = function(self, entry)
+            drawn = drawn + 1
+            setEntry(self, entry)
+        end
+    end
+
+    local function scrollTo(position)
+        list.scroll:SetVerticalScroll(position)
+        list.scroll.__scripts.OnVerticalScroll(list.scroll, position)
+    end
+
+    scrollTo(10)
+    helpers.assertEqual(drawn, 0, "the same rows stay")
+    scrollTo(30)
+    helpers.assertEqual(drawn, 1, "one row moves to the end")
+    list:SetSelected("row:5")
+    helpers.assertEqual(drawn, 1, "selecting draws nothing")
+    local selected = 0
+    for _, row in ipairs(list.slots) do
+        selected = selected + (row.selectedTexture:IsShown() and 1 or 0)
+    end
+    helpers.assertEqual(selected, 1, "one row is marked")
+    host:Hide()
+end)
+
+helpers.test("Creature portraits are saved and only visible ones are loaded", function()
+    local Portraits = ns.UI.Portraits
+    local saved = ns.db.portraits
+    saved[7777] = 4242
+    local known = frame:CreateTexture()
+    Portraits.Set(known, 7777, "fallback")
+    mock.RunTimers()
+    helpers.assertEqual(known:GetTexture(), "portrait:4242", "a saved portrait needs no model")
+
+    mock.displayIDs[7778], mock.displayIDs[7779] = 99, 98
+    local shown, gone = frame:CreateTexture(), frame:CreateTexture()
+    Portraits.Set(shown, 7778, "fallback")
+    Portraits.Set(gone, 7779, "fallback")
+    Portraits.Release(gone)
+    mock.RunTimers()
+    helpers.assertEqual(saved[7778], 99, "a loaded portrait is saved")
+    helpers.assertEqual(shown:GetTexture(), "portrait:99")
+    helpers.assertEqual(saved[7779], nil, "a portrait nobody shows is not loaded")
+
+    Portraits.Release(known)
+    Portraits.Release(shown)
+    saved[7777], saved[7778] = nil, nil
+    mock.displayIDs[7778], mock.displayIDs[7779] = nil, nil
+end)
+
+helpers.test("Hidden portraits are freed only beyond the limit, oldest first", function()
+    local Portraits = ns.UI.Portraits
+    local saved = ns.db.portraits
+    local textures = {}
+    for index = 1, 101 do
+        saved[80000 + index] = 500 + index
+        textures[index] = frame:CreateTexture()
+        textures[index]:Hide()
+        Portraits.Set(textures[index], 80000 + index, "fallback")
+    end
+    mock.RunTimers()
+
+    helpers.assertEqual(textures[1]:GetTexture(), nil, "the oldest hidden portrait is freed")
+    local kept = 0
+    for index = 1, 101 do
+        kept = kept + (textures[index]:GetTexture() and 1 or 0)
+    end
+    helpers.assertTrue(kept >= 80, "most of them stay")
+    helpers.assertEqual(textures[101]:GetTexture(), "portrait:601", "the newest stays")
+
+    for index = 1, 101 do
+        Portraits.Release(textures[index])
+        saved[80000 + index] = nil
+    end
+end)
+
+helpers.test("Timing is turned on and off on its own", function()
+    local options = ns.db.options
+    local debug = options.debug
+    helpers.assertFalse(options.timing, "off by default")
+    SlashCmdList.FOREVERFIELDBOOK("timing")
+    helpers.assertTrue(options.timing, "on")
+    helpers.assertEqual(options.debug, debug, "the debug mode stays as it was")
+    SlashCmdList.FOREVERFIELDBOOK("timing")
+    helpers.assertFalse(options.timing, "off again")
+end)
+
+helpers.test("Goals follow their records, are reached once and live on the overview", function()
+    local Goals = ns.Services.Goals
+    local mobs = ns.bestiaryDB.mobs
+    local getItemCount = C_Item.GetItemCount
+    local owned = 0
+    C_Item.GetItemCount = function()
+        return owned
+    end
+    mobs[9100] = { name = "Schreckenswolf", kills = 10, loot = "4242:2", maps = {} }
+    mock.RunTimers()
+
+    helpers.assertFalse(Goals.Toggle("encounters", "Player-1"), "encounters cannot be goals")
+    helpers.assertTrue(Goals.Toggle("compendium", 4242), "item set")
+    helpers.assertTrue(Goals.Toggle("bestiary", 9100), "creature set")
+    helpers.assertTrue(Goals.Has("compendium", 4242))
+
+    local list = Goals.List()
+    helpers.assertEqual(#list, 2)
+    for _, goal in ipairs(list) do
+        helpers.assertFalse(goal.reached, goal.key .. " open")
+    end
+    local byKey = {}
+    for _, goal in ipairs(list) do
+        byKey[goal.key] = goal
+    end
+    helpers.assertEqual(byKey["compendium:4242"].value, "20.0%", "best drop chance")
+    -- The client resolves the plural; the mock keeps it as written.
+    helpers.assertEqual(byKey["bestiary:9100"].value:match("^%d+"), "1", "the creature still owes the item")
+
+    ns.UI.Book:Select("goals")
+    local tabs = mock.Find(frame, function(widget)
+        return rawget(widget, "totalHeight") ~= nil
+    end)
+    helpers.assertEqual(tabs:GetActive(), "goals", "the goals have a tab")
+    helpers.assertTrue(mock.FindRowByKey(frame, "item:4242") ~= nil, "the goal is listed")
+
+    owned = 1
+    mobs[9100].lastKill = time() + 1
+    ns.DataChanged()
+    mock.RunTimers()
+    helpers.assertEqual(select(2, Goals.Counts()), 2, "both reached")
+    local reachedAt = Goals.Get("compendium", 4242).reached
+    owned = 0
+    ns.DataChanged()
+    mock.RunTimers()
+    helpers.assertEqual(Goals.Get("compendium", 4242).reached, reachedAt, "a reached goal stays reached")
+
+    helpers.assertEqual(Goals.ClearReached(), 2)
+    helpers.assertEqual(next(ns.charDB.goals), nil, "nothing left")
+
+    ns.UI.Book:Select("dashboard")
+    mobs[9100] = nil
+    C_Item.GetItemCount = getItemCount
+    ns.DataChanged()
+    mock.RunTimers()
+end)
+
+helpers.test("Recording can be turned off by category and paused", function()
+    local Bestiary = ns.Services.Bestiary
+    local recording = ns.db.options.recording
+    local originalGUID = _G.UnitGUID
+    local creature
+    _G.UnitGUID = function(unit)
+        if unit == "target" then
+            return "Creature-0-1-0-0-" .. creature .. "-0000000001"
+        end
+        return originalGUID(unit)
+    end
+
+    local function target(creatureID)
+        creature = creatureID
+        mock.Fire("PLAYER_TARGET_CHANGED")
+        mock.RunTimers()
+    end
+
+    recording.bestiary = false
+    target(7101)
+    helpers.assertEqual(Bestiary.Find(7101), nil, "a turned off category records nothing")
+    helpers.assertTrue(Bestiary.Get("mob", 1234) ~= nil, "recorded data stays")
+    helpers.assertTrue(ns.IsRecording("items"), "other categories go on")
+
+    recording.bestiary = true
+    ns.SetRecordingPaused(true)
+    target(7102)
+    helpers.assertEqual(Bestiary.Find(7102), nil, "the pause records nothing")
+    helpers.assertTrue(not ns.IsRecording(), "the pause also stops records without a category")
+
+    ns.SetRecordingPaused(false)
+    target(7103)
+    helpers.assertTrue(Bestiary.Find(7103) ~= nil, "recording resumes")
+
+    _G.UnitGUID = originalGUID
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bestiary.mobs[7103] = nil
+        scope.bestiary.npcs[7103] = nil
+    end
+    ns.DataChanged()
+    mock.RunTimers()
 end)

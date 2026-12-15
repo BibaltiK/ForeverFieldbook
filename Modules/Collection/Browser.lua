@@ -204,7 +204,8 @@ function CollectionBrowser.Build(parent)
     function object:Rebuild()
         Collection.EnsureLoaded()
 
-        local needle = ns.Util.Normalize(search:GetText())
+        local query = Search.Query(search:GetText())
+        local needle = query.text
         Collection.Build(entryBuffer, filter)
 
         local rows = {}
@@ -217,6 +218,7 @@ function CollectionBrowser.Build(parent)
             if
                 matchesStatus(entry, status)
                 and (Search.Matches(displayName, needle) or Search.Matches(tostring(entry.id), needle))
+                and Search.MatchesRelations("collection", entry, entry.key, query)
             then
                 rows[#rows + 1] = { row = rowFor(entry, displayName), kind = entry.kind }
                 if entry.key == object.selectedKey then
@@ -346,7 +348,7 @@ end
 
 ns.RegisterModule({
     id = "collection",
-    title = L["Collection"],
+    title = "Collection",
     icon = Constants.icons.collection,
     order = 100,
     section = "Finds",

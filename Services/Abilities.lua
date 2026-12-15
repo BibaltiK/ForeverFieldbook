@@ -54,6 +54,10 @@ end
 
 -- Fires very often, so it leaves early and creates nothing until an aura counts.
 ns.On("UNIT_AURA", Abilities, function(_, unit, updateInfo)
+    if not ns.IsRecording("bestiary") then
+        return
+    end
+
     local auras = Compat.AddedAuras(updateInfo)
     if not auras or Compat.IsSecret(unit) then
         return
@@ -259,8 +263,8 @@ ns.On("LOSS_OF_CONTROL_ADDED", Abilities, function(_, unit, index)
     end
 end)
 
--- "%s versucht zu flüchten!" and "%s attempts to run away in fear!", normalized.
-local FLEE_TEXTS = { "versucht zu fluchten", "run away in fear" }
+-- Parts of the flee emote, normalized, from the locale files.
+local FLEE_TEXTS = ns.Patterns.flee
 
 local function isFleeText(text)
     local normalized = ns.Util.Normalize(text)

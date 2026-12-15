@@ -35,8 +35,7 @@ local function foundRecipeNames()
     for itemID, item in pairs(ns.accountItemsDB.items) do
         local name = item.n and item.n:match("^[^:]+:%s*(.+)$")
         if name then
-            local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(itemID)
-            if classID == Enum.ItemClass.Recipe then
+            if ns.Compat.ItemClass(itemID) == Enum.ItemClass.Recipe then
                 names[name] = true
             end
         end
@@ -107,7 +106,13 @@ local function record(recipeID, info)
 end
 
 function Recipes.Capture()
-    if not ns.recipesDB or not ns.characterDB or not C_TradeSkillUI or not C_TradeSkillUI.GetAllRecipeIDs then
+    if
+        not ns.IsRecording()
+        or not ns.recipesDB
+        or not ns.characterDB
+        or not C_TradeSkillUI
+        or not C_TradeSkillUI.GetAllRecipeIDs
+    then
         return
     end
 
@@ -158,7 +163,7 @@ function Recipes.Newest(limit)
 end
 
 ns.On("NEW_RECIPE_LEARNED", Recipes, function(_, recipeID)
-    if not ns.characterDB or not recipeID or Compat.IsSecret(recipeID) then
+    if not ns.IsRecording() or not ns.characterDB or not recipeID or Compat.IsSecret(recipeID) then
         return
     end
 

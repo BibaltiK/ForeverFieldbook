@@ -12,6 +12,7 @@ local Locations = ns.Services.Locations
 local Quests = ns.Services.Quests
 local LinkRows = ns.Widgets.LinkRows
 local Vendor = ns.Services.Vendor
+local NpcServices = ns.Services.NpcServices
 local BestiaryAbilities = ns.Modules.BestiaryAbilities
 local RecordText = ns.Widgets.RecordText
 
@@ -116,6 +117,10 @@ local function creatureFacts(entry)
     if entry.vendor then
         facts[#facts + 1] = { L["Merchant"], Vendor.ClassName(entry.vendor.class) or L["General merchant"] }
     end
+    local services = NpcServices.Text(entry)
+    if services then
+        facts[#facts + 1] = { L["Services"], services }
+    end
     addCoins(facts, L["Money looted"], entry.money)
     local averageMoney = Bestiary.AverageMoney(entry)
     addCoins(facts, L["Avg. per kill"], averageMoney)
@@ -139,6 +144,13 @@ local function historyFacts(entry)
     end
     if entry.lastSeen then
         facts[#facts + 1] = { L["Last seen"], RecordText(entry.lastSeen, entry.lastSeenBy) }
+        if Bestiary.IsRare(entry) then
+            facts[#facts + 1] = { L["Seen ago"], ns.Util.FormatDuration(time() - entry.lastSeen) }
+        end
+    end
+    local gap = Bestiary.SightingGap(entry)
+    if gap then
+        facts[#facts + 1] = { L["Seen about every"], ns.Util.FormatDuration(gap) }
     end
     if entry.lastKill then
         facts[#facts + 1] = { L["Last kill"], RecordText(entry.lastKill, entry.lastKillBy) }
@@ -176,8 +188,24 @@ local function vendorRows(vendor)
     return rows
 end
 
+-- The latest sightings of a rare creature, newest first.
+local function sightingRows(entry)
+    local rows = {}
+    local times = Bestiary.Sightings(entry)
+    for index = #times, 1, -1 do
+        rows[#rows + 1] = {
+            key = "sighting:" .. index,
+            text = ns.Util.FormatRecentTime(times[index]),
+            icon = Constants.icons.chronicle,
+        }
+    end
+
+    return rows
+end
+
 local function detailGroups(entry, spots)
     local groups = {}
+    LinkRows.AddGroup(groups, "sightings", L["Recent sightings: %d"], sightingRows(entry))
     if entry.kind == "mob" then
         LinkRows.AddGroup(groups, "abilities", L["Abilities: %d"], BestiaryAbilities.AbilityRows(entry))
         LinkRows.AddGroup(groups, "casts", L["Observed casts"], BestiaryAbilities.CastRows(entry))
@@ -253,7 +281,11 @@ function BestiaryDetail.Build(parent)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "bestiary")
 
+    -- The creature the model shows.
+    local modelCreature
+
     local function showEmpty()
+        modelCreature = nil
         model:Hide()
         name:SetText(L["No selection"])
         name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
@@ -308,13 +340,15 @@ function BestiaryDetail.Build(parent)
         end
 
         forget:Show()
+        -- Loading a model stalls the client, and the list rebuilds the detail
+        -- view whenever records change, so the shown creature is not loaded again.
+        if modelCreature == entry.id and model:IsShown() then
+            return
+        end
+
+        modelCreature = entry.id
         model:Show()
-
-        local creatureID = entry.id
-        local ok = pcall(function()
-            model:SetCreature(creatureID)
-        end)
-
+        local ok = pcall(model.SetCreature, model, entry.id)
         if not ok then
             model:Hide()
         end

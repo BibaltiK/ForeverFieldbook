@@ -1,0 +1,84 @@
+# Chapter 4: Recording
+
+**Chapter 4 of 7** · [← Previous: Chapter 3](tabs.md) · [Table of contents](index.md) · [Next: Chapter 5 →](options.md)
+
+The Fieldbook records in the background. Its recordings are split into categories so
+you can keep the journal you want without collecting things you do not need. This
+chapter follows the tabs and explains where their records come from.
+
+![Recording options](../../Artwork/Screen/Settings_Recording.jpg)
+
+## Pause everything
+
+**Pause recording** on the main [options](options.md) page, or `/ff pause`, stops all
+recording until it is switched back on. This includes the chronicle, recipes and
+collection, which have no category switch of their own. A reminder appears at login
+while recording is paused. Turning recording back on does not remove anything that
+was already saved.
+
+## Categories
+
+The **Recording** options page switches these categories on or off independently:
+
+| Category | What it records |
+| --- | --- |
+| Bestiary | Creatures you see, kill and loot, their abilities, merchants and services. Without it, rare creatures are not reported either. |
+| Items | Items you loot, receive by mail, buy, carry or see at merchants, and the quests that need them. |
+| Quests | Accepted and completed quests, their givers, objectives and rewards. |
+| Fishing | Your catches and the places where you fished. |
+| Resources | Herbs, ores and other resources you gather, and where. |
+| Encounters | Players you group, trade, whisper, duel, emote or exchange buffs with. Turning it off keeps no record of other players. |
+| Library | Books, letters and plaques you read. Without it, no pages are turned automatically. |
+
+A category that is off records nothing new but keeps everything already recorded.
+Notes, goals, the chronicle, recipes and collection are written independently of
+these seven switches but are covered by the global pause.
+
+Two main-page options refine recording: **Track nameplates** also records creatures
+shown above their heads (more sightings, more memory), and **Capture all pages when
+opening** reads every page of an opened book automatically.
+
+## What is written automatically
+
+- Kills are counted from your own `PARTY_KILL` events, which also covers mobs that
+  drop nothing. A corpse counts once per session. Kills whose GUIDs the client hides
+  as secret values are skipped.
+- Loot is read from loot windows; merchant stock, mail and the contents of your bags,
+  worn slots, bank and opened guild bank tabs feed the items tab.
+- Creature places, services, rare sightings, npc merchants and the abilities of a
+  target are recorded as described in [Tabs and their records](tabs.md).
+- Quests are recorded when accepted and when a turn-in is confirmed; the chosen reward
+  option comes from the reward dialogue. Currency and reputation rewards are skipped.
+- Encounters count groups and direct interactions with players, not merely seeing
+  them. Whisper and emote texts are never stored, only the player names.
+- The chronicle takes its historic entries from the dates already kept by the other
+  tabs. Level ups, deaths, discovered areas, new flight paths and hearthstone binds
+  are recorded from this version on.
+
+Every observation is written to both the account data and the character data. The
+[data mode](getting-started.md#account-mode-and-character-mode) only decides which of
+the two you see.
+
+## What the client prevents
+
+The addon respects modern secret and restricted values:
+
+- The restricted combat log is never queried.
+- Creature casts and auras are hidden by the client during combat. Cast counts come
+  from live observation without spell names, auras are read when the fight ends, and
+  damaging or healing spells come from the client's own damage meter, which has to be
+  enabled. Effects that do no damage and end early are only counted as casts.
+- Secret unit GUIDs are not used in comparisons. Unit identity and item reads go
+  through `Core/Compat.lua`, which guards secret values.
+- Control effects on you are read when they start, but the client documents them as
+  hidden.
+- Auras and chat that the client hides, for example during combat in instances, are
+  missing.
+- Dungeons have no map coordinates, so places there are not stored as pins.
+
+What is recorded can be adjusted. Next come the options.
+
+---
+
+[← Chapter 3: Tabs and their records](tabs.md) · [Table of contents](index.md) ·
+[Chapter 5: Options →](options.md)

@@ -9,34 +9,44 @@ ns.UI.Options = Options
 local panel
 local category
 local fontCategory
+local dataCategory
+local recordingCategory
+local debugCategory
 ---@type table<string, CheckButton|UICheckButtonTemplate>
 local checks = {}
 
-local ROW_STEP = 34
-local ROW_WIDTH = 560
+local ROW_STEP = 30
+-- Width of the clickable area of a check box. Buttons beside an option start
+-- at BUTTON_X, so the two never overlap.
+local HIT_WIDTH = 340
+local BUTTON_X = 380
+local LINE_WIDTH = 560
 
 local pinSizeSlider
+
+local function optionChecked(key)
+    return ns.db ~= nil and ns.db.options[key] == true
+end
 
 local function refresh()
     if not panel then
         return
     end
 
-    checks.showIDs:SetChecked(ns.db ~= nil and ns.db.options.showIDs == true)
-    checks.trackNameplates:SetChecked(ns.db ~= nil and ns.db.options.trackNameplates == true)
-    checks.showKillTooltip:SetChecked(ns.db ~= nil and ns.db.options.showKillTooltip == true)
-    checks.showTargetInfo:SetChecked(ns.db ~= nil and ns.db.options.showTargetInfo == true)
-    checks.captureAllPages:SetChecked(ns.db ~= nil and ns.db.options.captureAllPages == true)
-    checks.debug:SetChecked(ns.db ~= nil and ns.db.options.debug == true)
+    for key, check in pairs(checks) do
+        if key ~= "dataMode" and key ~= "recordingPaused" then
+            check:SetChecked(optionChecked(key))
+        end
+    end
     local hasTomTom = ns.Services.Locations.TomTom() ~= nil
-    checks.useTomTom:SetChecked(ns.db ~= nil and ns.db.options.useTomTom == true)
     checks.useTomTom:SetEnabled(hasTomTom)
     checks.useTomTom.Text:SetFontObject(hasTomTom and "GameFontHighlight" or "GameFontDisable")
     if ns.db then
         pinSizeSlider:SetValue(ns.db.options.pinSize)
     end
     checks.dataMode:SetChecked(ns.dataMode == "character")
-    panel.locale:SetText((L["Current locale: %s"]):format(GetLocale()))
+    checks.recordingPaused:SetChecked(ns.db ~= nil and ns.db.options.recording.paused)
+    panel.language:Sync()
 end
 
 -- Explanations appear as a tooltip while the pointer rests on the option.
@@ -52,10 +62,12 @@ local function attachTooltip(frame, title, description)
     end)
 end
 
-local function addCheckbox(y, key, label, description, onToggle)
-    local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+-- A check box for ns.db.options[key]. `onToggle(checked)` replaces storing the
+-- value directly.
+function Options.AddCheckbox(parent, y, key, label, description, onToggle)
+    local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     check:SetPoint("TOPLEFT", 0, y)
-    check:SetHitRectInsets(0, -ROW_WIDTH + 24, 0, 0)
+    check:SetHitRectInsets(0, -HIT_WIDTH + 24, 0, 0)
     check.Text:SetText(label)
     check.Text:SetFontObject("GameFontHighlight")
     attachTooltip(check, label, description)
@@ -68,8 +80,26 @@ local function addCheckbox(y, key, label, description, onToggle)
         end
     end)
 
+    return check
+end
+
+local function addCheckbox(y, key, label, description, onToggle)
+    local check = Options.AddCheckbox(panel, y, key, label, description, onToggle)
     checks[key] = check
     return check
+end
+
+-- A heading with a line below it. Returns the y of the first row under it.
+function Options.AddSection(parent, y, title)
+    local heading = Theme.CreateText(parent, "GameFontNormal", title)
+    heading:SetPoint("TOPLEFT", 2, y)
+
+    local line = parent:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(Theme.colors.border[1], Theme.colors.border[2], Theme.colors.border[3], 0.8)
+    line:SetSize(LINE_WIDTH, 1)
+    line:SetPoint("TOPLEFT", 0, y - 18)
+
+    return y - 26
 end
 
 -- A title with a slider next to it. `formatValue` returns the text at its right
@@ -114,10 +144,10 @@ local function addPinSizeSlider(y)
     )
 end
 
-local function addButton(y, width, text, description, onClick)
+local function addButton(x, y, text, description, onClick)
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    button:SetSize(width, 24)
-    button:SetPoint("TOPLEFT", 0, y)
+    button:SetSize(180, 24)
+    button:SetPoint("TOPLEFT", x, y)
     button:SetText(text)
     button:SetScript("OnClick", onClick)
     attachTooltip(button, text, description)
@@ -125,53 +155,14 @@ local function addButton(y, width, text, description, onClick)
     return button
 end
 
-local function resetAll()
-    if not ns.db or not ns.charDB then
-        return
+local function openCategory(subcategory)
+    return function()
+        Settings.OpenToCategory(subcategory():GetID())
     end
-
-    ns.ResetAccountData()
-    ns.ResetCharacterData()
-    ns.ResetBestiaryData()
-    ns.ResetItemsData()
-    ns.ResetRecipesData()
-
-    Theme.ApplyFonts()
-    ns.DataChanged()
-    refresh()
-    print(L["Data has been reset."])
 end
 
-function Options:Build()
-    if panel then
-        return
-    end
-
-    panel = CreateFrame("Frame", "ForeverFieldbookOptionsPanel", UIParent)
-    panel:SetSize(700, 540)
-    -- The settings canvas reparents and shows the frame when the category is
-    -- opened; hide it now so the widgets do not float over UIParent at login.
-    panel:Hide()
-    panel:SetScript("OnShow", refresh)
-
-    local title = Theme.CreateText(panel, "GameFontNormalLarge", L["Forever Fieldbook"])
-    title:SetPoint("TOPLEFT", 0, 0)
-
-    local subtitle = Theme.CreateMutedText(panel, L["A field journal for your adventures."])
-    subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-    subtitle:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
-    subtitle:SetJustifyH("LEFT")
-
-    local y = -62
-    addCheckbox(y, "showIDs", L["Show IDs"], L["Shows internal IDs of creatures, items and maps in detail views."])
-    y = y - ROW_STEP
-    addCheckbox(
-        y,
-        "trackNameplates",
-        L["Track nameplates"],
-        L["Also records creatures shown above their heads. This creates more sightings and uses more memory."]
-    )
-    y = y - ROW_STEP
+local function buildDisplay(y)
+    y = Options.AddSection(panel, y, L["Display"])
     addCheckbox(
         y,
         "showKillTooltip",
@@ -185,6 +176,48 @@ function Options:Build()
         L["Show abilities of the target"],
         L["Shows a window with the recorded abilities of the targeted mob. Drag it to move it."]
     )
+    addButton(
+        BUTTON_X,
+        y - 2,
+        L["Move target window"],
+        L["Shows the window with the abilities of the target, also without a target, so you can drag it to its place. The same as /ff target."],
+        ns.UI.TargetInfo.TogglePlacing
+    )
+    y = y - ROW_STEP
+    addCheckbox(
+        y,
+        "announceRares",
+        L["Report rare creatures"],
+        L["Reports a rare creature in the chat with a warning sound when you see it, and how long ago it was seen last."]
+    )
+    return y - ROW_STEP - 8
+end
+
+local function buildRecording(y)
+    y = Options.AddSection(panel, y, L["Recording"])
+    addCheckbox(
+        y,
+        "recordingPaused",
+        L["Pause recording"],
+        L["Records nothing until turned off again. The recorded data stays. The same as /ff pause."],
+        ns.SetRecordingPaused
+    )
+    addButton(
+        BUTTON_X,
+        y - 2,
+        L["Choose what is recorded"],
+        L["Opens the page to turn the recording of single categories on or off."],
+        openCategory(function()
+            return recordingCategory
+        end)
+    )
+    y = y - ROW_STEP
+    addCheckbox(
+        y,
+        "trackNameplates",
+        L["Track nameplates"],
+        L["Also records creatures shown above their heads. This creates more sightings and uses more memory."]
+    )
     y = y - ROW_STEP
     addCheckbox(
         y,
@@ -192,24 +225,21 @@ function Options:Build()
         L["Capture all pages when opening"],
         L["Reads every page of an opened book automatically. Turn off to record only the pages you turn to."]
     )
-    y = y - ROW_STEP
+    return y - ROW_STEP - 8
+end
+
+local function buildMap(y)
+    y = Options.AddSection(panel, y, L["Map"])
     addCheckbox(
         y,
-        "debug",
-        L["Debug mode"],
-        L["Prints every recorded action in chat, colored by its type. Useful for checking what is recorded."]
-    )
-    y = y - ROW_STEP
-    addCheckbox(y, "dataMode", L["Character mode"], L["Character mode description"], function(enabled)
-        if not ns.SetDataMode(enabled and "character" or "account") then
-            print(L["Data mode could not be changed."])
+        "showNotePins",
+        L["Show notes on the world map"],
+        L["Shows notes with a place as pins on the world map."],
+        function(enabled)
+            ns.db.options.showNotePins = enabled
+            ns.UI.MapPins.Refresh()
         end
-        refresh()
-    end)
-
-    y = y - ROW_STEP
-    pinSizeSlider = addPinSizeSlider(y)
-
+    )
     y = y - ROW_STEP
     local useTomTom = addCheckbox(
         y,
@@ -219,81 +249,130 @@ function Options:Build()
     )
     -- The tooltip explains why the option is gray without TomTom.
     useTomTom:SetMotionScriptsWhileDisabled(true)
-
-    y = y - ROW_STEP - 8
-    addButton(y, 180, L["Open Forever Fieldbook"], L["Opens the Fieldbook window, the same as /ff."], function()
-        ns.UI.Book:Open()
-    end)
-    local fontButton = addButton(y, 180, L["Font sizes"], L["Opens the page with the font sizes."], function()
-        Settings.OpenToCategory(fontCategory:GetID())
-    end)
-    fontButton:SetPoint("TOPLEFT", 190, y)
-    local moveButton = addButton(
-        y,
-        180,
-        L["Move target window"],
-        L["Shows the window with the abilities of the target, also without a target, so you can drag it to its place. The same as /ff target."],
-        ns.UI.TargetInfo.TogglePlacing
-    )
-    moveButton:SetPoint("TOPLEFT", 380, y)
-
     y = y - ROW_STEP
+    pinSizeSlider = addPinSizeSlider(y)
+    return y - ROW_STEP - 8
+end
+
+local function buildData(y)
+    y = Options.AddSection(panel, y, L["Data"])
+    addCheckbox(
+        y,
+        "dataMode",
+        L["Character mode"],
+        L["Shows only what this character found, killed, saw or looted. Account data keeps being recorded in the background, so switching back shows everything again."],
+        function(enabled)
+            if not ns.SetDataMode(enabled and "character" or "account") then
+                print(L["Data mode could not be changed. The character is not identified yet."])
+            end
+            refresh()
+        end
+    )
     addButton(
-        y,
-        180,
-        L["Reset bestiary"],
-        L["Deletes all recorded mobs and NPCs of this character. Notes stay."],
-        function()
-            ns.Widgets.Confirm(L["Delete all bestiary entries?"], function()
-                ns.Services.Bestiary.ForgetAll()
-                print(L["Data has been reset."])
-                refresh()
-            end)
-        end
+        BUTTON_X,
+        y - 2,
+        L["Manage data"],
+        L["Opens the page to export, import, reset or thin out the recorded data."],
+        openCategory(function()
+            return dataCategory
+        end)
     )
+    return y - ROW_STEP - 8
+end
 
-    local libraryButton = addButton(
-        y,
-        180,
-        L["Reset library"],
-        L["Deletes all recorded writings of this character. Notes stay."],
-        function()
-            ns.Widgets.Confirm(L["Delete all recorded writings?"], function()
-                ns.ResetBooksData()
-                ns.DataChanged()
-                print(L["Data has been reset."])
-                refresh()
-            end)
+local function languageItems()
+    local client = GetLocale()
+    local items = {}
+    for index, language in ipairs(ns.languages) do
+        local label = ns.languageNames[language]
+        if language == "auto" then
+            label = L["Client language (%s)"]:format(ns.languageNames[client] or client)
         end
-    )
-    libraryButton:SetPoint("TOPLEFT", 190, y)
+        items[index] = { id = language, label = label }
+    end
+    return items
+end
 
-    y = y - ROW_STEP
-    addButton(
-        y,
-        180,
-        L["Reset all data"],
-        L["Deletes all notes, writings, bestiary entries, encounters and recorded items. This cannot be undone."],
-        function()
-            ns.Widgets.Confirm(
-                L["Delete all notes, writings, bestiary entries, encounters and recorded items?"],
-                resetAll
-            )
-        end
-    )
-
-    panel.locale = Theme.CreateMutedText(panel, "")
-    panel.locale:SetPoint("TOPLEFT", 0, y - 32)
-    panel.locale:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
-    panel.locale:SetJustifyH("LEFT")
+-- The language is read when the addon loads, so a change asks for a reload.
+local function buildLanguage(y)
+    y = Options.AddSection(panel, y, L["Language"])
+    panel.language = ns.Widgets.CreateMenuDropdown(panel, {
+        showValue = true,
+        sections = {
+            {
+                title = L["Language"],
+                items = languageItems(),
+                getValue = function()
+                    return ns.db.options.language or "auto"
+                end,
+                setValue = function(language)
+                    if language == ns.db.options.language then
+                        return
+                    end
+                    ns.db.options.language = language
+                    ns.Widgets.Confirm(L["The language changes after reloading the interface. Reload now?"], ReloadUI)
+                end,
+            },
+        },
+    })
+    panel.language:SetPoint("TOPLEFT", 4, y - 2)
+    panel.language:SetWidth(220)
 
     local fallback = Theme.CreateMutedText(panel, L["Missing translations fall back to English."])
-    fallback:SetPoint("TOPLEFT", panel.locale, "BOTTOMLEFT", 0, -6)
-    fallback:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
-    fallback:SetJustifyH("LEFT")
+    fallback:SetPoint("LEFT", panel.language, "RIGHT", 16, 0)
+    return y - ROW_STEP - 8
+end
+
+function Options:Build()
+    if panel then
+        return
+    end
+
+    panel = CreateFrame("Frame", "ForeverFieldbookOptionsPanel", UIParent)
+    panel:SetSize(700, 640)
+    -- The settings canvas reparents and shows the frame when the category is
+    -- opened; hide it now so the widgets do not float over UIParent at login.
+    panel:Hide()
+    panel:SetScript("OnShow", refresh)
+
+    local title = Theme.CreateText(panel, "GameFontNormalLarge", L["Forever Fieldbook"])
+    title:SetPoint("TOPLEFT", 0, 0)
+
+    local subtitle = Theme.CreateMutedText(panel, L["A field journal for your adventures."])
+    subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+    subtitle:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+    subtitle:SetJustifyH("LEFT")
+
+    local y = buildDisplay(-48)
+    y = buildRecording(y)
+    y = buildMap(y)
+    y = buildData(y)
+    y = buildLanguage(y)
+
+    addButton(0, y - 4, L["Open Forever Fieldbook"], L["Opens the Fieldbook window, the same as /ff."], function()
+        ns.UI.Book:Open()
+    end)
+    addButton(
+        190,
+        y - 4,
+        L["Font sizes"],
+        L["Opens the page with the font sizes."],
+        openCategory(function()
+            return fontCategory
+        end)
+    )
+    addButton(
+        BUTTON_X,
+        y - 4,
+        L["Debug"],
+        L["Opens the page with the options for checking what the Fieldbook records."],
+        openCategory(function()
+            return debugCategory
+        end)
+    )
 
     local hint = Theme.CreateMutedText(panel, L["The Fieldbook can be opened with /ff."])
-    hint:SetPoint("TOPLEFT", fallback, "BOTTOMLEFT", 0, -6)
+    hint:SetPoint("TOPLEFT", 0, y - 40)
     hint:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
     hint:SetJustifyH("LEFT")
 
@@ -321,6 +400,10 @@ ns.On("ADDON_LOADED", Options, function(_, loadedAddon)
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
         category = Settings.RegisterCanvasLayoutCategory(panel, L["Forever Fieldbook"])
         fontCategory = Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.FontOptions.Build(), L["Font sizes"])
+        recordingCategory =
+            Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.RecordingOptions.Build(), L["Recording"])
+        dataCategory = Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.DataOptions.Build(), L["Data"])
+        debugCategory = Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.DebugOptions.Build(), L["Debug"])
         Settings.RegisterAddOnCategory(category)
     end
 end)

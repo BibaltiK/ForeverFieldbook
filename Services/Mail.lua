@@ -68,7 +68,7 @@ local function captureItem(mailIndex, attachment)
 end
 
 function Mail.Capture()
-    if not ns.recordScopes then
+    if not ns.IsRecording("items") then
         return
     end
 
@@ -107,7 +107,7 @@ end
 
 -- The client names the item of a confirmation, but not always.
 local function onMailSuccess(_, confirmedID)
-    if not ns.recordScopes then
+    if not ns.IsRecording("items") then
         return
     end
 

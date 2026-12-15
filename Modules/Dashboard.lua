@@ -6,6 +6,7 @@ local Constants = ns.Constants
 local Grouping = ns.Grouping
 local Services = ns.Services
 local Overview = ns.Services.Overview
+local Goals = ns.Services.Goals
 local LinkRows = ns.Widgets.LinkRows
 local JoinParts = ns.Util.JoinParts
 local BestiaryDetail = ns.Modules.BestiaryDetail
@@ -23,6 +24,8 @@ local HEADER_HEIGHT = 48
 local TILE_HEIGHT = 56
 local TITLE_HEIGHT = 20
 local PLACE_MENU_HEIGHT = 400
+-- Open goals named in the tooltip of the goals tile.
+local TOOLTIP_GOALS = 10
 -- Stands for the place of the player in the menu of places.
 local CURRENT_PLACE = ""
 
@@ -138,6 +141,16 @@ local function zoneGroups(zone)
         add(entry, "creature", L["%d |4kill:kills;"]:format(top.score), details)
     end
 
+    startGroup("Rare creatures")
+    for _, top in ipairs(zone.topRares) do
+        local creature = top.record
+        local entry = LinkRows.Creature(top.id)
+        entry.borderColor = Constants.rarityColors[creature.classification]
+        entry.badge = creature.levelMax and tostring(creature.levelMax)
+        local details = JoinParts(levelOf(BestiaryDetail.LevelText(creature)), BestiaryDetail.RarityText(creature))
+        add(entry, "rare", L["Seen %s"]:format(ns.Util.FormatRecentTime(top.score)), details)
+    end
+
     startGroup("Resources")
     for _, top in ipairs(zone.topResources) do
         local resource = top.record
@@ -162,6 +175,13 @@ local function zoneGroups(zone)
         local entry = LinkRows.Creature(top.id)
         entry.icon = Constants.icons.vendor
         add(entry, "item", Services.Vendor.ClassName(top.record.vendor.class) or L["General merchant"])
+    end
+
+    startGroup("Services")
+    for _, top in ipairs(zone.topServices) do
+        local entry = LinkRows.Creature(top.id)
+        entry.icon = Constants.icons.service
+        add(entry, "service", Services.NpcServices.Text(top.record))
     end
 
     for index = #groups, 1, -1 do
@@ -192,7 +212,28 @@ local tileDefinitions = {
     { moduleID = "quests", label = "Quests" },
     { moduleID = "recipes", label = "Recipes" },
     { moduleID = "books", label = "Documents" },
+    { moduleID = "goals", label = "Goals", goals = true },
 }
+
+-- Lists the open goals with their progress.
+local function showGoalsTooltip(owner, openGoals)
+    local accent = Theme.colors.accent
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L["Goals"], accent[1], accent[2], accent[3])
+    if #openGoals == 0 then
+        GameTooltip:AddLine(L["No open goals"], 1, 1, 1)
+    end
+    for index = 1, math.min(#openGoals, TOOLTIP_GOALS) do
+        local goal = openGoals[index]
+        local row = LinkRows.ForLink(goal.key)
+        local color = Theme.colors[goal.color] or Theme.colors.muted
+        GameTooltip:AddDoubleLine(row and row.text or goal.key, goal.value, 1, 1, 1, color[1], color[2], color[3])
+    end
+    if #openGoals > TOOLTIP_GOALS then
+        GameTooltip:AddLine(L["and %d more"]:format(#openGoals - TOOLTIP_GOALS), 0.66, 0.6, 0.5)
+    end
+    GameTooltip:Show()
+end
 
 local function createHeader(parent)
     local accent = Theme.colors.accent
@@ -285,8 +326,43 @@ local function createTile(parent, definition)
     added:SetPoint("RIGHT", -8, 9)
     added:SetTextColor(positive[1], positive[2], positive[3])
 
+    -- The goals tile counts open goals and names the newest one with its progress.
+    local openGoals = {}
+    local function refreshGoals()
+        wipe(openGoals)
+        local reached = 0
+        for _, goal in ipairs(Goals.List()) do
+            if goal.reached then
+                reached = reached + 1
+            else
+                openGoals[#openGoals + 1] = goal
+            end
+        end
+
+        local first = openGoals[1]
+        local row = first and LinkRows.ForLink(first.key)
+        addedToday = 0
+        total:SetText(tostring(#openGoals))
+        label:SetText(row and ("%s: %s"):format(row.text, first.value) or L[definition.label])
+        added:SetText(reached > 0 and L["%d reached"]:format(reached) or "")
+        return 0
+    end
+
+    if definition.goals then
+        button:SetScript("OnEnter", function(self)
+            showGoalsTooltip(self, openGoals)
+        end)
+        button:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+    end
+
     -- Returns the number of entries added since `since`.
     function tile:Refresh(since)
+        if definition.goals then
+            return refreshGoals()
+        end
+
         local count, new = Overview.CountTab(definition.moduleID, since)
         addedToday = new
         total:SetText(tostring(count))
@@ -472,7 +548,7 @@ ns.On("PLAYER_GUILD_UPDATE", Dashboard, refreshBook)
 
 ns.RegisterModule({
     id = "dashboard",
-    title = L["Overview"],
+    title = "Overview",
     icon = Constants.icons.dashboard,
     order = 10,
     -- The tiles show the counters of the footer.

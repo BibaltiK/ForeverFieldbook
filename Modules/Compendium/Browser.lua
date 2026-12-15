@@ -8,6 +8,8 @@ local Facets = ns.Widgets.Facets
 local Items = ns.Services.Items
 local QuestItems = ns.Services.QuestItems
 local Search = ns.Services.Search
+local Goals = ns.Services.Goals
+local dates = ns.Services.DataSets.Get("compendium")
 
 local CompendiumBrowser = {}
 ns.Modules.CompendiumBrowser = CompendiumBrowser
@@ -102,6 +104,7 @@ function CompendiumBrowser.Build(parent)
         Facets.Fixed("compendiumOrigins", L["Origin"], function(_, itemID)
             return originOf(itemID)
         end, originItems),
+        Facets.Date("compendiumDate", dates.addedAt, dates.lastAt),
     }, function()
         object:Rebuild()
     end)
@@ -177,7 +180,19 @@ function CompendiumBrowser.Build(parent)
         }
     end
 
+    -- Rows are kept until the records change, because the list rebuilds all of
+    -- them on every search, filter or sort change.
+    local rows = {}
+    ns.OnDataChanged(object, function()
+        wipe(rows)
+    end)
+
     local function rowFor(itemID, entry, displayName)
+        local cached = rows[itemID]
+        if cached and cached.record == entry then
+            return cached
+        end
+
         local questKind = QuestItems.Kind(itemID)
         local quality
         if entry.q then
@@ -186,6 +201,7 @@ function CompendiumBrowser.Build(parent)
         end
         local row = {
             key = "item:" .. itemID,
+            goal = Goals.Has("compendium", itemID),
             itemID = itemID,
             entry = detailEntry(itemID, entry),
             text = displayName,
@@ -193,11 +209,14 @@ function CompendiumBrowser.Build(parent)
             subtitle = ns.Util.JoinParts(quality, questKind and ns.Widgets.QuestMarkLabel(questKind)),
             value = "x" .. (entry.f or 0),
             questKind = questKind,
+            -- The record the row was made from, so a switch of the data mode is noticed.
+            record = entry,
         }
         if entry.q then
             row.color = { Constants.QualityColor(entry.q) }
         end
 
+        rows[itemID] = row
         return row
     end
 
@@ -214,7 +233,8 @@ function CompendiumBrowser.Build(parent)
     end
 
     function object:Rebuild()
-        local needle = ns.Util.Normalize(search:GetText())
+        local query = Search.Query(search:GetText())
+        local needle = query.text
         Items.SortedIDs(idBuffer, sortMode)
 
         local data = {}
@@ -224,7 +244,11 @@ function CompendiumBrowser.Build(parent)
         for index = 1, #idBuffer do
             local itemID = idBuffer[index]
             local entry = Items.Get(itemID)
-            if entry and facets:Matches(entry, itemID) then
+            if
+                entry
+                and facets:Matches(entry, itemID)
+                and Search.MatchesRelations("compendium", entry, itemID, query)
+            then
                 local displayName = entry.n or (L["Item #%d"]):format(itemID)
                 if Search.Matches(displayName, needle) or Search.Matches(tostring(itemID), needle) then
                     local row = rowFor(itemID, entry, displayName)
@@ -302,7 +326,7 @@ end
 
 ns.RegisterModule({
     id = "compendium",
-    title = L["Items"],
+    title = "Items",
     icon = Constants.icons.item,
     order = 60,
     section = "Finds",

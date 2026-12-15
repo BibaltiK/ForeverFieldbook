@@ -1,0 +1,50 @@
+name: Package and release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to publish again (does not move the tag)
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: ${{ inputs.release_tag || github.ref }}
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+
+      - name: Prepare release notes
+        run: python3 .github/scripts/prepare_release_notes.py "$RELEASE_TAG" RELEASE_NOTES.md
+
+      - name: Use release notes as packager changelog
+        run: |
+          count=$(grep -c '^  filename: CHANGELOG.md$' .pkgmeta || true)
+          if [ "$count" != "1" ]; then
+            echo "::error::.pkgmeta must contain exactly one 'filename: CHANGELOG.md' line (found $count)"
+            exit 1
+          fi
+          sed -i 's/^  filename: CHANGELOG.md$/  filename: RELEASE_NOTES.md/' .pkgmeta
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

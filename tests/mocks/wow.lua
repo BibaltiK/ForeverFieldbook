@@ -375,6 +375,8 @@ function Widget:SetAutoFocus() end
 function Widget:SetMaxLetters() end
 
 function Widget:SetTextInsets() end
+function Widget:SetNumeric() end
+function Widget:HighlightText() end
 
 function Widget:SetJustifyH() end
 
@@ -421,6 +423,10 @@ end
 
 function Widget:GetText()
     return self.__text
+end
+
+function Widget:Insert(text)
+    self:SetText((self.__text or "") .. text)
 end
 
 function Widget:SetChecked(checked)
@@ -550,6 +556,7 @@ function mock.MenuItem(title, data)
             local function newMenu(section)
                 local menu = {}
                 function menu:SetScrollMode() end
+                function menu:CreateDivider() end
                 function menu:CreateTitle(text)
                     section = text
                 end
@@ -669,7 +676,11 @@ end
 
 function mock.Install()
     _G.CreateFrame = function(kind, name, parent, template)
-        return newWidget(kind, name, parent, template)
+        local widget = newWidget(kind, name, parent, template)
+        if template == "PortraitFrameTemplate" then
+            widget.CloseButton = newWidget("Button", nil, widget, "UIPanelCloseButton")
+        end
+        return widget
     end
 
     local function newFont(height)
@@ -694,6 +705,7 @@ function mock.Install()
         GameFontNormalSmall = 10,
         GameFontNormalMed1 = 13,
         GameFontNormalLarge = 16,
+        GameFontNormalHuge = 20,
         GameFontHighlight = 12,
         GameFontHighlightSmall = 10,
         GameFontHighlightLarge = 16,
@@ -716,6 +728,9 @@ function mock.Install()
     _G.date = os.date
     _G.time = os.time
     _G.GetTime = os.clock
+    _G.debugprofilestop = function()
+        return os.clock() * 1000
+    end
     _G.GetLocale = function()
         return "deDE"
     end
@@ -1152,6 +1167,32 @@ function mock.Install()
         end,
     }
 
+    mock.canRepair = false
+    _G.CanMerchantRepair = function()
+        return mock.canRepair
+    end
+    mock.sounds = {}
+    _G.SOUNDKIT = { RAID_WARNING = 8959 }
+    _G.PlaySound = function(soundKitID)
+        mock.sounds[#mock.sounds + 1] = soundKitID
+    end
+    mock.taxiNodes = {}
+    _G.C_TaxiMap = {
+        GetAllTaxiNodes = function()
+            return mock.taxiNodes
+        end,
+    }
+    mock.bindLocation = "Goldhain"
+    _G.GetBindLocation = function()
+        return mock.bindLocation
+    end
+    _G.ERR_NEWTAXIPATH = "Neue Flugroute entdeckt!"
+    _G.ERR_ZONE_EXPLORED = "Entdeckt: %s"
+    _G.ERR_ZONE_EXPLORED_XP = "%s entdeckt: %d Erfahrung erhalten."
+    _G.ChatEdit_InsertLink = function()
+        return false
+    end
+
     mock.isFishing = false
     _G.IsFishingLoot = function()
         return mock.isFishing
@@ -1374,6 +1415,7 @@ function mock.Install()
         CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 },
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },
         DamageMeterType = { HealingDone = 2, DamageTaken = 7, EnemyDamageTaken = 10 },
+        FlightPathState = { Current = 0, Reachable = 1, Unreachable = 2 },
     }
 
     mock.tooltipCallbacks = {}

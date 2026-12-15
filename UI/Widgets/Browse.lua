@@ -14,18 +14,26 @@ local function addCheckboxes(submenu, section)
     end
 end
 
--- The client's filter dropdown shows a reset button while a filter is active. The
--- first choice of a section is its default; the sort order is not a filter.
-local function enableReset(dropdown, sections)
-    local function isDefault(section)
-        if section.multiple then
-            return section.isEmpty()
-        end
+-- The value a section of radio entries returns to: its `default`, otherwise
+-- its first choice.
+local function defaultOf(section)
+    return section.default or section.items[1].id
+end
 
-        return section.isSort or section.getValue() == section.items[1].id
+local function isDefault(section)
+    if section.multiple then
+        return (section.isDefault or section.isEmpty)()
     end
 
-    dropdown:SetIsDefaultCallback(function()
+    return section.isSort or section.getValue() == defaultOf(section)
+end
+
+-- The client's filter dropdown shows a reset button while a choice differs from
+-- its default; the sort order is not reset. `dropdown:IsDefault()` and
+-- `dropdown:Reset()` serve the reset button of the browse bar, and
+-- `onResetState` learns whenever the client checks the state.
+local function enableReset(dropdown, sections, onResetState)
+    function dropdown:IsDefault()
         for index = 1, #sections do
             if not isDefault(sections[index]) then
                 return false
@@ -33,18 +41,29 @@ local function enableReset(dropdown, sections)
         end
 
         return true
-    end)
-    dropdown:SetDefaultCallback(function()
+    end
+
+    function dropdown:Reset()
         for index = 1, #sections do
             local section = sections[index]
             if not isDefault(section) then
                 if section.multiple then
-                    section.clear()
+                    (section.reset or section.clear)()
                 else
-                    section.setValue(section.items[1].id)
+                    section.setValue(defaultOf(section))
                 end
             end
         end
+    end
+
+    dropdown:SetIsDefaultCallback(function()
+        local result = dropdown:IsDefault()
+        onResetState()
+        return result
+    end)
+    dropdown:SetDefaultCallback(function()
+        dropdown:Reset()
+        dropdown:Sync()
     end)
 end
 
@@ -53,7 +72,8 @@ end
 -- getValue(), setValue(id) }. Sections with `multiple` come from Widgets.Facets and
 -- open a submenu of check boxes. With `showValue`, the button shows the selected
 -- label of the first section, or the `short` text of the item; otherwise it
--- shows `text`. Menus higher than `maxHeight` scroll.
+-- shows `text`. Menus higher than `maxHeight` scroll. A section with `build`
+-- fills its own submenu and gets a function that refreshes the dropdown.
 function Widgets.CreateMenuDropdown(parent, options)
     local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1FilterDropdownTemplate")
     local sections = options.sections
@@ -99,7 +119,11 @@ function Widgets.CreateMenuDropdown(parent, options)
         end
         for sectionIndex = 1, #sections do
             local section = sections[sectionIndex]
-            if section.multiple then
+            if section.build then
+                section.build(rootDescription:CreateButton(section.title), function()
+                    dropdown:Sync()
+                end)
+            elseif section.multiple then
                 addCheckboxes(rootDescription:CreateButton(section.title), section)
             else
                 addRadios(rootDescription, section)
@@ -114,10 +138,26 @@ end
 -- Search box with a filter dropdown and a grouping dropdown underneath, the
 -- layout of the client's list windows. Returns a frame whose `search`, `filter`
 -- and `group` fields are the controls. The filters of `facets` follow the
--- `filterSections` in the same menu. Anchor the list below the frame.
+-- `filterSections` in the same menu. A button beside the dropdowns resets filters
+-- and grouping at once. Anchor the list below the frame.
 function Widgets.CreateBrowseBar(parent, options)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetHeight(58)
+
+    local reset = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+    reset:SetSize(24, 22)
+    local resetIcon = reset:CreateTexture(nil, "ARTWORK")
+    resetIcon:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+    resetIcon:SetSize(14, 14)
+    resetIcon:SetPoint("CENTER")
+    bar.reset = reset
+
+    local function updateReset()
+        local changed = (bar.filter ~= nil and not bar.filter:IsDefault())
+            or (bar.group ~= nil and not bar.group:IsDefault())
+        reset:SetEnabled(changed)
+        resetIcon:SetDesaturated(not changed)
+    end
 
     local search = Widgets.CreateSearchBox(bar, {
         placeholder = options.placeholder,
@@ -141,9 +181,9 @@ function Widgets.CreateBrowseBar(parent, options)
             text = ns.L["Filter"],
             sections = sections,
         })
-        enableReset(bar.filter, sections)
+        enableReset(bar.filter, sections, updateReset)
         bar.filter:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)
-        bar.filter:SetPoint("RIGHT", bar, "CENTER", -4, 0)
+        bar.filter:SetPoint("RIGHT", bar, "CENTER", -18, 0)
     end
 
     if options.groupSections then
@@ -151,10 +191,34 @@ function Widgets.CreateBrowseBar(parent, options)
             showValue = true,
             sections = options.groupSections,
         })
+        enableReset(bar.group, options.groupSections, updateReset)
         -- Leaves room for the button that collapses or expands all groups.
         bar.group:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", -28, -8)
-        bar.group:SetPoint("LEFT", bar, "CENTER", 4, 0)
+        bar.group:SetPoint("LEFT", bar, "CENTER", 18, 0)
     end
+
+    reset:SetPoint("TOP", search, "BOTTOM", 0, -8)
+    reset:SetShown(bar.filter ~= nil or bar.group ~= nil)
+    bar:SetScript("OnShow", updateReset)
+    reset:SetScript("OnClick", function()
+        GameTooltip:Hide()
+        if bar.filter then
+            bar.filter:Reset()
+        end
+        if bar.group then
+            bar.group:Reset()
+        end
+        bar:Sync()
+    end)
+    reset:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.L["Reset filters and grouping"])
+        GameTooltip:AddLine(ns.L["Zone filters follow your current zone again."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    reset:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
 
     -- Adds the button that collapses or expands every group of the list.
     function bar:AttachList(list)
@@ -169,6 +233,7 @@ function Widgets.CreateBrowseBar(parent, options)
         if self.group then
             self.group:Sync()
         end
+        updateReset()
     end
 
     return bar

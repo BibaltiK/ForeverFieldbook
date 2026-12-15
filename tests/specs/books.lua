@@ -7,10 +7,11 @@ local ns = helpers.newNamespace()
 helpers.loadFile("Core/Util.lua", ns)
 helpers.loadFile("Core/Compat.lua", ns)
 helpers.loadFile("Core/Events.lua", ns)
+helpers.loadFile("Core/Database.lua", ns)
 helpers.loadFile("Services/Search.lua", ns)
 
 ns.db = {
-    options = { captureAllPages = true },
+    options = { captureAllPages = true, recording = { books = true } },
     filters = { books = "all" },
 }
 ns.charDB = { books = {} }
@@ -26,6 +27,7 @@ local BooksSpoken = ns.Services.BooksSpoken
 local function reset()
     wipe(ns.charDB.books)
     ns.db.options.captureAllPages = true
+    ns.db.options.recording.books = true
     _G.DUIBookFrame = nil
     _G.MailFrame = nil
     _G.SpokenReadables = nil
@@ -89,6 +91,17 @@ helpers.test("Opening a writing captures every page into one entry", function()
     helpers.assertEqual(entry.partial, false, "no gaps")
     helpers.assertTrue(entry.maps[1], "map recorded")
     helpers.assertEqual(Books.Count(), 1)
+end)
+
+helpers.test("Without library recording a writing is neither paged nor stored", function()
+    reset()
+    ns.db.options.recording.books = false
+    mock.OpenBook("Buch des Testes", { "Seite eins", "Seite zwei $N", "Seite drei" })
+    mock.RunTimers()
+    helpers.assertEqual(mock.itemText.moves, 0, "no automatic page turns")
+    mock.CloseBook()
+
+    helpers.assertEqual(Books.Count(), 0, "nothing recorded")
 end)
 
 helpers.test("A complete writing is not paged through a second time", function()

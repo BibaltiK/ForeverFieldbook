@@ -8,6 +8,7 @@
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: ForeverFieldbook_OnAddonCompartmentClick
 ## X-Category: Interface Enhancements
+## X-Curse-Project-ID: 1877066
 
 Core\Bootstrap.lua
 Locales\enUS.lua
@@ -21,6 +22,7 @@ Core\Database.lua
 Shared\Constants.lua
 Shared\Cache.lua
 Shared\Grouping.lua
+Shared\Codec.lua
 Services\Search.lua
 Services\Notes.lua
 Services\Collection.lua
@@ -37,12 +39,17 @@ Services\Gathering.lua
 Services\Encounters.lua
 Services\Loot.lua
 Services\Vendor.lua
+Services\NpcServices.lua
 Services\Mail.lua
 Services\Inventory.lua
 Services\Quests.lua
 Services\QuestItems.lua
 Services\Recipes.lua
 Services\Overview.lua
+Services\Chronicle.lua
+Services\Goals.lua
+Services\DataSets.lua
+Services\Backup.lua
 UI\Theme.lua
 UI\Minimap.lua
 UI\MapPins.lua
@@ -58,8 +65,10 @@ UI\Widgets\Tabs.lua
 UI\Widgets\SearchBox.lua
 UI\Widgets\FilterButtons.lua
 UI\Widgets\Confirm.lua
+UI\Widgets\TextDialog.lua
 UI\Widgets\Browse.lua
 UI\Widgets\Facets.lua
+UI\Widgets\DateRange.lua
 UI\Widgets\LinkRows.lua
 UI\Widgets\RecordButtons.lua
 Modules\Notes\List.lua
@@ -83,9 +92,14 @@ Modules\Encounters\Detail.lua
 Modules\Encounters\Browser.lua
 Modules\Quests\Detail.lua
 Modules\Quests\Browser.lua
+Modules\Chronicle\Detail.lua
+Modules\Chronicle\Browser.lua
 Modules\Search.lua
+Modules\Goals.lua
 Modules\Dashboard.lua
 Modules\Toolbar.lua
+UI\HelpTopics.lua
+UI\Help.lua
 UI\Book.lua
 UI\UnitTooltip.lua
 UI\TargetInfo.lua
@@ -93,3 +107,6 @@ UI\ObjectTooltip.lua
 UI\ItemTooltip.lua
 Options\Panel.lua
 Options\Fonts.lua
+Options\Recording.lua
+Options\Data.lua
+Options\Debug.lua

@@ -246,7 +246,7 @@ local function captureGather(pending)
 end
 
 function Loot.Capture()
-    if not ns.recordScopes then
+    if not ns.IsRecording() then
         return
     end
 
@@ -295,7 +295,7 @@ end
 -- Kills without loot. Only the player's own kills count. Secret GUIDs are
 -- skipped, because they cannot be compared or used as keys.
 function Loot.OnPartyKill(attackerGUID, targetGUID)
-    if not ns.recordScopes then
+    if not ns.IsRecording("bestiary") then
         return
     end
 

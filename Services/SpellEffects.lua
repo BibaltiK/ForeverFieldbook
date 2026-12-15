@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- Names what a spell does, such as a stun or a heal over time. The client does
 -- not tell addons the mechanic of a spell, so it is read from the spell text.
--- Texts are in the client language; English and German are understood.
+-- Texts are in the client language; the patterns come from the locale files.
 local SpellEffects = ns.Services.SpellEffects
 local Compat = ns.Compat
 
@@ -56,96 +56,9 @@ SpellEffects.groups = {
 
 local DISPEL_TYPES = { magic = true, curse = true, disease = true, poison = true }
 
--- Matched against the normalized text: lowercase and without umlauts.
-local PATTERNS = {
-    stun = { "stun%f[%A]", "stuns", "stunned", "stunning", "betaub" },
-    root = {
-        "immobili[sz]",
-        "%f[%a]root",
-        "in place",
-        "bewegungsunfahig",
-        "wurzel",
-        "fesselt",
-    },
-    slow = {
-        "slows",
-        "slowed",
-        "slowing",
-        "reduc%a* [^%.]*movement",
-        "movement speed [^%.]*reduced",
-        "verlangsam",
-        "verring%a* [^%.]*bewegung",
-        "bewegung%a* [^%.]*verring",
-    },
-    daze = { "%f[%a]daze", "benommen" },
-    fear = { "fear%f[%A]", "fears", "feared", "flee", "furcht%f[%A]", "angst", "%f[%a]flieh", "%f[%a]flucht" },
-    horror = { "horrif", "horror", "entsetz" },
-    disorient = { "disorient", "confuse", "desorient", "orientierungslos", "verwirr" },
-    incapacitate = { "incapacitat", "%f[%a]sleep", "asleep", "handlungsunfahig", "schlaf", "ausser gefecht" },
-    polymorph = { "polymorph", "transform", "verwandel" },
-    charm = { "charms", "charmed", "mind control", "possess", "bezauber", "gedankenkontrolle" },
-    banish = { "banish", "verbann" },
-    knockback = {
-        "knock%a* [^%.]*back",
-        "knockback",
-        "knocks? [^%.]*away",
-        "pulls? [^%.]*toward",
-        "stosst [^%.]*zuruck",
-        "zuruckgestoss",
-        "zuruckgeschleudert",
-        "zieht [^%.]*heran",
-    },
-    disarm = { "disarm", "entwaffn" },
-    silence = { "silenc", "%f[%a]stille%f[%A]", "schweigen" },
-    interrupt = { "interrupt", "unterbricht", "unterbrochen" },
-    lockout = { "prevent%a* [^%.]*school", "zauber[^%.]*schule" },
-    dot = {
-        "damage every",
-        "damage each",
-        "damage over",
-        "every [%d%.]+ sec%a*%.? [^%.]*damage",
-        "bleed",
-        "schaden uber",
-        "schaden [^%.]*alle %d",
-        "alle [%d,]+ sek%a*%.? [^%.]*schaden",
-        "blutung",
-    },
-    heal = { "%f[%a]heals?%f[%A]", "restores [^%.]*health", "%f[%a]heilt%f[%A]", "stellt [^%.]*gesundheit" },
-    hot = {
-        "heal%a* [^%.]*over %d",
-        "heal%a* [^%.]*every",
-        "health every",
-        "health over",
-        "regenerates [^%.]*health",
-        "%f[%a]heilt [^%.]*uber %d",
-        "%f[%a]heilt [^%.]*alle %d",
-        "gesundheit [^%.]*alle %d",
-        "gesundheit uber %d",
-    },
-    absorb = { "absorb" },
-    reduction = {
-        "reduc%a* [^%.]*damage taken",
-        "damage taken [^%.]*reduced",
-        "takes? [^%.]*less damage",
-        "verring%a* [^%.]*erlitten",
-        "erlitten%a* [^%.]*schaden [^%.]*verring",
-        "erleidet [^%.]*weniger schaden",
-    },
-    vulnerability = {
-        "increas%a* [^%.]*damage taken",
-        "damage taken [^%.]*increased",
-        "takes? [^%.]*more damage",
-        "reduc%a* [^%.]*armor",
-        "armor [^%.]*reduced",
-        "erhoh%a* [^%.]*erlitten",
-        "erlitten%a* [^%.]*schaden [^%.]*erhoh",
-        "erleidet [^%.]*mehr schaden",
-        "verring%a* [^%.]*rustung",
-        "rustung [^%.]*verring",
-    },
-    enrage = { "enrage", "frenz", "wutend", "wutanfall", "raserei" },
-    immunity = { "immun", "invulnerab", "unverwundbar" },
-}
+-- Patterns of the effects by id, from the locale files. Matched against the
+-- normalized text: lowercase and without umlauts.
+local PATTERNS = ns.Patterns.effects
 
 local function matches(text, patterns)
     for index = 1, #patterns do

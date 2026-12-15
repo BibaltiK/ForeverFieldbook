@@ -12,6 +12,9 @@ ns.ChatColors = {
     loot = "ff9d00",
     merchant = "ffd100",
     quest = "c79cff",
+    rare = "a6ccf2",
+    chronicle = "e6c47a",
+    goal = "ffd700",
     muted = "9d9d9d",
 }
 
@@ -42,6 +45,25 @@ function ns.Debug(action, details, color)
     end
 
     enqueue(action, details, color or ns.ChatColors.muted)
+end
+
+-- Time measurements, shown while the option "Timing" is on.
+function ns.Timing(details)
+    if not ns.db or not ns.db.options.timing then
+        return
+    end
+
+    enqueue(ns.L["Timing"], details, ns.ChatColors.muted)
+end
+
+function ns.ToggleTiming()
+    if not ns.db then
+        return
+    end
+
+    ns.db.options.timing = not ns.db.options.timing
+    print(("|cffd4af6bFFB:|r %s"):format(ns.db.options.timing and ns.L["Timing on"] or ns.L["Timing off"]))
+    ns.DataChanged()
 end
 
 function ns.ToggleDebug()

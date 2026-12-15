@@ -13,8 +13,7 @@ local Compat = ns.Compat
 local SCAN_DELAY = 1
 
 local function isQuestClass(itemID)
-    local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(itemID)
-    return classID == Enum.ItemClass.Questitem
+    return Compat.ItemClass(itemID) == Enum.ItemClass.Questitem
 end
 
 -- Returns "item" for quest items, "starts" for items that start a quest,
@@ -66,7 +65,7 @@ end
 function QuestItems.MarkLoot(itemID, isQuestItem, questID, isActive)
     local startedQuest = questID and questID > 0 and not isActive and questID or nil
     local flagged = (isQuestItem or (questID and questID > 0)) and not startedQuest and not isQuestClass(itemID)
-    if not startedQuest and not flagged then
+    if (not startedQuest and not flagged) or not ns.IsRecording("items") then
         return false
     end
 
@@ -90,7 +89,7 @@ end
 -- The hand-in window names the exact items a quest asks for.
 function QuestItems.CaptureProgress()
     local questID = GetQuestID()
-    if not ns.recordScopes or not questID or Compat.IsSecret(questID) or questID == 0 then
+    if not ns.IsRecording("items") or not questID or Compat.IsSecret(questID) or questID == 0 then
         return
     end
 
@@ -142,7 +141,7 @@ end
 -- Quest objectives carry no item id, so they are matched by name with the
 -- compendium. This also marks items that were found before the quest.
 function QuestItems.ScanLog()
-    if not ns.recordScopes then
+    if not ns.IsRecording("items") then
         return
     end
 

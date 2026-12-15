@@ -602,7 +602,7 @@ local function writeSession(books, key, title, first, current, now, who, mapID)
 end
 
 local function saveSession(current)
-    if not current or not current.gotReady or not ns.recordScopes then
+    if not current or not current.gotReady or not ns.IsRecording("books") then
         return
     end
 
@@ -646,7 +646,7 @@ frame:RegisterEvent("ITEM_TEXT_CLOSED")
 frame:SetScript("OnEvent", function(_, event)
     if event == "ITEM_TEXT_BEGIN" then
         finalize()
-        if not isMail() then
+        if not isMail() and ns.IsRecording("books") then
             session = { active = true, pages = {}, page = 0 }
         end
         return
@@ -655,7 +655,7 @@ frame:SetScript("OnEvent", function(_, event)
     if event == "ITEM_TEXT_READY" then
         local current = session
         if not current or not current.active then
-            if isMail() then
+            if isMail() or not ns.IsRecording("books") then
                 return
             end
 

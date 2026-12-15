@@ -14,15 +14,6 @@ local RETRY_DELAY = 0.2
 local pending = false
 local requested = {}
 
-local function merchantCreatureID()
-    local guid = Compat.UnitIdentity("npc")
-    if not guid or Compat.IsSecret(guid) or not guid:find("^Creature%-") then
-        return nil
-    end
-
-    return Compat.CreatureIDFromGUID(guid)
-end
-
 -- The dominant item class names the merchant type. Mixed stock has no type.
 local function dominantClass(counts, total)
     local bestClass
@@ -80,11 +71,11 @@ end
 
 -- Returns true once every offered item has been read and stored.
 function Vendor.Capture()
-    if not ns.recordScopes then
+    if not ns.IsRecording("items") and not ns.IsRecording("bestiary") then
         return false
     end
 
-    local creatureID = merchantCreatureID()
+    local creatureID = Compat.InteractionCreatureID()
     local total = GetMerchantNumItems()
     if not creatureID or not total or Compat.IsSecret(total) or total == 0 then
         return false
@@ -100,7 +91,7 @@ function Vendor.Capture()
             stock[#stock + 1] = itemID .. ":" .. available .. ":" .. price
             Items.Record(itemID, name, nil, 0)
 
-            local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(itemID)
+            local classID = Compat.ItemClass(itemID)
             if classID then
                 classCounts[classID] = (classCounts[classID] or 0) + 1
                 classTotal = classTotal + 1

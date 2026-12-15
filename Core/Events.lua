@@ -73,6 +73,8 @@ function ns.OnDataChanged(owner, fn)
 end
 
 function ns.DataChanged()
+    -- Sorted lists are dropped first, so no callback sorts with old ones.
+    ns.Util.ForgetSorts()
     for index = 1, #changeCallbacks do
         local entry = changeCallbacks[index]
         if entry then

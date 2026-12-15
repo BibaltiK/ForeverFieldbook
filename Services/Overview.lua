@@ -13,6 +13,8 @@ local MAX_CREATURES = 12
 local MAX_VENDORS = 6
 local MAX_RESOURCES = 9
 local MAX_FISHING = 6
+local MAX_RARES = 6
+local MAX_SERVICES = 8
 
 local EMPTY = {}
 local CREATURE_KINDS = { "mob", "npc" }
@@ -162,6 +164,15 @@ local function killsOf(creature)
     return creature.kills
 end
 
+local function lastSeenOf(creature)
+    return creature.lastSeen
+end
+
+-- Every NPC with a service is listed, also one that was never counted.
+local function serviceScoreOf(creature)
+    return (creature.sightings or 0) + 1
+end
+
 local function scoreOf(record)
     return record.count
 end
@@ -210,12 +221,12 @@ end
 
 -- What is recorded for a set of map ids: the number of creatures, quests,
 -- fishing and gathering places, the open quests as { id, status, quest } and
--- rankings of creatures, merchants, resources and fishing places as
--- { id, score, record }.
+-- rankings of creatures, rare creatures, merchants, NPCs with services, resources
+-- and fishing places as { id, score, record }.
 ---@param maps table<number, boolean>
 function Overview.Zone(maps)
     local zone = { creatures = 0, quests = 0, fishing = 0, gathering = 0, openQuests = {} }
-    local mobs, vendors, resources, waters = {}, {}, {}, {}
+    local mobs, vendors, resources, waters, rares, services = {}, {}, {}, {}, {}, {}
 
     for _, kind in ipairs(CREATURE_KINDS) do
         for creatureID, creature in pairs(Bestiary.All(kind)) do
@@ -223,6 +234,12 @@ function Overview.Zone(maps)
                 zone.creatures = zone.creatures + 1
                 local group = creature.vendor and vendors or mobs
                 group[creatureID] = creature
+                if Bestiary.IsRare(creature) then
+                    rares[creatureID] = creature
+                end
+                if creature.services then
+                    services[creatureID] = creature
+                end
             end
         end
     end
@@ -251,6 +268,8 @@ function Overview.Zone(maps)
     sortQuests(zone.openQuests)
     zone.topCreatures = ns.Util.CollectTop({}, mobs, MAX_CREATURES, killsOf)
     zone.topVendors = ns.Util.CollectTop({}, vendors, MAX_VENDORS, sightingsOf)
+    zone.topRares = ns.Util.CollectTop({}, rares, MAX_RARES, lastSeenOf)
+    zone.topServices = ns.Util.CollectTop({}, services, MAX_SERVICES, serviceScoreOf)
     zone.topResources = ns.Util.CollectTop({}, resources, MAX_RESOURCES, scoreOf)
     zone.topFishing = ns.Util.CollectTop({}, waters, MAX_FISHING, scoreOf)
     return zone

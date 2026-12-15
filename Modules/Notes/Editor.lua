@@ -4,15 +4,42 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Notes = ns.Services.Notes
+local Locations = ns.Services.Locations
+local LinkRows = ns.Widgets.LinkRows
 
 local NotesEditor = {}
 ns.Modules.NotesEditor = NotesEditor
 
 local SAVE_DELAY = 0.6
+local MENTIONS_DELAY = 0.3
 local LINK_HEIGHT = 26
+local ROW_GAP = 4
+local FOOTER_HEIGHT = 46
+local MAX_MENTION_ROWS = 3
+local MODE_WIDTH = 150
+local MODE_LABEL_WIDTH = 130
+
+local mentionRow = {
+    item = LinkRows.Item,
+    quest = LinkRows.Quest,
+    spell = LinkRows.Spell,
+}
+
+-- Rows for the items, quests and spells linked in the text of a note.
+local function mentionRows(text)
+    local rows = {}
+    for _, mention in ipairs(Notes.Mentions(text)) do
+        local build = mentionRow[mention.kind]
+        if build then
+            rows[#rows + 1] = build(mention.id)
+        end
+    end
+
+    return rows
+end
 
 function NotesEditor.Build(parent)
-    local object = { noteID = nil, suppress = false }
+    local object = { noteID = nil, suppress = false, targetMode = ns.dataMode or "account" }
 
     local panel = Theme.CreatePanel(parent)
     panel:SetPoint("TOPLEFT", parent, "TOPLEFT", Constants.layout.listWidth + 12, 0)
@@ -31,7 +58,7 @@ function NotesEditor.Build(parent)
 
     local tags = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
     tags:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
-    tags:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, -10)
+    tags:SetPoint("TOPRIGHT", title, "TOPRIGHT", -(MODE_WIDTH + MODE_LABEL_WIDTH + 14), -10)
     tags:SetHeight(24)
     tags:SetAutoFocus(false)
     tags:SetMaxLetters(200)
@@ -39,6 +66,50 @@ function NotesEditor.Build(parent)
 
     local tagsPlaceholder = Theme.CreateMutedText(panel, L["Tags"])
     tagsPlaceholder:SetPoint("LEFT", tags, "LEFT", 8, 0)
+
+    -- A new note can be written into either data mode. The choice is only open
+    -- until the note exists; an existing note keeps the mode it was created in.
+    local modeDropdown
+    modeDropdown = ns.Widgets.CreateMenuDropdown(panel, {
+        showValue = true,
+        sections = {
+            {
+                title = L["Save note in"],
+                items = {
+                    { id = "account", label = "Account mode" },
+                    { id = "character", label = "Character mode" },
+                },
+                getValue = function()
+                    return object.targetMode or ns.dataMode or "account"
+                end,
+                setValue = function(value)
+                    object.targetMode = value
+                end,
+            },
+        },
+    })
+    modeDropdown:SetWidth(MODE_WIDTH)
+    modeDropdown:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L["Save note in"])
+        GameTooltip:AddLine(
+            L["Account notes are shared with all characters; character notes stay with this one."],
+            1,
+            1,
+            1,
+            true
+        )
+        GameTooltip:Show()
+    end)
+    modeDropdown:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    local modeLabel = Theme.CreateMutedText(panel, L["Save note in"], "details")
+    modeLabel:SetJustifyH("RIGHT")
+    modeLabel:SetWidth(MODE_LABEL_WIDTH)
+    modeLabel:SetPoint("TOPLEFT", tags, "TOPRIGHT", 4, 0)
+    modeDropdown:SetPoint("TOPLEFT", modeLabel, "TOPRIGHT", 6, 0)
 
     -- The record the note belongs to; a click opens it.
     local link = ns.Widgets.CreateListRow(panel, LINK_HEIGHT)
@@ -57,9 +128,32 @@ function NotesEditor.Build(parent)
     unlinkButton:SetText(L["Unlink"])
     unlinkButton:Hide()
 
+    -- The place of the note: a click shows it on the map, a right-click sets a waypoint.
+    local place = ns.Widgets.CreateListRow(panel, LINK_HEIGHT)
+    place:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    place:SetScript("OnClick", function(self, button)
+        local spot = self.entry and self.entry.spot
+        if not spot then
+            return
+        end
+
+        if button == "RightButton" then
+            Locations.SetWaypoint(spot, spot.label)
+        else
+            ns.UI.MapPins.Show({ spot }, spot)
+        end
+    end)
+    place:Hide()
+
+    local removePlaceButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    removePlaceButton:SetSize(90, 22)
+    removePlaceButton:SetPoint("LEFT", place, "RIGHT", 4, 0)
+    removePlaceButton:SetText(L["Remove"])
+    removePlaceButton:Hide()
+
     local body = CreateFrame("ScrollFrame", nil, panel, "InputScrollFrameTemplate")
     body:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", 0, -22)
-    body:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 46)
+    body:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, FOOTER_HEIGHT)
     body.CharCount:Hide()
     local textFont = Theme.Font("texts", "GameFontHighlightSmall")
     body.EditBox:SetFontObject(textFont)
@@ -78,6 +172,16 @@ function NotesEditor.Build(parent)
     body:SetScript("OnSizeChanged", resizeBody)
     resizeBody()
 
+    -- Items, quests and spells that were shift-clicked into the text.
+    local mentions = ns.Widgets.CreateLinkList(panel)
+    mentions.scroll:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 8, FOOTER_HEIGHT)
+    mentions.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, FOOTER_HEIGHT)
+    mentions.scroll:Hide()
+
+    local mentionsLabel = Theme.CreateMutedText(panel, L["Mentioned"], "details")
+    mentionsLabel:SetPoint("BOTTOMLEFT", mentions.scroll, "TOPLEFT", 4, 4)
+    mentionsLabel:Hide()
+
     local meta = Theme.CreateMutedText(panel, "")
     meta:SetPoint("BOTTOMLEFT", 12, 16)
     local saveButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -85,7 +189,12 @@ function NotesEditor.Build(parent)
     saveButton:SetPoint("BOTTOMRIGHT", -110, 12)
     saveButton:SetText(L["Save"])
 
-    meta:SetPoint("RIGHT", saveButton, "LEFT", -8, 0)
+    local placeButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    placeButton:SetSize(110, 22)
+    placeButton:SetPoint("RIGHT", saveButton, "LEFT", -4, 0)
+    placeButton:SetText(L["Set place"])
+
+    meta:SetPoint("RIGHT", placeButton, "LEFT", -8, 0)
     meta:SetJustifyH("LEFT")
     meta:SetWordWrap(false)
 
@@ -102,6 +211,9 @@ function NotesEditor.Build(parent)
     overlay:SetBackdropColor(0.08, 0.08, 0.1, 0.96)
     overlay.label = Theme.CreateMutedText(overlay, L["No selection"])
     overlay.label:SetPoint("CENTER")
+
+    -- The selector stays usable while the empty editor shows its overlay.
+    modeDropdown:SetFrameLevel(overlay:GetFrameLevel() + 1)
 
     local function fields()
         return {
@@ -123,15 +235,62 @@ function NotesEditor.Build(parent)
         meta:SetText((L["Created: %s"]):format(created) .. "   " .. (L["Updated: %s"]):format(updated))
     end
 
+    local function placeEntry(note, spot)
+        local title = ns.Util.Trim(note.title)
+        spot.label = title ~= "" and title or L["Untitled"]
+        return {
+            key = "place",
+            spot = spot,
+            text = ns.Compat.MapName(spot.mapID) or L["No zone"],
+            icon = Constants.icons.location,
+            mapSpot = spot,
+            value = Locations.Format(spot),
+            note = L["Click: show on map"] .. "\n" .. L["Right-click: set waypoint"],
+            noteColor = { 0.6, 0.6, 0.6 },
+        }
+    end
+
+    -- The record and the place of the note stand between the tags and the text.
     local function updateLink()
         local note = object.noteID and Notes.Get(object.noteID)
-        local entry = note and ns.Widgets.LinkRows.ForLink(note.link)
+        local entry = note and LinkRows.ForLink(note.link)
         link:SetShown(entry ~= nil)
         unlinkButton:SetShown(entry ~= nil)
+        local y = -8
         if entry then
             link:SetEntry(entry)
+            y = y - LINK_HEIGHT - ROW_GAP
         end
-        body:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", 0, entry and -(LINK_HEIGHT + 22) or -22)
+
+        local spot = Notes.Spot(note)
+        place:SetShown(spot ~= nil)
+        removePlaceButton:SetShown(spot ~= nil)
+        placeButton:SetEnabled(note ~= nil)
+        place:ClearAllPoints()
+        place:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", -4, y)
+        place:SetPoint("TOPRIGHT", tags, "BOTTOMRIGHT", -94, y)
+        if spot then
+            place:SetEntry(placeEntry(note, spot))
+            y = y - LINK_HEIGHT - ROW_GAP
+        end
+        body:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", 0, y - 14)
+    end
+
+    local function updateMentions()
+        local rows = object.noteID and mentionRows(body.EditBox:GetText()) or {}
+        local visible = math.min(#rows, MAX_MENTION_ROWS)
+        local height = visible * Constants.layout.rowHeight
+        mentions.scroll:SetShown(visible > 0)
+        mentionsLabel:SetShown(visible > 0)
+        mentions.scroll:SetHeight(math.max(1, height))
+        mentions:SetData(rows)
+        body:SetPoint(
+            "BOTTOMRIGHT",
+            panel,
+            "BOTTOMRIGHT",
+            -12,
+            visible > 0 and FOOTER_HEIGHT + height + 22 or FOOTER_HEIGHT
+        )
     end
 
     local function updatePlaceholders()
@@ -170,6 +329,20 @@ function NotesEditor.Build(parent)
         end
     end
 
+    function object:TargetMode()
+        return self.targetMode or ns.dataMode or "account"
+    end
+
+    function object:CreateNote(newFields)
+        local mode = self:TargetMode()
+        if ns.dataMode ~= mode then
+            ns.SetDataMode(mode)
+        end
+
+        self.targetMode = mode
+        return Notes.Create(newFields or {})
+    end
+
     function object:SetNote(noteID)
         -- Persist pending keystrokes of the currently open note before swapping
         -- buffers; the debounce closure would otherwise skip the old note.
@@ -178,6 +351,9 @@ function NotesEditor.Build(parent)
         local note = noteID and Notes.Get(noteID)
         self.suppress = true
         self.noteID = note and noteID or nil
+        self.targetMode = ns.dataMode
+        modeDropdown:SetEnabled(note == nil)
+        modeDropdown:Sync()
 
         if note then
             title:SetText(note.title or "")
@@ -199,6 +375,7 @@ function NotesEditor.Build(parent)
         updatePlaceholders()
         updateMeta()
         updateLink()
+        updateMentions()
     end
 
     function object:Refresh()
@@ -237,6 +414,30 @@ function NotesEditor.Build(parent)
 
         body.EditBox.Instructions:SetShown((self:GetText() or "") == "")
         scheduleSave()
+        ns.Debounce("notes-mentions", MENTIONS_DELAY, updateMentions)
+    end)
+
+    -- Shift-clicking an item, quest or spell while the text has the focus adds its link.
+    ns.Compat.HookInsertLink(function(text)
+        if object.noteID and body.EditBox:HasFocus() then
+            body.EditBox:Insert(text)
+        end
+    end)
+
+    placeButton:SetScript("OnClick", function()
+        local spot = Locations.Here()
+        if not spot then
+            ns.Announce(L["Notes"], L["The client gives no position here."], ns.ChatColors.muted)
+            return
+        end
+
+        Notes.SetSpot(object.noteID, spot)
+        updateLink()
+    end)
+
+    removePlaceButton:SetScript("OnClick", function()
+        Notes.SetSpot(object.noteID, nil)
+        updateLink()
     end)
 
     saveButton:SetScript("OnClick", function()
@@ -274,8 +475,14 @@ function NotesEditor.Build(parent)
     object.title = title
     object.body = body
     object.tags = tags
+    object.mode = modeDropdown
+    object.modeLabel = modeLabel
     object.link = link
     object.unlinkButton = unlinkButton
+    object.place = place
+    object.placeButton = placeButton
+    object.removePlaceButton = removePlaceButton
+    object.mentions = mentions
 
     -- Notes are auto-saved with a debounce; force a final write before the
     -- client stores SavedVariables on logout/reload.
@@ -297,7 +504,7 @@ local function build(parent)
             return
         end
 
-        local noteID = Notes.Create({})
+        local noteID = editor:CreateNote()
         list:Select(noteID)
         editor:SetNote(noteID)
         editor:Focus()
@@ -321,7 +528,7 @@ end
 
 ns.RegisterModule({
     id = "notes",
-    title = L["Notes"],
+    title = "Notes",
     icon = Constants.icons.notes,
     order = 120,
     section = "Records",

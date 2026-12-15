@@ -15,11 +15,12 @@ local MAX_ROWS = 50
 
 local collectionBuffer = {}
 
--- Adds a row for every record of `store` whose name matches.
-local function collectByName(store, needle, nameOf, toRow)
+-- Adds a row for every record of `store` whose name matches the text and whose
+-- connections match the prefixes of the query.
+local function collectByName(moduleID, store, query, nameOf, toRow)
     local rows = {}
     for id, record in pairs(store or {}) do
-        if Search.Matches(nameOf(record, id), needle) then
+        if Search.Matches(nameOf(record, id), query.text) and Search.MatchesRelations(moduleID, record, id, query) then
             rows[#rows + 1] = toRow(id)
         end
     end
@@ -38,10 +39,10 @@ end
 local categories = {
     {
         moduleID = "notes",
-        collect = function(needle)
+        collect = function(query)
             local rows = {}
             for noteID, note in pairs(ns.charDB and ns.charDB.notes or {}) do
-                if Search.MatchesNote(note, needle) then
+                if Search.MatchesNote(note, query.text) and Search.MatchesRelations("notes", note, noteID, query) then
                     rows[#rows + 1] = LinkRows.Note(noteID)
                 end
             end
@@ -51,10 +52,10 @@ local categories = {
     },
     {
         moduleID = "bestiary",
-        collect = function(needle)
+        collect = function(query)
             local bestiary = ns.bestiaryDB or {}
-            local rows = collectByName(bestiary.mobs, needle, nameField, LinkRows.Creature)
-            local npcs = collectByName(bestiary.npcs, needle, nameField, LinkRows.Creature)
+            local rows = collectByName("bestiary", bestiary.mobs, query, nameField, LinkRows.Creature)
+            local npcs = collectByName("bestiary", bestiary.npcs, query, nameField, LinkRows.Creature)
             for index = 1, #npcs do
                 rows[#rows + 1] = npcs[index]
             end
@@ -64,30 +65,39 @@ local categories = {
     },
     {
         moduleID = "compendium",
-        collect = function(needle)
-            return collectByName(ns.itemsDB and ns.itemsDB.items, needle, shortNameField, LinkRows.Item)
+        collect = function(query)
+            return collectByName("compendium", ns.itemsDB and ns.itemsDB.items, query, shortNameField, LinkRows.Item)
         end,
     },
     {
         moduleID = "quests",
-        collect = function(needle)
-            return collectByName(ns.charDB and ns.charDB.quests, needle, function(_, questID)
+        collect = function(query)
+            return collectByName("quests", ns.charDB and ns.charDB.quests, query, function(_, questID)
                 return Services.Quests.Title(questID)
             end, LinkRows.Quest)
         end,
     },
     {
         moduleID = "recipes",
-        collect = function(needle)
-            return collectByName(ns.recipesDB and ns.recipesDB.recipes, needle, shortNameField, LinkRows.Recipe)
+        collect = function(query)
+            return collectByName(
+                "recipes",
+                ns.recipesDB and ns.recipesDB.recipes,
+                query,
+                shortNameField,
+                LinkRows.Recipe
+            )
         end,
     },
     {
         moduleID = "fishing",
-        collect = function(needle)
+        collect = function(query)
             local rows = {}
             for key, place in pairs(ns.charDB and ns.charDB.fishing or {}) do
-                if Services.Fishing.Matches(place, needle) then
+                if
+                    Services.Fishing.Matches(place, query.text)
+                    and Search.MatchesRelations("fishing", place, key, query)
+                then
                     rows[#rows + 1] = LinkRows.Fishing(key)
                 end
             end
@@ -97,10 +107,13 @@ local categories = {
     },
     {
         moduleID = "gathering",
-        collect = function(needle)
+        collect = function(query)
             local rows = {}
             for key, place in pairs(ns.charDB and ns.charDB.gathering or {}) do
-                if Services.Gathering.Matches(place, needle) then
+                if
+                    Services.Gathering.Matches(place, query.text)
+                    and Search.MatchesRelations("gathering", place, key, query)
+                then
                     rows[#rows + 1] = LinkRows.Gathering(key)
                 end
             end
@@ -110,10 +123,13 @@ local categories = {
     },
     {
         moduleID = "encounters",
-        collect = function(needle)
+        collect = function(query)
             local rows = {}
             for guid, entry in pairs(ns.charDB and ns.charDB.encounters or {}) do
-                if Services.Encounters.Matches(entry, needle) then
+                if
+                    Services.Encounters.Matches(entry, query.text)
+                    and Search.MatchesRelations("encounters", entry, guid, query)
+                then
                     rows[#rows + 1] = LinkRows.Encounter(guid)
                 end
             end
@@ -123,10 +139,12 @@ local categories = {
     },
     {
         moduleID = "books",
-        collect = function(needle)
+        collect = function(query)
             local rows = {}
             for key, entry in pairs(ns.charDB and ns.charDB.books or {}) do
-                if Services.Books.Matches(entry, needle) then
+                if
+                    Services.Books.Matches(entry, query.text) and Search.MatchesRelations("books", entry, key, query)
+                then
                     rows[#rows + 1] = LinkRows.Book(key)
                 end
             end
@@ -136,12 +154,15 @@ local categories = {
     },
     {
         moduleID = "collection",
-        collect = function(needle)
+        collect = function(query)
             local rows = {}
             Services.Collection.Build(collectionBuffer, "all")
             for index = 1, #collectionBuffer do
                 local entry = collectionBuffer[index]
-                if Search.Matches(entry.name, needle) then
+                if
+                    Search.Matches(entry.name, query.text)
+                    and Search.MatchesRelations("collection", entry, entry.key, query)
+                then
                     rows[#rows + 1] = LinkRows.Collection(entry)
                 end
             end
@@ -160,11 +181,11 @@ local function byText(left, right)
 end
 
 -- One group per tab with matches; long groups are cut but keep their count.
-local function buildGroups(needle)
+local function buildGroups(query)
     local groups = {}
     for index = 1, #categories do
         local category = categories[index]
-        local rows = category.collect(needle)
+        local rows = category.collect(query)
         local count = #rows
         if count > 0 then
             table.sort(rows, byText)
@@ -172,7 +193,7 @@ local function buildGroups(needle)
                 rows[rowIndex] = nil
             end
 
-            local title = ("%s: %d"):format(ns.moduleByID[category.moduleID].title, count)
+            local title = ("%s: %d"):format(L[ns.moduleByID[category.moduleID].title], count)
             if count > MAX_ROWS then
                 title = title .. " (" .. (L["first %d shown"]):format(MAX_ROWS) .. ")"
             end
@@ -210,13 +231,15 @@ function SearchPage.Build(parent)
     results.groupToggle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -10)
 
     function object:Refresh()
-        local needle = ns.Util.Normalize(ns.Util.Trim(search:GetText()))
+        local query = Search.Query(search:GetText())
         local data = {}
-        if #needle < MIN_LENGTH then
-            results:SetEmptyText((L["Enter at least %d characters."]):format(MIN_LENGTH))
+        if #query.text < MIN_LENGTH and not query.related then
+            results:SetEmptyText(
+                (L["Enter at least %d characters, or use item:, mob:, zone: or tag:."]):format(MIN_LENGTH)
+            )
         else
             results:SetEmptyText(L["No entries"])
-            ns.Widgets.AppendGroups(data, buildGroups(needle), "search:")
+            ns.Widgets.AppendGroups(data, buildGroups(query), "search:")
         end
 
         results:SetData(data)
@@ -239,7 +262,7 @@ end
 
 ns.RegisterModule({
     id = "search",
-    title = L["Search"],
+    title = "Search",
     icon = Constants.icons.search,
     order = 20,
     build = SearchPage.Build,

@@ -10,12 +10,15 @@ ns.moduleByID = {}
 ns.Modules = {}
 
 ns.Locales = {}
+ns.LocalePatterns = {}
 ns.L = {}
+ns.Patterns = {}
 ns.locale = "enUS"
 
 ns.Util = {}
 ns.Compat = {}
 ns.Cache = {}
+ns.Codec = {}
 ---@class ForeverFieldbookConstants
 ---@field qualityColors table<number, { r: number, g: number, b: number }>
 ---@field icons table<string, string>
@@ -48,6 +51,11 @@ ns.Services = {
     Quests = {},
     Recipes = {},
     Overview = {},
+    NpcServices = {},
+    Chronicle = {},
+    Goals = {},
+    DataSets = {},
+    Backup = {},
 }
 ns.UI = {
     Theme = {},
@@ -55,11 +63,17 @@ ns.UI = {
     MapPins = {},
     Portraits = {},
     MapCrops = {},
+    Help = {},
     Options = {},
+    DataOptions = {},
+    RecordingOptions = {},
+    DebugOptions = {},
 }
 ns.Widgets = {}
 ns.Toolbar = {}
 
+-- `def.title` is the English key of the title. It is translated where it is shown,
+-- because the language chosen in the options is known only after the files load.
 function ns.RegisterModule(def)
     if type(def) ~= "table" or not def.id or ns.moduleByID[def.id] then
         return

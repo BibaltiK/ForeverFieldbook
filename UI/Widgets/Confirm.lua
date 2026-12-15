@@ -31,3 +31,123 @@ function Widgets.Confirm(text, onAccept)
     pendingCallback = onAccept
     StaticPopup_Show(DIALOG, text)
 end
+
+local choiceDialog
+
+local function buildChoiceDialog()
+    local Theme = ns.UI.Theme
+    local L = ns.L
+
+    local frame = Theme.CreatePanel(UIParent)
+    frame:SetSize(400, 200)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:EnableMouse(true)
+    frame:Hide()
+
+    local text = Theme.CreateText(frame, "GameFontHighlight", "")
+    text:SetPoint("TOPLEFT", 16, -16)
+    text:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(true)
+
+    local daysLabel = Theme.CreateText(frame, "GameFontHighlight", L["Days"])
+    daysLabel:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -16)
+
+    local days = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+    days:SetSize(70, 24)
+    days:SetPoint("LEFT", daysLabel, "RIGHT", 12, 0)
+    days:SetAutoFocus(false)
+    days:SetNumeric(true)
+    days:SetMaxLetters(5)
+    days:SetTextInsets(6, 6, 0, 0)
+
+    local preview = Theme.CreateMutedText(frame, "")
+    preview:SetPoint("TOPLEFT", daysLabel, "BOTTOMLEFT", 0, -12)
+    preview:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    preview:SetJustifyH("LEFT")
+
+    local check = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    check.Text:SetFontObject("GameFontHighlight")
+
+    local accept = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    accept:SetSize(110, 22)
+    accept:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -4, 14)
+    accept:SetText(YES)
+
+    local cancel = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    cancel:SetSize(110, 22)
+    cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 4, 14)
+    cancel:SetText(NO)
+
+    local function dayCount()
+        return frame.withDays and tonumber(days:GetText()) or nil
+    end
+
+    local function update()
+        local options = frame.options
+        local count = frame.withDays and dayCount()
+        accept:SetEnabled(not frame.withDays or count ~= nil)
+        preview:SetText(options.preview and options.preview(count, check:GetChecked() == true) or "")
+    end
+
+    local function confirm()
+        local options = frame.options
+        frame:Hide()
+        options.onAccept(check:GetChecked() == true, dayCount())
+    end
+
+    days:SetScript("OnTextChanged", update)
+    days:SetScript("OnEnterPressed", function()
+        if accept:IsEnabled() then
+            confirm()
+        end
+    end)
+    days:SetScript("OnEscapePressed", function()
+        frame:Hide()
+    end)
+    check:SetScript("OnClick", update)
+    accept:SetScript("OnClick", confirm)
+    cancel:SetScript("OnClick", function()
+        frame:Hide()
+    end)
+
+    frame.text, frame.daysLabel, frame.days, frame.preview = text, daysLabel, days, preview
+    frame.check, frame.accept, frame.update = check, accept, update
+    return frame
+end
+
+-- A confirmation with the checkbox `options.check` and, with `options.days`, a
+-- field for a number of days. `options.preview(days, checked)` returns a line shown below it, and
+-- `options.onAccept(checked, days)` runs on Yes.
+function Widgets.ConfirmChoice(options)
+    choiceDialog = choiceDialog or buildChoiceDialog()
+    local frame = choiceDialog
+    frame.options = options
+    frame.withDays = options.days ~= nil
+
+    frame.text:SetText(options.text)
+    frame.daysLabel:SetShown(frame.withDays)
+    frame.days:SetShown(frame.withDays)
+    frame.days:SetText(frame.withDays and tostring(options.days) or "")
+
+    frame.check:ClearAllPoints()
+    if frame.withDays then
+        frame.check:SetPoint("TOPLEFT", frame.preview, "BOTTOMLEFT", -4, -10)
+    else
+        frame.check:SetPoint("TOPLEFT", frame.text, "BOTTOMLEFT", -4, -14)
+    end
+    frame.check.Text:SetText(options.check or "")
+    frame.check:SetChecked(false)
+    frame.check:SetShown(options.check ~= nil)
+    frame:SetHeight((frame.withDays and 200 or 140) + (options.check and 30 or 0))
+
+    frame.update()
+    frame:Show()
+    if frame.withDays then
+        frame.days:SetFocus()
+        frame.days:HighlightText()
+    end
+
+    return frame
+end

@@ -5,6 +5,9 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Grouping = ns.Grouping
 local Facets = ns.Widgets.Facets
+local Search = ns.Services.Search
+local Goals = ns.Services.Goals
+local dates = ns.Services.DataSets.Get("fishing")
 local Fishing = ns.Services.Fishing
 
 local FishingBrowser = {}
@@ -62,6 +65,7 @@ function FishingBrowser.Build(parent)
         end, function(place)
             return place.mapID
         end),
+        Facets.Date("fishingDate", dates.addedAt, dates.lastAt),
     }, function()
         object:Rebuild()
     end)
@@ -125,14 +129,19 @@ function FishingBrowser.Build(parent)
     scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
-    local function matchingRows(needle)
+    local function matchingRows(query)
         local rows = {}
         for key, place in pairs(ns.charDB and ns.charDB.fishing or {}) do
-            if facets:Matches(place) and Fishing.Matches(place, needle) then
+            if
+                facets:Matches(place, key)
+                and Fishing.Matches(place, query.text)
+                and Search.MatchesRelations("fishing", place, key, query)
+            then
                 local title = Fishing.Title(place)
                 local zone = ns.Compat.MapName(place.mapID)
                 rows[#rows + 1] = {
                     key = "fishing:" .. key,
+                    goal = Goals.Has("fishing", key),
                     placeKey = key,
                     place = place,
                     text = title,
@@ -184,7 +193,7 @@ function FishingBrowser.Build(parent)
     end
 
     function object:Rebuild()
-        local data = matchingRows(ns.Util.Normalize(bar.search:GetText()))
+        local data = matchingRows(Search.Query(bar.search:GetText()))
         if grouping == "zone" then
             data = groupByZone(data)
         end
@@ -216,7 +225,7 @@ end
 
 ns.RegisterModule({
     id = "fishing",
-    title = L["Fishing"],
+    title = "Fishing",
     icon = Constants.icons.fishing,
     order = 80,
     section = "Finds",

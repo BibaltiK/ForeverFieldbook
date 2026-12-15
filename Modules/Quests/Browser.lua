@@ -7,6 +7,8 @@ local Grouping = ns.Grouping
 local Facets = ns.Widgets.Facets
 local Quests = ns.Services.Quests
 local Search = ns.Services.Search
+local Goals = ns.Services.Goals
+local dates = ns.Services.DataSets.Get("quests")
 
 local QuestsBrowser = {}
 ns.Modules.QuestsBrowser = QuestsBrowser
@@ -81,6 +83,7 @@ function QuestsBrowser.Build(parent)
         end, function(quest)
             return quest.m
         end),
+        Facets.Date("questsDate", dates.addedAt, dates.lastAt),
     }, function()
         object:Rebuild()
     end)
@@ -155,20 +158,23 @@ function QuestsBrowser.Build(parent)
     scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
-    local function matchingRows(needle)
+    local function matchingRows(query)
+        local needle = query.text
         local rows = {}
         for questID, quest in pairs(ns.charDB and ns.charDB.quests or {}) do
             local title = Quests.Title(questID)
             local questStatus = Quests.Status(questID)
             if
                 (status == "all" or status == questStatus)
-                and facets:Matches(quest)
+                and facets:Matches(quest, questID)
                 and (Search.Matches(title, needle) or Search.Matches(tostring(questID), needle))
+                and Search.MatchesRelations("quests", quest, questID, query)
             then
                 local style = QuestsBrowser.STATUS_STYLES[questStatus] or {}
                 local level = quest.l and quest.l > 0 and quest.l
                 rows[#rows + 1] = {
                     key = "quest:" .. questID,
+                    goal = Goals.Has("quests", questID),
                     questID = questID,
                     quest = quest,
                     status = questStatus,
@@ -207,7 +213,7 @@ function QuestsBrowser.Build(parent)
     end
 
     function object:Rebuild()
-        local data = matchingRows(ns.Util.Normalize(bar.search:GetText()))
+        local data = matchingRows(Search.Query(bar.search:GetText()))
 
         if grouping ~= "none" then
             local groups = {}
@@ -265,7 +271,7 @@ end
 
 ns.RegisterModule({
     id = "quests",
-    title = L["Quests"],
+    title = "Quests",
     icon = Constants.icons.quest,
     order = 40,
     section = "World",

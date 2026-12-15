@@ -5,6 +5,8 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Encounters = ns.Services.Encounters
 local Facets = ns.Widgets.Facets
+local Search = ns.Services.Search
+local dates = ns.Services.DataSets.Get("encounters")
 local LinkRows = ns.Widgets.LinkRows
 
 local EncountersBrowser = {}
@@ -69,6 +71,7 @@ function EncountersBrowser.Build(parent)
         end, function(entry)
             return entry.class or "", Encounters.ClassName(entry) or L["Unknown class"], entry.class and 0 or 1
         end),
+        Facets.Date("encountersDate", dates.addedAt, dates.lastAt),
     }, function()
         object:Rebuild()
     end)
@@ -143,12 +146,17 @@ function EncountersBrowser.Build(parent)
     scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
-    local function matchingRows(needle)
+    local function matchingRows(query)
         local rows = {}
         local countedKind = kindID ~= "all" and kindID or nil
         for guid, entry in pairs(ns.charDB and ns.charDB.encounters or {}) do
             local count = Encounters.Count(entry, countedKind)
-            if count > 0 and facets:Matches(entry) and Encounters.Matches(entry, needle) then
+            if
+                count > 0
+                and facets:Matches(entry, guid)
+                and Encounters.Matches(entry, query.text)
+                and Search.MatchesRelations("encounters", entry, guid, query)
+            then
                 local row = LinkRows.Encounter(guid, "x" .. count)
                 row.subtitle = ns.Util.JoinParts(
                     entry.level and L["Level %s"]:format(entry.level),
@@ -215,7 +223,7 @@ function EncountersBrowser.Build(parent)
     end
 
     function object:Rebuild()
-        local data = matchingRows(ns.Util.Normalize(bar.search:GetText()))
+        local data = matchingRows(Search.Query(bar.search:GetText()))
         if grouping ~= "none" then
             data = groupRows(data)
         end
@@ -247,7 +255,7 @@ end
 
 ns.RegisterModule({
     id = "encounters",
-    title = L["Encounters"],
+    title = "Encounters",
     icon = Constants.icons.encounter,
     order = 50,
     section = "World",

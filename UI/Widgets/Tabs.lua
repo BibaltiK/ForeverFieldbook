@@ -5,7 +5,7 @@ local Widgets = ns.Widgets
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 
-local TAB_HEIGHT = 32
+local TAB_HEIGHT = 30
 local SECTION_HEIGHT = 22
 local ICON_SIZE = 28
 -- Share of the remaining way that the marker moves per second.
@@ -119,7 +119,7 @@ local function createTab(bar, entry, onSelect)
     button.new:SetPoint("RIGHT", -8, 0)
     button.new:SetTextColor(positive[1], positive[2], positive[3])
 
-    button.label = Theme.CreateText(button, "GameFontNormalMed1", entry.title, "tabs")
+    button.label = Theme.CreateText(button, "GameFontNormalMed1", L[entry.title], "tabs")
     button.label:SetPoint("LEFT", button.ring, "RIGHT", 8, 0)
     button.label:SetPoint("RIGHT", button.new, "LEFT", -4, 0)
     button.label:SetJustifyH("LEFT")

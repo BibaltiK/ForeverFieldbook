@@ -5,6 +5,9 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Grouping = ns.Grouping
 local Facets = ns.Widgets.Facets
+local Search = ns.Services.Search
+local Goals = ns.Services.Goals
+local dates = ns.Services.DataSets.Get("gathering")
 local Gathering = ns.Services.Gathering
 
 local GatheringBrowser = {}
@@ -25,10 +28,10 @@ local groupDefinitions = {
 }
 
 local kindDefinitions = { { id = "all", label = "All" } }
-local professionTitles = {}
+local professionLabels = {}
 for _, kind in ipairs(Gathering.kinds) do
     kindDefinitions[#kindDefinitions + 1] = kind
-    professionTitles[kind.id] = L[kind.label]
+    professionLabels[kind.id] = kind.label
 end
 
 local function definitionFor(list, id)
@@ -71,6 +74,7 @@ function GatheringBrowser.Build(parent)
         end, function(place)
             return place.mapID
         end),
+        Facets.Date("gatheringDate", dates.addedAt, dates.lastAt),
     }, function()
         object:Rebuild()
     end)
@@ -162,17 +166,23 @@ function GatheringBrowser.Build(parent)
         return table.concat(names, ", "), kindID ~= "all" and kindID or topID
     end
 
-    local function matchingRows(needle)
+    local function matchingRows(query)
         local rows = {}
         for key, place in pairs(ns.charDB and ns.charDB.gathering or {}) do
             local count = Gathering.Count(place, kindID)
-            if count > 0 and facets:Matches(place) and Gathering.Matches(place, needle) then
+            if
+                count > 0
+                and facets:Matches(place, key)
+                and Gathering.Matches(place, query.text)
+                and Search.MatchesRelations("gathering", place, key, query)
+            then
                 local title = Gathering.Title(place)
                 local zone = ns.Compat.MapName(place.mapID)
                 local professions, mainKind = describe(place)
                 local source = Gathering.MainSource(place, kindID)
                 rows[#rows + 1] = {
                     key = "gathering:" .. key,
+                    goal = Goals.Has("gathering", key),
                     placeKey = key,
                     place = place,
                     text = title,
@@ -205,7 +215,7 @@ function GatheringBrowser.Build(parent)
     -- A place with several professions is listed under its most frequent one.
     local function groupOf(row)
         if grouping == "profession" then
-            local title = professionTitles[row.mainKind]
+            local title = L[professionLabels[row.mainKind]]
             return row.mainKind, title, title
         end
 
@@ -237,7 +247,7 @@ function GatheringBrowser.Build(parent)
     end
 
     function object:Rebuild()
-        local data = matchingRows(ns.Util.Normalize(bar.search:GetText()))
+        local data = matchingRows(Search.Query(bar.search:GetText()))
         if grouping ~= "none" then
             data = groupRows(data)
         end
@@ -269,7 +279,7 @@ end
 
 ns.RegisterModule({
     id = "gathering",
-    title = L["Resources"],
+    title = "Resources",
     icon = Constants.icons.gathering,
     order = 70,
     section = "Finds",

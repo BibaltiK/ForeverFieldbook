@@ -1,6 +1,122 @@
 # Changelog
 
-## v1.60.1-0.5.0 - Unreleased
+## v1.60.1-0.5.0
+
+- A **?** button in the title bar, beside the close button, opens the in-game help. A
+  topic list leads to a help page for every tab and for the window, lists and filters,
+  search prefixes, detail views, the map, the abilities window, commands and the
+  settings and data. Each page explains every action of its part: what a click,
+  right-click, shift-click or button does. The help starts with the topic of the open
+  tab and follows when you change tabs.
+- Recording can be chosen per category: the new options page **Recording** turns the
+  bestiary, items, quests, fishing, resources, encounters and library on or off on
+  their own. A category that is off records nothing new and keeps its data. Without
+  the bestiary no rare creatures are reported, without the library no pages are
+  turned automatically, and without encounters nothing about other players (whispers,
+  emotes, trades, duels, groups, buffs) is kept. **Pause recording** on the main
+  options page, or `/ff pause`, stops every recording, also of the chronicle, recipes
+  and collection, and a reminder appears at login while it is paused.
+- Added goals: **Set goal** in the detail view of a creature, item, recipe, quest,
+  fishing or gathering place marks the record with a star in its list. A new goals
+  tile on the overview counts the open goals, names the newest one with its progress
+  (such as "1 drop missing" or the best drop chance) and lists them in its tooltip;
+  a click opens the new goals tab (`/ff goals`), which lists all goals, open ones
+  first. The tabs are slightly lower so that all of them still fit the smallest window. Items are reached once
+  they are in your bags or bank, creatures by a kill after the goal was set once no
+  goal item they drop is missing, recipes when learned and quests when completed;
+  fishing and gathering places stay as bookmarks. Rare creatures show when they are
+  due again. Reaching a goal is announced in chat, and **Remove reached goals** clears
+  them. Goals belong to the active data mode and are a data set of their own on the
+  options page **Data**.
+- Added a chronicle tab (`/ff chronicle`): a diary of what happened day by day, grouped
+  by month. New creatures, rare creatures, items, recipes, writings, fishing and
+  gathering places, players met, notes and accepted and completed quests come from the
+  dates already recorded, so it also covers the time before this version. Level ups,
+  deaths with the creature that hit you most, discovered areas, new flight paths and the
+  binding of the hearthstone are recorded from this version on. Entries open their
+  record or show their place on the map, and a filter chooses the kinds of events.
+- New options page **Data**: every data set (notes, bestiary, library, items, quests,
+  recipes, fishing, resources, encounters, chronicle, collection) can be exported as a
+  compact text, reset on its own, or thinned out with "Delete older...", which deletes
+  entries whose last activity lies more than a chosen number of days back and shows
+  beforehand how many that are. The page chooses whether it works on the account or
+  the character data, without changing the mode the Fieldbook shows, and resets and
+  deletions can include the other mode on request. "Import..." reads an export back and asks which sets to
+  take and whether to merge them (newer entries win, notes get new ids, duplicates are
+  skipped) or replace the existing ones. Exports are compressed where the client
+  offers `C_EncodingUtil`. The game cannot reach the clipboard or files, so exports
+  appear as selected text for Ctrl+C and imports are pasted with Ctrl+V. The reset
+  buttons for the bestiary, the library and all data left the main options page,
+  which now has a **Manage data** button.
+- The main options page is grouped into **Display**, **Recording**, **Map** and
+  **Data**, with the buttons beside the options they belong to. Debug mode, timing and
+  "Show IDs" moved to their own options page **Debug**.
+- The language of the addon can be chosen in the options: the client language
+  (default), English or German. Changing it asks to reload the interface. Names of
+  creatures, items and zones keep coming from the client, and emotes and spell texts
+  are recognized only in the client language: a German client no longer also checks
+  them against the English texts.
+- NPCs remember their services when their window opens: flight master, trainer, banker,
+  stable master, auctioneer, merchants who repair, and innkeepers when you bind your
+  hearthstone. The bestiary shows them, has a **Service** filter, and the overview lists
+  the services of a place.
+- Rare creatures keep their last five sightings. The bestiary tells how long ago one was
+  seen and about how often it appears, can be sorted by the last sighting, and the
+  overview lists the rare creatures of a place. Seeing a rare creature is reported in the
+  chat with a warning sound; the option "Report rare creatures" turns this off.
+- Notes: shift-clicking an item, quest or spell adds its link to the text, and the linked
+  entries are listed below it. **Set place** keeps the player's position with a note,
+  `/ff note <text>` writes a note at the current position, and notes with a place are
+  shown as pins on the world map (option "Show notes on the world map"). Notes can be
+  grouped by zone. A new note can be written into the account data or the character
+  data with **Save note in** in the editor; the view follows the choice so the note is
+  visible at once. Existing notes keep the mode they were created in.
+- Lists have a **Date** filter: today, yesterday, the last 7 or 30 days, or a period
+  typed into a dialog. It looks at the first record or, by choice, at the last activity,
+  and is saved per list like the other filters.
+- Every search box and the search tab understand the prefixes `item:`, `mob:`, `zone:`
+  and `tag:` and find records by their connections, for example the items a creature
+  drops or everything recorded in a zone. Values with spaces go in quotes.
+- Zone filters of the bestiary, quests, writings, fishing and gathering follow the zone
+  you are in, until you choose zones in their menu yourself.
+- A button between the **Filter** and **Group by** dropdowns resets filters and grouping
+  of a list at once, and the **Group by** dropdown has its own reset button. Resetting
+  keeps the sort order and lets zone filters follow your zone again.
+- Tabs with many entries are much faster: map names, item icons and classes,
+  creature types, quest states, sorted lists, item rows and chronicle events are kept
+  instead of being read again for every record on each rebuild. The date and zone
+  filters no longer ask the client for the time or the zone per record, and the open
+  tab waits a second after changing records before it rebuilds.
+- Scrolling is smooth again: lists draw only the rows that show another entry, and
+  creature portraits are drawn one per frame once a list rests, and loaded only for
+  rows that are still shown. Hidden rows keep their portraits, so returning to the
+  overview or the bestiary draws none of them again. With `/ff timing` or the
+  option "Timing", opening a tab and drawing portraits report how long they took.
+  Their display ids are saved, so later sessions load no models for them. The bestiary
+  no longer loads the model of the shown creature again whenever records change, and
+  the numbers of new entries beside the tabs are counted once per change of records.
+- The notes list uses the filter bar of the other lists: filter by tags and date, and
+  group from the same menu.
+- The Fieldbook window is now at least 980 x 600 in size, so the new tab has room.
+- Extended the tests to the chronicle, NPC services, rare creatures, the new note
+  features, search prefixes, date filters and date input, and export, import and
+  thinning out of the data, and documented them in the README.
+- Removed the English translation table: keys are the English source strings, so English
+  clients show them directly. The German table is grouped by area and sorted
+  alphabetically, the last symbolic keys became English sentences, an unused string was
+  dropped, and a test checks that every literal key in the sources has a translation.
+- The client texts the addon recognizes (the emote of a fleeing creature, emotes that
+  address you, the effects in spell descriptions) moved from the source code into the
+  locale files; `Locales/enUS.lua` now holds only the English patterns. A new language
+  needs a locale file and its entry in the language list of `Core/Localization.lua`.
+- The full documentation moved from the README into `docs/`, in English and German, with
+  pages for getting started, the interface, every tab, recording, options, data and a
+  reference of commands and search prefixes. The README is now a short overview with
+  screenshots. The addon is published under the BSD 3-Clause license.
+- Releases are now published automatically: pushing a version tag runs the tests and
+  builds the addon zip, which appears as a GitHub Release and on CurseForge, with the
+  changelog section of that version as release notes. Alpha and beta tags become alpha
+  and beta files. The tests and a formatting check also run on every push.
 
 ## v1.60.1-0.4.0
 

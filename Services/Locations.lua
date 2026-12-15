@@ -47,11 +47,15 @@ function Locations.Append(out, record, label, kind, itemID)
     end
 end
 
+-- One spot in the stored form "mapID:x:y".
+function Locations.Encode(spot)
+    return spot.mapID .. ":" .. spot.x .. ":" .. spot.y
+end
+
 local function encode(spots)
     local parts = {}
     for index = 1, #spots do
-        local spot = spots[index]
-        parts[index] = spot.mapID .. ":" .. spot.x .. ":" .. spot.y
+        parts[index] = Locations.Encode(spots[index])
     end
 
     return table.concat(parts, ",")
@@ -97,7 +101,7 @@ function Locations.Here()
 end
 
 function Locations.MarkCreature(creatureID, precise)
-    local spot = ns.recordScopes and Locations.Here()
+    local spot = ns.IsRecording("bestiary") and Locations.Here()
     if not spot then
         return
     end
@@ -112,7 +116,7 @@ end
 
 -- Items gathered from world objects, such as herbs and chests.
 function Locations.MarkItem(itemID)
-    local spot = ns.recordScopes and Locations.Here()
+    local spot = ns.IsRecording("items") and Locations.Here()
     if not spot then
         return
     end

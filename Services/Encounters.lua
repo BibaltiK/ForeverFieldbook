@@ -107,7 +107,7 @@ end
 -- `count` is a counter name of `kinds`, `player` comes from Compat.PlayerUnit or
 -- Compat.PlayerByGUID. Buffs also pass their spell.
 function Encounters.Record(count, player, spellID)
-    if not ns.recordScopes then
+    if not ns.IsRecording("encounters") then
         return
     end
 
@@ -296,8 +296,8 @@ ns.On("CHAT_MSG_WHISPER_INFORM", Encounters, function(_, _, name, _, _, _, _, _,
     recordWhisper("whisperOut", name, guid)
 end)
 
--- Words that address the reader in English and German emote texts.
-local ADDRESS_WORDS = { "you", "euch", "dich", "dir" }
+-- Words that address the reader in emote texts, from the locale files.
+local ADDRESS_WORDS = ns.Patterns.address
 
 local function addressesPlayer(text)
     if Compat.IsSecret(text) then
@@ -382,7 +382,7 @@ local function findByName(key)
 end
 
 local function recordDuel(name)
-    if type(name) ~= "string" or Compat.IsSecret(name) or name == "" or not ns.recordScopes then
+    if type(name) ~= "string" or Compat.IsSecret(name) or name == "" or not ns.IsRecording("encounters") then
         return
     end
 
@@ -453,6 +453,10 @@ end
 
 -- Fires very often, so it leaves early and creates nothing until a buff counts.
 ns.On("UNIT_AURA", Encounters, function(_, unit, updateInfo)
+    if not ns.IsRecording("encounters") then
+        return
+    end
+
     local auras = Compat.AddedAuras(updateInfo)
     if not auras or Compat.IsSecret(unit) then
         return

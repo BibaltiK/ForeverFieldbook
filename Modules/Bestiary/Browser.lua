@@ -5,7 +5,10 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Bestiary = ns.Services.Bestiary
 local Search = ns.Services.Search
+local Goals = ns.Services.Goals
+local dates = ns.Services.DataSets.Get("bestiary")
 local Vendor = ns.Services.Vendor
+local NpcServices = ns.Services.NpcServices
 local Grouping = ns.Grouping
 local Facets = ns.Widgets.Facets
 local BestiaryDetail = ns.Modules.BestiaryDetail
@@ -30,6 +33,7 @@ local statusDefinitions = {
 local sortDefinitions = {
     { id = "name", label = "A-Z" },
     { id = "newest", label = "Newest" },
+    { id = "last_seen", label = "Last seen" },
     { id = "average_money", label = "Average money per kill" },
     { id = "total_value", label = "Total value per kill" },
     { id = "kills", label = "Most kills" },
@@ -94,6 +98,28 @@ local function typeItems()
     return items
 end
 
+local function serviceItems()
+    local items = {}
+    for index, service in ipairs(NpcServices.order) do
+        items[index] = { id = service, text = NpcServices.Title(service) }
+    end
+    return items
+end
+
+-- An NPC can offer several services, so it matches when it has any chosen one.
+local serviceFacet = {
+    key = "bestiaryServices",
+    items = serviceItems,
+    matches = function(selected, entry)
+        for service in pairs(selected) do
+            if NpcServices.Has(entry, service) then
+                return true
+            end
+        end
+        return false
+    end,
+}
+
 local function rankItems()
     local items = {}
     for index, rank in ipairs(Bestiary.ranks) do
@@ -137,9 +163,12 @@ function BestiaryBrowser.Build(parent)
     detail.panel:SetPoint("TOPLEFT", listPanel, "TOPRIGHT", 12, 0)
     detail.panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
+    serviceFacet.title = L["Service"]
     local facets = Facets.Create({
         Facets.Fixed("bestiaryTypes", L["Type"], Bestiary.TypeKey, typeItems),
         Facets.Fixed("bestiaryRanks", L["Rarity"], Bestiary.RankKey, rankItems),
+        serviceFacet,
+        Facets.Date("bestiaryDate", dates.addedAt, dates.lastAt),
         Facets.Zone("bestiaryZones", function()
             return Bestiary.All(definitionFor(kindDefinitions, filter, 1).store)
         end, function(entry)
@@ -275,6 +304,8 @@ function BestiaryBrowser.Build(parent)
             valueKills = entry.valueKills,
             spots = entry.spots,
             vendor = entry.vendor,
+            services = entry.services,
+            seen = entry.seen,
             levelMin = entry.levelMin,
             levelMax = entry.levelMax,
             classification = entry.classification,
@@ -302,10 +333,16 @@ function BestiaryBrowser.Build(parent)
         local description, typeName = BestiaryDetail.RarityText(entry), BestiaryDetail.TypeText(entry)
         if definition.id == "vendor" then
             description, typeName = Vendor.ClassName(entry.vendor.class) or L["General merchant"], nil
+        elseif entry.services then
+            description, typeName = NpcServices.Text(entry), nil
+        end
+        if sortMode == "last_seen" and entry.lastSeen then
+            value = ns.Util.FormatRecentTime(entry.lastSeen)
         end
 
         return {
             key = definition.id .. ":" .. creatureID,
+            goal = Goals.Has("bestiary", creatureID),
             creatureID = creatureID,
             entry = detailEntry(definition.store, creatureID, entry),
             text = displayName,
@@ -321,8 +358,15 @@ function BestiaryBrowser.Build(parent)
         return matchesStatus(entry, status) and facets:Matches(entry)
     end
 
+    -- Text matches the name or the id; prefixes of the query match connected records.
+    local function matchesQuery(creatureID, entry, displayName, query)
+        local needle = query.text
+        return (Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle))
+            and Search.MatchesRelations("bestiary", entry, creatureID, query)
+    end
+
     -- Merchants are always grouped by their merchant type.
-    local function appendVendorGroups(data, definition, needle)
+    local function appendVendorGroups(data, definition, query)
         local groups = {}
         local groupNames = {}
         Bestiary.SortedIDs(definition.store, idBuffer, sortMode)
@@ -332,7 +376,7 @@ function BestiaryBrowser.Build(parent)
             local entry = Bestiary.Get(definition.store, creatureID)
             if entry and entry.vendor and matchesFilters(entry) then
                 local displayName = entry.name or (L["Unknown creature #%d"]):format(creatureID)
-                if Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle) then
+                if matchesQuery(creatureID, entry, displayName, query) then
                     local groupName = Vendor.ClassName(entry.vendor.class) or L["General merchant"]
                     if not groups[groupName] then
                         groups[groupName] = { key = groupName, title = groupName, rows = {} }
@@ -369,7 +413,7 @@ function BestiaryBrowser.Build(parent)
         return nil
     end
 
-    local function appendGrouped(data, definition, needle)
+    local function appendGrouped(data, definition, query)
         local groups = {}
         local ordered = {}
         Bestiary.SortedIDs(definition.store, idBuffer, sortMode)
@@ -379,7 +423,7 @@ function BestiaryBrowser.Build(parent)
             local entry = Bestiary.Get(definition.store, creatureID)
             if entry and matchesFilters(entry) then
                 local displayName = entry.name or (L["Unknown creature #%d"]):format(creatureID)
-                if Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle) then
+                if matchesQuery(creatureID, entry, displayName, query) then
                     local key, title = groupOf(entry)
                     local group = groups[key]
                     if not group then
@@ -398,7 +442,7 @@ function BestiaryBrowser.Build(parent)
         ns.Widgets.AppendGroups(data, ordered, grouping .. ":", true)
     end
 
-    local function appendEntries(data, definition, needle)
+    local function appendEntries(data, definition, query)
         Bestiary.SortedIDs(definition.store, idBuffer, sortMode)
 
         for index = 1, #idBuffer do
@@ -406,7 +450,7 @@ function BestiaryBrowser.Build(parent)
             local entry = Bestiary.Get(definition.store, creatureID)
             if entry and matchesFilters(entry) then
                 local displayName = entry.name or (L["Unknown creature #%d"]):format(creatureID)
-                if Search.Matches(displayName, needle) or Search.Matches(tostring(creatureID), needle) then
+                if matchesQuery(creatureID, entry, displayName, query) then
                     data[#data + 1] = creatureRow(definition, creatureID, entry, displayName)
                 end
             end
@@ -415,16 +459,16 @@ function BestiaryBrowser.Build(parent)
 
     function object:Rebuild()
         local definition = definitionFor(kindDefinitions, filter, 1)
-        local needle = ns.Util.Normalize(search:GetText())
+        local query = Search.Query(search:GetText())
         local data = {}
 
         bar.group:SetEnabled(definition.id ~= "vendor")
         if definition.id == "vendor" then
-            appendVendorGroups(data, definition, needle)
+            appendVendorGroups(data, definition, query)
         elseif grouping == "none" then
-            appendEntries(data, definition, needle)
+            appendEntries(data, definition, query)
         else
-            appendGrouped(data, definition, needle)
+            appendGrouped(data, definition, query)
         end
 
         scroll:SetData(data)
@@ -483,6 +527,7 @@ function BestiaryBrowser.Build(parent)
     object.listPanel = listPanel
     object.detail = detail
     object.scroll = scroll
+    object.bar = bar
     object.search = search
 
     return object
@@ -490,7 +535,7 @@ end
 
 ns.RegisterModule({
     id = "bestiary",
-    title = L["Bestiary"],
+    title = "Bestiary",
     icon = Constants.icons.bestiary,
     order = 30,
     section = "World",

@@ -1,0 +1,14 @@
+package-as: ForeverFieldbook
+
+ignore:
+  - Artwork/Screen
+  - docs
+  - tests
+  - .github
+  - AGENTS.md
+  - stylua.toml
+  - .wowluarc.json
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

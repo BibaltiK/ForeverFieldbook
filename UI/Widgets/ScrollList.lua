@@ -106,6 +106,7 @@ local function setEntry(row, entry)
     setIcon(row, entry)
     setBar(row, entry)
     Widgets.SetQuestMark(row.questMark, row.icon, entry.icon and entry.questKind)
+    row.goalMark:SetShown(entry.goal == true and row.icon:IsShown())
 
     row.text:ClearAllPoints()
     if header then
@@ -163,12 +164,8 @@ function Widgets.HideEntryTooltip()
     GameTooltip:Hide()
 end
 
--- The client keeps only a limited number of portraits, so hidden rows free
--- theirs and draw them again when they are shown.
-local function releasePortrait(row)
-    Portraits.Release(row.icon)
-end
-
+-- Hidden rows keep their portrait, because drawing it again is slow. Portraits
+-- frees the oldest hidden ones beyond its limit; they are drawn again here.
 local function restorePortrait(row)
     if row.hasPortrait then
         setIcon(row, row.entry)
@@ -193,6 +190,9 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     row.fontGroup = fontGroup
     row.selectable = false
     row.hasPortrait = false
+    -- Key and position of the entry a list drew on the row, false before.
+    row.shownKey = false
+    row.y = false
 
     row.selectedTexture = row:CreateTexture(nil, "BACKGROUND")
     row.selectedTexture:SetAllPoints()
@@ -241,6 +241,13 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     row.questMark = row:CreateTexture(nil, "OVERLAY")
     row.questMark:Hide()
 
+    -- Rows of records that are goals carry a star on their icon.
+    row.goalMark = row:CreateTexture(nil, "OVERLAY", nil, 1)
+    row.goalMark:SetTexture(ns.Constants.icons.goalStar)
+    row.goalMark:SetSize(12, 12)
+    row.goalMark:SetPoint("CENTER", row.iconBorder, "TOPRIGHT", -2, -2)
+    row.goalMark:Hide()
+
     row.text = Theme.CreateText(row, "GameFontHighlight", "", fontGroup)
     row.text:SetJustifyH("LEFT")
     row.text:SetWordWrap(false)
@@ -270,7 +277,6 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
 
     row:SetScript("OnEnter", Widgets.ShowEntryTooltip)
     row:SetScript("OnLeave", Widgets.HideEntryTooltip)
-    row:SetScript("OnHide", releasePortrait)
     row:SetScript("OnShow", restorePortrait)
 
     return row
@@ -358,13 +364,22 @@ function Widgets.CreateScrollList(parent, options)
         return low
     end
 
-    updateRows = function()
+    -- Scrolling calls this for every step. An entry keeps its row while
+    -- scrolling, so only rows that show another entry or moved are drawn again;
+    -- `redraw` draws all of them, after the data, the fonts or the width changed.
+    local lastFirst
+    local function drawRows(redraw)
         ensureSlots()
 
         local firstIndex = firstVisible(scroll:GetVerticalScroll())
-        local dataCount = #list.data
+        if not redraw then
+            if firstIndex == lastFirst then
+                return
+            end
+            Portraits.Hold()
+        end
+        lastFirst = firstIndex
 
-        -- An entry keeps its row while scrolling, so portraits are drawn once.
         local slotCount = #list.slots
         for dataIndex = firstIndex, firstIndex + slotCount - 1 do
             local row = list.slots[(dataIndex - 1) % slotCount + 1]
@@ -372,19 +387,39 @@ function Widgets.CreateScrollList(parent, options)
 
             if entry then
                 local y = -list.offsets[dataIndex]
-                row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
-                row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, y)
-                row:SetHeight(heightOf(entry))
-                row:SetEntry(entry)
-                row:SetSelected(list.selectedKey ~= nil and entry.key == list.selectedKey)
+                if redraw or row.entry ~= entry or row.y ~= y then
+                    row.y = y
+                    row.shownKey = entry.key
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+                    row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, y)
+                    row:SetHeight(heightOf(entry))
+                    row:SetEntry(entry)
+                    row:SetSelected(list.selectedKey ~= nil and entry.key == list.selectedKey)
+                end
                 row:Show()
             else
+                row.shownKey = false
                 row:Hide()
             end
         end
 
-        list.emptyLabel:SetShown(dataCount == 0)
+        list.emptyLabel:SetShown(#list.data == 0)
+    end
+
+    updateRows = function()
+        drawRows(true)
+    end
+
+    local function scrollRows()
+        drawRows(false)
+    end
+
+    -- Marks the selected row without drawing the others again.
+    local function markSelected()
+        for _, row in ipairs(list.slots) do
+            row:SetSelected(list.selectedKey ~= nil and row.shownKey == list.selectedKey)
+        end
     end
 
     local function resizeContent()
@@ -397,7 +432,7 @@ function Widgets.CreateScrollList(parent, options)
     scroll:EnableMouseWheel(true)
     -- The template owns OnVerticalScroll/OnMouseWheel (scrollbar sync and wheel
     -- handling), so only observe the scroll position instead of replacing it.
-    scroll:HookScript("OnVerticalScroll", updateRows)
+    scroll:HookScript("OnVerticalScroll", scrollRows)
 
     function list:SetData(data)
         self.data = data
@@ -410,7 +445,7 @@ function Widgets.CreateScrollList(parent, options)
 
     function list:SetSelected(key)
         self.selectedKey = key
-        updateRows()
+        markSelected()
     end
 
     function list:GetSelected()
@@ -427,7 +462,7 @@ function Widgets.CreateScrollList(parent, options)
 
     function list:ScrollToTop()
         self.scroll:SetVerticalScroll(0)
-        updateRows()
+        scrollRows()
     end
 
     return list
@@ -436,9 +471,10 @@ end
 -- List for detail views. Rows with `moduleID` and `target` open that record in
 -- its tab; rows with a `spot` show it on the map; group headers collapse and
 -- call `onToggle` to rebuild the data. Lists without groups omit `onToggle`.
-function Widgets.CreateLinkList(parent, onToggle)
+-- `rowHeight` defaults to one line of text.
+function Widgets.CreateLinkList(parent, onToggle, rowHeight)
     local list = Widgets.CreateScrollList(parent, {
-        rowHeight = ns.Constants.layout.rowHeight,
+        rowHeight = rowHeight or ns.Constants.layout.rowHeight,
         onSelect = function(entry)
             if entry.header then
                 Widgets.ToggleGroup(entry.groupKey)

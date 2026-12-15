@@ -44,6 +44,26 @@ Do not use `+` as a separator; keep `-` between `<wow-forever-version>` and
 `<addon-version>` so tag names, archive filenames, and packager parsing stay
 consistent.
 
+### Publishing
+
+Pushing a release tag `v<wow-forever-version>-<addon-version>[-channel]` starts
+`.github/workflows/release.yml`: it runs the tests, then `BigWigsMods/packager@v2`
+builds the zip and publishes it as a GitHub Release and on CurseForge (project ID in
+`## X-Curse-Project-ID:` of the TOC). `-alpha` and `-beta[.N]` tags become alpha/beta
+files on CurseForge and prereleases on GitHub. Files excluded from the package are
+listed in `.pkgmeta`.
+
+- The release notes are only the `CHANGELOG.md` section of the tag, cut out by
+  `.github/scripts/prepare_release_notes.py`: the heading must be `## <tag>` or the
+  range `## <first-tag> - <tag>`, without ` - Unreleased`, and `## Version:` in the
+  TOC at that tag must equal the tag's addon version. Otherwise the release fails.
+- The repository secret `CF_API_TOKEN` holds the CurseForge API token.
+- To publish an existing tag again, run the workflow manually with `release_tag`;
+  this does not move the tag.
+- Tests (`tests/run.lua` under Lua 5.1, `stylua --check .` and
+  `tests/release_notes_test.py`) also run on every push to `master` via
+  `.github/workflows/tests.yml`.
+
 ## Push & Changelog Workflow
 
 ### Before `git push`
@@ -109,7 +129,8 @@ Before committing and pushing a batch:
   release tag as the additional baseline so they are not omitted.
 - Ensure the changelog actually supplied to the packager, GitHub Release and
   CurseForge contains this complete summary. Check the publication configuration
-  rather than assuming it includes every local entry automatically.
+  (`.pkgmeta`, `.github/scripts/prepare_release_notes.py`): only the section of the
+  tag's own heading is published, not older local entries.
 
 Changelog completeness is a required pre-push check, including for push-only
 requests. A version bump or a final small fix must never hide the rest of the

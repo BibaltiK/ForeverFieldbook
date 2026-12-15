@@ -35,6 +35,16 @@ Constants.icons = {
     vendor = "Interface\\Icons\\INV_Misc_Coin_01",
     location = "Interface\\Icons\\INV_Misc_Map_01",
     search = "Interface\\Icons\\INV_Misc_Spyglass_03",
+    chronicle = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+    service = "Interface\\Icons\\INV_Misc_Bag_10",
+    death = "Interface\\Icons\\Ability_Rogue_FeignDeath",
+    level = "Interface\\Icons\\Spell_Holy_SurgeOfLight",
+    discovery = "Interface\\Icons\\INV_Misc_Spyglass_02",
+    flight = "Interface\\Icons\\Ability_Hunter_Pet_Owl",
+    hearthstone = "Interface\\Icons\\INV_Misc_Rune_01",
+    goals = "Interface\\Icons\\Ability_Hunter_SniperShot",
+    -- The marker of goals on rows and buttons.
+    goalStar = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1",
 }
 
 -- Icon borders of creatures above the normal rarity.
@@ -56,11 +66,14 @@ Constants.pins = {
     quest = { color = { 0.95, 0.9, 0.5 }, icon = Constants.icons.quest },
     encounter = { color = { 0.7, 0.45, 1.0 }, icon = Constants.icons.encounter },
     item = { color = { 0.8, 0.8, 0.8 }, icon = Constants.icons.item },
+    note = { color = { 1.0, 0.72, 0.3 }, icon = Constants.icons.notes },
+    service = { color = { 0.35, 0.85, 0.8 }, icon = Constants.icons.npc },
+    rare = { color = { 0.65, 0.8, 0.95 }, icon = Constants.icons.bestiary },
 }
 
 Constants.layout = {
     rowHeight = 30,
     -- Two lines of text next to a large icon.
     browserRowHeight = 40,
-    listWidth = 280,
+    listWidth = 380,
 }

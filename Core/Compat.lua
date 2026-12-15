@@ -53,18 +53,42 @@ function Compat.SellPrice(itemID)
     return price
 end
 
+-- Icon and class of items never change, and lists ask for them per row, so
+-- both are read once per session.
+local itemIcons, itemClasses = {}, {}
+
+local function readInstant(itemID)
+    local _, _, _, _, icon, classID = C_Item.GetItemInfoInstant(itemID)
+    if icon ~= nil and not Compat.IsSecret(icon) then
+        itemIcons[itemID] = icon
+    end
+    if classID ~= nil and not Compat.IsSecret(classID) then
+        itemClasses[itemID] = classID
+    end
+end
+
 -- Reads the icon without a server query, so it is available for uncached items.
 function Compat.ItemIcon(itemID)
     if not itemID then
         return nil
     end
-
-    local _, _, _, _, icon = C_Item.GetItemInfoInstant(itemID)
-    if icon == nil or Compat.IsSecret(icon) then
-        return nil
+    if itemIcons[itemID] == nil then
+        readInstant(itemID)
     end
 
-    return icon
+    return itemIcons[itemID]
+end
+
+-- The item class id (Enum.ItemClass) without a server query.
+function Compat.ItemClass(itemID)
+    if not itemID then
+        return nil
+    end
+    if itemClasses[itemID] == nil then
+        readInstant(itemID)
+    end
+
+    return itemClasses[itemID]
 end
 
 function Compat.ItemCount(itemID)
@@ -108,6 +132,17 @@ function Compat.UnitIdentity(unit)
     end
 
     return guid, name
+end
+
+-- The creature behind an interaction window such as a merchant, trainer or
+-- flight master, or nil for objects and players.
+function Compat.InteractionCreatureID()
+    local guid = Compat.UnitIdentity("npc")
+    if not guid or not guid:find("^Creature%-") then
+        return nil
+    end
+
+    return Compat.CreatureIDFromGUID(guid)
 end
 
 -- Returns nil for secret and empty values.
@@ -334,6 +369,23 @@ function Compat.DeathRecapSpell(recapEvent)
     return spellID, attacker
 end
 
+-- The creature that hit the player most often before the last death, or nil.
+function Compat.DeathRecapKiller()
+    local hits, best, bestHits = {}, nil, 0
+    for _, recapEvent in ipairs(Compat.DeathRecapEvents()) do
+        local _, attacker = Compat.DeathRecapSpell(recapEvent)
+        local creatureID = attacker and attacker:find("^Creature%-") and Compat.CreatureIDFromGUID(attacker)
+        if creatureID then
+            hits[creatureID] = (hits[creatureID] or 0) + 1
+            if hits[creatureID] > bestHits then
+                best, bestHits = creatureID, hits[creatureID]
+            end
+        end
+    end
+
+    return best
+end
+
 -- Battlegrounds and arenas, where groups consist of strangers.
 function Compat.InPvPInstance()
     local _, instanceType = IsInInstance()
@@ -387,9 +439,23 @@ function Compat.UnitCreatureType(unit)
     return readable(typeID)
 end
 
+-- Type names do not change; the bestiary asks for them per row.
+local creatureTypeNames = {}
+
 function Compat.CreatureTypeName(typeID)
-    local info = C_CreatureInfo.GetCreatureTypeInfo(typeID)
-    return info and readable(info.name)
+    if typeID == nil then
+        return nil
+    end
+
+    local name = creatureTypeNames[typeID]
+    if name == nil then
+        local info = C_CreatureInfo.GetCreatureTypeInfo(typeID)
+        -- Unknown types are remembered as false.
+        name = info and readable(info.name) or false
+        creatureTypeNames[typeID] = name
+    end
+
+    return name or nil
 end
 
 -- Hostile creatures can be attacked; friendly NPCs and vendors cannot.
@@ -542,9 +608,17 @@ function Compat.PlayerPosition()
     return mapID, x, y
 end
 
+-- Map names do not change during a session; lists ask for them per record.
+local mapNames = {}
+
 function Compat.MapName(mapID)
     if not mapID then
         return nil
+    end
+
+    local cached = mapNames[mapID]
+    if cached then
+        return cached
     end
 
     local info = C_Map.GetMapInfo(mapID)
@@ -557,7 +631,45 @@ function Compat.MapName(mapID)
         return nil
     end
 
+    mapNames[mapID] = name
     return name
+end
+
+-- The name of the flight point the open flight map belongs to.
+function Compat.CurrentTaxiNode()
+    local mapID = Compat.CurrentMapID()
+    if not mapID or not C_TaxiMap or not C_TaxiMap.GetAllTaxiNodes then
+        return nil
+    end
+
+    for _, node in ipairs(C_TaxiMap.GetAllTaxiNodes(mapID) or {}) do
+        if node.state == Enum.FlightPathState.Current then
+            return readable(node.name)
+        end
+    end
+
+    return nil
+end
+
+function Compat.BindLocation()
+    return readable(GetBindLocation())
+end
+
+-- Links that are shift-clicked into a chat window. Retail inserts them with
+-- ChatFrameUtil.InsertLink and keeps ChatEdit_InsertLink only as a deprecated
+-- wrapper around it, so only one of them is hooked.
+function Compat.HookInsertLink(callback)
+    local function relay(text)
+        if type(text) == "string" and not Compat.IsSecret(text) then
+            callback(text)
+        end
+    end
+
+    if ChatFrameUtil and ChatFrameUtil.InsertLink then
+        hooksecurefunc(ChatFrameUtil, "InsertLink", relay)
+    elseif ChatEdit_InsertLink then
+        hooksecurefunc("ChatEdit_InsertLink", relay)
+    end
 end
 
 function Compat.PetSpeciesID(petGUID)
@@ -584,4 +696,57 @@ function Compat.ToyInfo(itemID)
     end
 
     return { name = name, icon = icon, isFavorite = isFavorite }
+end
+
+-- Export strings start with this prefix, followed by the method and a colon.
+-- "Z" is deflated, "B" only Base64. Both carry text of ns.Codec.Serialize.
+local PACK_PREFIX = "FFB1:"
+
+-- Packs text for copying. Compresses where the client offers C_EncodingUtil.
+function Compat.Pack(text)
+    local util = C_EncodingUtil
+    if util and util.CompressString and util.EncodeBase64 then
+        local compressed = util.CompressString(text)
+        local encoded = compressed and util.EncodeBase64(compressed)
+        if encoded then
+            return PACK_PREFIX .. "Z:" .. encoded
+        end
+    end
+
+    return PACK_PREFIX .. "B:" .. ns.Codec.EncodeBase64(text)
+end
+
+-- The text of a packed string, or nil and "format", "unsupported" or "damaged".
+-- Line breaks and spaces from copying are ignored.
+function Compat.Unpack(packed)
+    if type(packed) ~= "string" then
+        return nil, "format"
+    end
+
+    packed = packed:gsub("%s+", "")
+    local method, body = packed:match("^FFB1:(%a):(.+)$")
+    if not method then
+        return nil, "format"
+    end
+
+    if method == "B" then
+        local text = ns.Codec.DecodeBase64(body)
+        if not text then
+            return nil, "damaged"
+        end
+        return text
+    end
+
+    local util = C_EncodingUtil
+    if method ~= "Z" or not (util and util.DecompressString and util.DecodeBase64) then
+        return nil, "unsupported"
+    end
+
+    local compressed = util.DecodeBase64(body)
+    local text = compressed and util.DecompressString(compressed)
+    if not text then
+        return nil, "damaged"
+    end
+
+    return text
 end

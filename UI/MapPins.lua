@@ -1,8 +1,9 @@
 local _, ns = ...
 
 -- Shows found places as pins on the world map. The pins belong to one request
--- and disappear when the map closes. They are plain frames on the map canvas
--- and leave Blizzard's data providers alone.
+-- and disappear when the map closes. Notes with a place are shown on every map
+-- they belong to, unless turned off in the options. The pins are plain frames
+-- on the map canvas and leave Blizzard's data providers alone.
 local MapPins = ns.UI.MapPins
 local Locations = ns.Services.Locations
 local Constants = ns.Constants
@@ -14,8 +15,12 @@ local HIGHLIGHT_COLOR = { 1.0, 0.82, 0.0 }
 -- Above the pins of the client, which start at about 2000.
 local PIN_LEVEL = 5000
 
+local PREVIEW_LENGTH = 80
+
 local pins = {}
 local spots = {}
+local noteSpots = {}
+local noteIDs = {}
 local highlighted
 local hooked = false
 local reopenBook = false
@@ -23,6 +28,9 @@ local reopenBook = false
 local function onEnter(pin)
     GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
     GameTooltip:SetText(pin.spot.label or L["Location"])
+    if pin.spot.preview then
+        GameTooltip:AddLine(pin.spot.preview, 0.9, 0.9, 0.9, true)
+    end
     GameTooltip:AddLine(Locations.Format(pin.spot), 1, 1, 1)
     GameTooltip:AddLine(L["Click: set waypoint"], 0.6, 0.6, 0.6)
     GameTooltip:Show()
@@ -90,25 +98,61 @@ local function place(pin, spot)
     pin:Show()
 end
 
-function refresh()
-    local used = 0
-    local mapID = WorldMapFrame:GetMapID()
-    for index = 1, #spots do
-        if spots[index].mapID == mapID then
+-- The first line of a note without colors and link brackets, shortened.
+local function preview(body)
+    local text = (body or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")
+    local line = ns.Util.Trim(text:match("^[^\n]*"))
+    if #line > PREVIEW_LENGTH then
+        line = line:sub(1, PREVIEW_LENGTH):gsub("[\192-\255][\128-\191]*$", "") .. "..."
+    end
+
+    return line ~= "" and line or nil
+end
+
+local function collectNotes(mapID)
+    wipe(noteSpots)
+    if not ns.db or not ns.db.options.showNotePins or not mapID then
+        return
+    end
+
+    local Notes = ns.Services.Notes
+    for _, noteID in ipairs(Notes.OnMap(mapID, noteIDs)) do
+        local note = Notes.Get(noteID)
+        local spot = Notes.Spot(note)
+        local title = ns.Util.Trim(note.title)
+        spot.label = title ~= "" and title or L["Untitled"]
+        spot.preview = preview(note.body)
+        spot.kind = "note"
+        noteSpots[#noteSpots + 1] = spot
+    end
+end
+
+local function showSpots(list, mapID, used)
+    for index = 1, #list do
+        if list[index].mapID == mapID then
             used = used + 1
             pins[used] = pins[used] or createPin()
-            place(pins[used], spots[index])
+            place(pins[used], list[index])
         end
     end
+
+    return used
+end
+
+function refresh()
+    local mapID = WorldMapFrame:GetMapID()
+    collectNotes(mapID)
+    local used = showSpots(noteSpots, mapID, 0)
+    used = showSpots(spots, mapID, used)
 
     for index = used + 1, #pins do
         pins[index]:Hide()
     end
 end
 
--- Applies a changed pin size to an open map.
+-- Applies a changed pin size or option to an open map.
 function MapPins.Refresh()
-    if hooked then
+    if hooked and WorldMapFrame:IsShown() then
         refresh()
     end
 end
@@ -182,3 +226,21 @@ function MapPins.Show(list, chosen)
         hideBook()
     end
 end
+
+-- Note pins need the hooks from the start. The map belongs to an addon of the
+-- client that may load after this one.
+ns.On("PLAYER_LOGIN", MapPins, function()
+    if WorldMapFrame then
+        hookMap()
+    end
+end)
+
+ns.On("ADDON_LOADED", MapPins, function(_, name)
+    if name == "Blizzard_WorldMap" and WorldMapFrame then
+        hookMap()
+    end
+end)
+
+ns.OnDataChanged(MapPins, function()
+    ns.Debounce("map-pins", 0.2, MapPins.Refresh)
+end)

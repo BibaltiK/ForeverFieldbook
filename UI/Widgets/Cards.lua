@@ -2,7 +2,6 @@ local _, ns = ...
 
 local Widgets = ns.Widgets
 local Theme = ns.UI.Theme
-local Portraits = ns.UI.Portraits
 
 local CARD_HEIGHT = 50
 local MEDALLION_SIZE = 46
@@ -45,10 +44,6 @@ function Widgets.CreateCard(parent)
 
     card.row = row
     return card
-end
-
-local function releaseIcon(medallion)
-    Portraits.Release(medallion.icon)
 end
 
 local function restoreIcon(medallion)
@@ -128,7 +123,6 @@ local function createMedallion(parent)
     medallion:SetScript("OnClick", openEntry)
     medallion:SetScript("OnEnter", Widgets.ShowEntryTooltip)
     medallion:SetScript("OnLeave", Widgets.HideEntryTooltip)
-    medallion:SetScript("OnHide", releaseIcon)
     medallion:SetScript("OnShow", restoreIcon)
     medallion.SetEntry = setMedallion
 

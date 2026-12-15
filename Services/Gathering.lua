@@ -114,7 +114,7 @@ end
 -- Records one gather. `itemIDs` lists every item once; `name` is used when the
 -- spell did not name its target.
 function Gathering.RecordGather(gather, sourceID, name, itemIDs)
-    if not ns.recordScopes then
+    if not ns.IsRecording("gathering") then
         return
     end
 
