@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.5.4
 
 - Abilities window: `/ff target` (and the options button, now **Show target window**)
   keeps the window open without a target until it is closed again with a right-click
