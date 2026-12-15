@@ -126,7 +126,6 @@ function FishingBrowser.Build(parent)
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
-    scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
     local function matchingRows(query)
@@ -201,6 +200,7 @@ function FishingBrowser.Build(parent)
         if self.selectedKey and not Fishing.Get(self.selectedKey) then
             self.selectedKey = nil
         end
+        scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
         scroll:SetSelected(self.selectedKey and ("fishing:" .. self.selectedKey))
         detail:SetPlace(self.selectedKey)

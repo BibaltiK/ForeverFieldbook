@@ -190,6 +190,13 @@ local function buildDisplay(y)
         L["Report rare creatures"],
         L["Reports a rare creature in the chat with a warning sound when you see it, and how long ago it was seen last."]
     )
+    y = y - ROW_STEP
+    addCheckbox(
+        y,
+        "zoneFiltersFollow",
+        L["Zone filters follow the current zone"],
+        L["Lists with a zone filter first show only the zone you are in, until you choose zones yourself. When off, they show every zone."]
+    )
     return y - ROW_STEP - 8
 end
 
@@ -370,11 +377,6 @@ function Options:Build()
             return debugCategory
         end)
     )
-
-    local hint = Theme.CreateMutedText(panel, L["The Fieldbook can be opened with /ff."])
-    hint:SetPoint("TOPLEFT", 0, y - 40)
-    hint:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
-    hint:SetJustifyH("LEFT")
 
     refresh()
 end

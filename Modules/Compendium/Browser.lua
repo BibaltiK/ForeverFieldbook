@@ -168,7 +168,6 @@ function CompendiumBrowser.Build(parent)
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
-    scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
     local function detailEntry(itemID, entry)
@@ -275,6 +274,7 @@ function CompendiumBrowser.Build(parent)
             ns.Widgets.AppendGroups(data, ordered, grouping .. ":", true)
         end
 
+        scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
         scroll:SetSelected(object.selectedID and ("item:" .. object.selectedID))
 

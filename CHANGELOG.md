@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Zone filters show every zone by default, so a list no longer looks empty on another
+  character or in a zone without records. **Current zone** stays a choice in the
+  zone filter, and the new option **Zone filters follow the current zone** (Display)
+  brings back following the zone you are in.
+- An empty list says why: it names the followed zone, or points to the reset button
+  when filters hide every entry.
+- The hint "The Fieldbook can be opened with /ff." under the settings buttons was
+  removed to make room; the button's tooltip still names `/ff`.
+- Help, the interface and options documentation and the tests describe the new zone
+  filter default.
+
 ## v1.60.1-0.5.2
 
 - Notes are saved only with **Save**. Typing, setting or removing a place and unlinking

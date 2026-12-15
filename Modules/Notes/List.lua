@@ -133,7 +133,6 @@ function NotesList.Build(parent, onSelect, onCreate)
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 36)
-    scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
     list.panel = panel
@@ -197,6 +196,7 @@ function NotesList.Build(parent, onSelect, onCreate)
             ns.Widgets.AppendGroups(data, ordered, grouping .. ":", true)
         end
 
+        scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
     end
 

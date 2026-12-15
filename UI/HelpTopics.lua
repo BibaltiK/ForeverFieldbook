@@ -75,12 +75,12 @@ ns.UI.Help.topics = {
                 { "All in a filter", "Clears the choices of that filter." },
                 {
                     "Zone filter",
-                    "Follows the zone you are in until you choose zones yourself. Current zone and No zone are choices of their own.",
+                    "Shows every zone until you choose zones yourself. Current zone and No zone are choices of their own. With the option Zone filters follow the current zone, it follows the zone you are in instead.",
                 },
                 { "Sort in the Filter menu", "Chooses the order of the list, for example A-Z, newest or most kills." },
                 {
                     "Round button between the menus",
-                    "Resets filters and grouping at once. The sort order stays, and zone filters follow your zone again.",
+                    "Resets filters and grouping at once. The sort order stays.",
                 },
                 { "Reset button on a menu", "Resets only that menu." },
                 "Filters, sort order and grouping are kept per account.",

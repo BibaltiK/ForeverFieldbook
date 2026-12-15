@@ -155,7 +155,6 @@ function QuestsBrowser.Build(parent)
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
-    scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
     local function matchingRows(query)
@@ -238,6 +237,7 @@ function QuestsBrowser.Build(parent)
         if self.selectedID and not Quests.Get(self.selectedID) then
             self.selectedID = nil
         end
+        scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
         scroll:SetSelected(self.selectedID and ("quest:" .. self.selectedID))
         detail:SetQuest(self.selectedID)

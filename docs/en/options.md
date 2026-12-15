@@ -20,6 +20,9 @@ shown and recorded.
   it; the same is done by `/ff target`.
 - **Report rare creatures** — reports a rare creature in chat with a warning sound
   and tells when it was last seen.
+- **Zone filters follow the current zone** — lists with a zone filter first show only
+  the zone you are in, until you choose zones yourself. Off by default: lists show
+  every zone.
 
 ### Recording
 

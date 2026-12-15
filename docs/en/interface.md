@@ -43,10 +43,13 @@ groups of a list at once. The choices of filters and grouping are saved per acco
 
 Filters such as zone, creature type, rarity, quality, profession or class allow
 several choices at once. Choices **within one filter widen** the list; **different
-filters narrow** it. Zone filters follow the zone you are in until you choose zones
-in the menu yourself. **All** in that menu restores every zone.
+filters narrow** it. Zone filters show every zone; **Current zone** in their menu
+keeps only the zone you are in. With the option **Zone filters follow the current
+zone**, they follow the zone you are in until you choose zones in the menu yourself.
+When filters hide every entry, the empty list says so.
 
-Resetting keeps the sort order and lets zone filters follow your zone again.
+Resetting keeps the sort order; with the option above, zone filters follow your zone
+again.
 
 ![A list with filters](../../Artwork/Screen/Lists_DateFilter.jpg)
 

@@ -20,6 +20,9 @@ Tooltip. Hier stellst du ein, was angezeigt und erfasst wird.
   platzieren kannst; dasselbe bewirkt `/ff target`.
 - **Seltene Gegner melden** — meldet eine seltene Kreatur im Chat mit Warnton und sagt,
   wann sie zuletzt gesehen wurde.
+- **Zonenfilter folgen der aktuellen Zone** — Listen mit Zonenfilter zeigen zuerst nur
+  die Zone, in der du bist, bis du selbst Zonen wählst. Standardmäßig aus: Die Listen
+  zeigen alle Zonen.
 
 ### Erfassung
 

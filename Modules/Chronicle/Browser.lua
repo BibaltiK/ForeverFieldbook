@@ -164,7 +164,6 @@ function ChronicleBrowser.Build(parent)
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
-    scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
     local function matchingEvents(query)
@@ -192,6 +191,7 @@ function ChronicleBrowser.Build(parent)
         if self.selectedKey and not self.days[self.selectedKey] then
             self.selectedKey = nil
         end
+        scroll:SetEmptyText(bar:EmptyText())
         if grouping == "month" then
             scroll:SetData(monthGroups(days))
         else

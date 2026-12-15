@@ -44,11 +44,13 @@ Konto gespeichert.
 
 Filter wie Zone, Kreaturtyp, Seltenheit, Qualität, Beruf oder Klasse erlauben mehrere
 Auswahlen gleichzeitig. Auswahlen **innerhalb eines Filters erweitern** die Liste,
-**verschiedene Filter schränken** sie ein. Zonenfilter folgen der aktuellen Zone, bis
-du im Menü selbst Zonen wählst. **Alle** in diesem Menü stellt wieder jede Zone her.
+**verschiedene Filter schränken** sie ein. Zonenfilter zeigen alle Zonen;
+**Aktuelle Zone** in ihrem Menü behält nur die Zone, in der du bist. Mit der Option
+**Zonenfilter folgen der aktuellen Zone** folgen sie deiner Zone, bis du im Menü selbst
+Zonen wählst. Blenden Filter alle Einträge aus, sagt die leere Liste das.
 
-Beim Zurücksetzen bleibt die Sortierung erhalten, und die Zonenfilter folgen wieder
-deiner Zone.
+Beim Zurücksetzen bleibt die Sortierung erhalten; mit der Option oben folgen die
+Zonenfilter wieder deiner Zone.
 
 ![Eine Liste mit Filtern](../../Artwork/Screen/Lists_DateFilter.jpg)
 

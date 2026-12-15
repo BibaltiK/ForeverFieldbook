@@ -146,7 +146,6 @@ function GatheringBrowser.Build(parent)
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
-    scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
     -- The professions used at a place and the most frequent one, or the filtered one.
@@ -255,6 +254,7 @@ function GatheringBrowser.Build(parent)
         if self.selectedKey and not Gathering.Get(self.selectedKey) then
             self.selectedKey = nil
         end
+        scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
         scroll:SetSelected(self.selectedKey and ("gathering:" .. self.selectedKey))
         detail:SetPlace(self.selectedKey)

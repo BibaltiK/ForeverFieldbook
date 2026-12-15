@@ -279,7 +279,6 @@ function BestiaryBrowser.Build(parent)
     })
     scroll.scroll:SetPoint("TOPLEFT", firstButton, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
-    scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
     -- Detail pane expects the creature id next to the stored record.
@@ -471,6 +470,7 @@ function BestiaryBrowser.Build(parent)
             appendGrouped(data, definition, query)
         end
 
+        scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
         scroll:SetSelected(object.selectedID and (definition.id .. ":" .. object.selectedID))
 

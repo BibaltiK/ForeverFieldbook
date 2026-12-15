@@ -3,8 +3,9 @@ local _, ns = ...
 -- Filters that allow several choices at once, such as zones or creature types.
 -- Choices within one filter widen the result, different filters narrow it.
 -- The chosen ids are a set in ns.db.filters[key]; an empty set shows everything.
--- Zone filters follow the zone the player is in until a choice is made in their
--- menu; ns.db.filters.manualZones holds the keys of those changed by hand.
+-- With ns.db.options.zoneFiltersFollow, zone filters follow the zone the player
+-- is in until a choice is made in their menu; ns.db.filters.manualZones holds
+-- the keys of those changed by hand. Without it they start from every zone.
 --
 -- A facet is { key, title, items(), matches(selected, record, id) }. `items`
 -- returns a list of { id, text } and runs whenever the menu opens.
@@ -267,11 +268,15 @@ function Facets.Create(definitions, onChanged)
         return ns.db and ns.db.filters.manualZones or {}
     end
 
-    -- A zone filter follows the player while it is unchanged.
+    -- Whether the option lets zone filters follow the player.
+    local function followOption(definition)
+        return definition.followsZone == true and ns.db ~= nil and ns.db.options.zoneFiltersFollow == true
+    end
+
+    -- A zone filter follows the player while it is unchanged and the option asks
+    -- for it.
     local function follows(definition)
-        return definition.followsZone == true
-            and not manualZones()[definition.key]
-            and next(savedSet(definition.key)) == nil
+        return followOption(definition) and not manualZones()[definition.key] and next(savedSet(definition.key)) == nil
     end
 
     local function selectedOf(definition)
@@ -279,6 +284,19 @@ function Facets.Create(definitions, onChanged)
             return EMPTY
         end
         return follows(definition) and FOLLOW_ZONE or savedSet(definition.key)
+    end
+
+    -- The zone a zone filter follows now, or nil, for the text of an empty list.
+    function facets:FollowedZone()
+        if self.suspended then
+            return nil
+        end
+        for index = 1, #definitions do
+            if follows(definitions[index]) then
+                return currentZoneName()
+            end
+        end
+        return nil
     end
 
     -- Lists of newest entries ignore the saved choices without changing them.
@@ -403,7 +421,7 @@ function Facets.Create(definitions, onChanged)
             end,
             -- The state the reset button returns to.
             isDefault = function()
-                if definition.followsZone then
+                if followOption(definition) then
                     return not facets.suspended and follows(definition)
                 end
                 return next(selectedOf(definition)) == nil

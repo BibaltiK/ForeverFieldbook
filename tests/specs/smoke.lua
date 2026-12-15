@@ -73,13 +73,8 @@ helpers.test("All TOC files load and initialize the databases", function()
     helpers.assertTrue(ns.itemsDB ~= nil, "items database")
     helpers.assertEqual(ns.db.version, 5)
     helpers.assertEqual(ns.charDB.nextNoteID, 1)
-    helpers.assertEqual(next(ns.db.filters.manualZones), nil, "zone filters follow the player")
-
-    -- The tests below expect every zone; "The zone filters follow the player"
-    -- covers the automatic choice.
-    for _, key in ipairs({ "bestiaryZones", "booksZones", "questsZones", "fishingZones", "gatheringZones" }) do
-        ns.db.filters.manualZones[key] = true
-    end
+    helpers.assertEqual(next(ns.db.filters.manualZones), nil, "no zone filter is chosen by hand")
+    helpers.assertFalse(ns.db.options.zoneFiltersFollow, "zone filters show every zone")
 end)
 
 local frame
@@ -3044,10 +3039,7 @@ helpers.test("Bestiary filters and groups by type, rarity and zone", function()
     helpers.assertEqual(shown(), "Bandit", "filters combine")
     dropdown.__resetFilters()
     helpers.assertTrue(dropdown.__isDefault(), "no filter left")
-    helpers.assertEqual(shown(), "Bandit,Wolf", "the zone follows the player after the reset")
-    toggle("Zone", nil)
-    helpers.assertFalse(dropdown.__isDefault(), "every zone is a choice")
-    helpers.assertEqual(shown(), "Alt,Bandit,Totem,Wolf", "every zone")
+    helpers.assertEqual(shown(), "Alt,Bandit,Totem,Wolf", "every zone after the reset")
 
     toggle("Art", "other")
     toggle("Art", "unknown")
@@ -3381,9 +3373,8 @@ helpers.test("Every list filters by its own choices", function()
     ns.recipesDB.recipes = { [1] = { n = "A", p = "Kochkunst" }, [2] = { n = "B" } }
     ns.DataChanged()
 
-    -- Lists with a zone filter show `following` rows of the current zone after
-    -- the reset.
-    local function check(module, title, id, total, zoneKey, following)
+    -- Lists with a zone filter are no longer chosen by hand after the reset.
+    local function check(module, title, id, total, zoneKey)
         if zoneKey then
             ns.db.filters.manualZones[zoneKey] = true
         end
@@ -3401,23 +3392,21 @@ helpers.test("Every list filters by its own choices", function()
         item.setSelected(id)
         helpers.assertEqual(count(), 1, module .. " filtered by " .. title)
         dropdown.__resetFilters()
-        helpers.assertEqual(count(), following or total, module .. " reset")
+        helpers.assertEqual(count(), total, module .. " reset")
         if zoneKey then
-            helpers.assertEqual(ns.db.filters.manualZones[zoneKey], nil, module .. " follows the player again")
-            ns.db.filters.manualZones[zoneKey] = true
-            view:Refresh()
+            helpers.assertEqual(ns.db.filters.manualZones[zoneKey], nil, module .. " not chosen by hand")
         end
         return view
     end
 
-    check("QuestsBrowser", "Zone", "Westfall", 3, "questsZones", 1)
-    check("QuestsBrowser", "Zone", "none", 3, "questsZones", 1)
-    check("FishingBrowser", "Zone", "Westfall", 2, "fishingZones", 1)
-    local resources = check("GatheringBrowser", "Zone", "Westfall", 2, "gatheringZones", 1)
+    check("QuestsBrowser", "Zone", "Westfall", 3, "questsZones")
+    check("QuestsBrowser", "Zone", "none", 3, "questsZones")
+    check("FishingBrowser", "Zone", "Westfall", 2, "fishingZones")
+    local resources = check("GatheringBrowser", "Zone", "Westfall", 2, "gatheringZones")
     mock.MenuItem("Gruppieren nach", "profession").setSelected("profession")
     helpers.assertEqual(resources.scroll.data[1].text, "Bergbau", "resources by profession")
     mock.MenuItem("Gruppieren nach", "zone").setSelected("zone")
-    local library = check("BooksBrowser", "Zone", "Westfall", 2, "booksZones", 1)
+    local library = check("BooksBrowser", "Zone", "Westfall", 2, "booksZones")
     mock.MenuItem("Sortieren", "newest").setSelected("newest")
     helpers.assertEqual(library.scroll.data[1].text, "B", "last read writing first")
     mock.MenuItem("Sortieren", "name").setSelected("name")
@@ -4000,10 +3989,11 @@ helpers.test("Notes can be filtered by tag and date", function()
     host:Hide()
 end)
 
-helpers.test("The zone filters follow the player until they are chosen by hand", function()
+helpers.test("With the option, zone filters follow the player until they are chosen by hand", function()
     local mobs, filters = ns.bestiaryDB.mobs, ns.db.filters
     local previousKind, previousGroup = filters.bestiary, filters.bestiaryGroup
     filters.bestiary, filters.bestiaryGroup = "mob", "none"
+    ns.db.options.zoneFiltersFollow = true
     filters.manualZones.bestiaryZones = nil
     wipe(filters.bestiaryZones)
     mock.mapNames[2] = "Westfall"
@@ -4050,7 +4040,47 @@ helpers.test("The zone filters follow the player until they are chosen by hand",
 
     mobs[9201], mobs[9202] = nil, nil
     filters.bestiary, filters.bestiaryGroup = previousKind, previousGroup
+    filters.manualZones.bestiaryZones = nil
+    wipe(filters.bestiaryZones)
+    ns.db.options.zoneFiltersFollow = false
     mock.mapNames[2] = nil
+end)
+
+helpers.test("An empty list names the filters that hide its entries", function()
+    local data, filters = ns.charDB, ns.db.filters
+    local saved = data.fishing
+    data.fishing = {}
+    filters.manualZones.fishingZones = nil
+    wipe(filters.fishingZones)
+
+    local view = ns.Modules.FishingBrowser.Build(CreateFrame("Frame", nil, frame))
+    local function emptyText()
+        view:Refresh()
+        return view.scroll.emptyLabel:GetText()
+    end
+    helpers.assertEqual(emptyText(), "Keine Einträge", "nothing recorded")
+
+    data.fishing.a = { mapID = 2, subzone = "", catches = 1, firstSeen = 1 }
+    mock.MenuItem("Zone", "@current").setSelected("@current")
+    helpers.assertEqual(
+        emptyText(),
+        "Keine Einträge für diese Filter. Der Zurücksetzen-Knopf zeigt wieder alles.",
+        "a chosen filter"
+    )
+
+    ns.db.options.zoneFiltersFollow = true
+    filters.manualZones.fishingZones = nil
+    wipe(filters.fishingZones)
+    helpers.assertEqual(
+        emptyText(),
+        "Keine Einträge in Elwynn Forest. Wähle im Zonenfilter „Alle“, um alle Zonen zu sehen.",
+        "the followed zone"
+    )
+
+    ns.db.options.zoneFiltersFollow = false
+    view:Refresh()
+    helpers.assertTrue(#view.scroll.data > 0, "every zone without the option")
+    data.fishing = saved
 end)
 
 helpers.test("Grouping resets to the default of its list", function()

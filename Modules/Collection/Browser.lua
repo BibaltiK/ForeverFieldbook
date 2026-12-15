@@ -156,7 +156,6 @@ function CollectionBrowser.Build(parent)
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 38)
-    scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
     local trackBox = CreateFrame("EditBox", nil, listPanel, "InputBoxTemplate")
@@ -254,6 +253,7 @@ function CollectionBrowser.Build(parent)
             end
         end
 
+        scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
 
         if selectedEntry then

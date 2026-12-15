@@ -213,7 +213,7 @@ function Widgets.CreateBrowseBar(parent, options)
     reset:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(ns.L["Reset filters and grouping"])
-        GameTooltip:AddLine(ns.L["Zone filters follow your current zone again."], 1, 1, 1, true)
+        GameTooltip:AddLine(ns.L["The sort order stays."], 1, 1, 1, true)
         GameTooltip:Show()
     end)
     reset:SetScript("OnLeave", function()
@@ -224,6 +224,18 @@ function Widgets.CreateBrowseBar(parent, options)
     function bar:AttachList(list)
         self.groupToggle = Widgets.CreateGroupToggle(self, list, options.onChanged)
         self.groupToggle:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -8)
+    end
+
+    -- The text of an empty list, which names the filters that hide its entries.
+    function bar:EmptyText()
+        local zone = options.facets and options.facets:FollowedZone()
+        if zone then
+            return ns.L["No entries in %s. Choose All in the zone filter to see every zone."]:format(zone)
+        end
+        if self.filter and not self.filter:IsDefault() then
+            return ns.L["No entries for these filters. The reset button shows everything again."]
+        end
+        return ns.L["No entries"]
     end
 
     function bar:Sync()

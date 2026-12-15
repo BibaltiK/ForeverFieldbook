@@ -169,7 +169,6 @@ function RecipesBrowser.Build(parent)
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
-    scroll:SetEmptyText(L["No entries"])
     bar:AttachList(scroll)
 
     function object:Rebuild()
@@ -245,6 +244,7 @@ function RecipesBrowser.Build(parent)
             end
         end
 
+        scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
         scroll:SetSelected(object.selectedID and ("recipe:" .. object.selectedID))
 

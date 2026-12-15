@@ -19,6 +19,8 @@ local function accountDefaults()
             useTomTom = true,
             announceRares = true,
             showNotePins = true,
+            -- Zone filters start from the zone the player is in instead of every zone.
+            zoneFiltersFollow = false,
             -- What is recorded. A category that is off keeps its data; `paused`
             -- stops every recording, also of the chronicle, recipes and collection.
             recording = {
