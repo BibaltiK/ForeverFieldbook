@@ -4,6 +4,8 @@ local L = ns.L
 local Widgets = ns.Widgets
 
 local BUTTON_WIDTH = 110
+local BUTTON_GAP = 4
+local RIGHT_INSET = 12
 
 -- Buttons at the bottom right of a detail view: "Goal" marks the record as a
 -- goal, "Map" shows its places and "Note" opens a new note that is linked to it.
@@ -45,8 +47,8 @@ function Widgets.CreateRecordButtons(panel, moduleID)
         GameTooltip:Hide()
     end)
 
-    note:SetPoint("BOTTOMRIGHT", -12, 16)
-    map:SetPoint("RIGHT", note, "LEFT", -4, 0)
+    note:SetPoint("BOTTOMRIGHT", -RIGHT_INSET, 16)
+    map:SetPoint("RIGHT", note, "LEFT", -BUTTON_GAP, 0)
 
     function buttons:SyncGoal()
         local isGoal = ns.Services.Goals.Has(moduleID, target)
@@ -65,8 +67,26 @@ function Widgets.CreateRecordButtons(panel, moduleID)
         map:SetEnabled(#spots > 0)
         goal:SetShown(recordID ~= nil and ns.Services.Goals.Supports(moduleID))
         goal:ClearAllPoints()
-        goal:SetPoint("RIGHT", map:IsShown() and map or note, "LEFT", -4, 0)
+        goal:SetPoint("RIGHT", map:IsShown() and map or note, "LEFT", -BUTTON_GAP, 0)
         self:SyncGoal()
+    end
+
+    -- Width the shown buttons take from the right edge of the panel.
+    function buttons:RowWidth()
+        local count = 0
+        if note:IsShown() then
+            count = count + 1
+        end
+        if map:IsShown() then
+            count = count + 1
+        end
+        if goal:IsShown() then
+            count = count + 1
+        end
+        if count == 0 then
+            return 0
+        end
+        return RIGHT_INSET + count * BUTTON_WIDTH + (count - 1) * BUTTON_GAP
     end
 
     buttons.map = map

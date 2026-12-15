@@ -20,6 +20,10 @@ local BestiaryDetail = {}
 ns.Modules.BestiaryDetail = BestiaryDetail
 
 local MODEL_HEIGHT = 170
+local FORGET_LEFT = 16
+local FORGET_WIDTH = 100
+-- Smallest space between Forget and the record buttons in the same row.
+local FORGET_GAP = 8
 -- What the model gains with every point of a larger font.
 local MODEL_GROWTH = 9
 
@@ -271,15 +275,25 @@ function BestiaryDetail.Build(parent)
         object:SetEntry(object.entry)
     end)
     links.scroll:SetPoint("TOPLEFT", zones, "BOTTOMLEFT", 0, -28)
-    links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 50)
     links:SetEmptyText(L["No loot recorded"])
 
     local forget = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    forget:SetSize(100, 22)
-    forget:SetPoint("BOTTOMLEFT", 16, 16)
+    forget:SetSize(FORGET_WIDTH, 22)
     forget:SetText(L["Forget"])
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "bestiary")
+
+    -- Forget shares the bottom row with the record buttons while the panel is wide
+    -- enough, and moves to a row above them otherwise.
+    local function layoutButtons()
+        local needed = FORGET_LEFT + FORGET_WIDTH + FORGET_GAP + buttons:RowWidth()
+        local bottom = panel:GetWidth() >= needed and 16 or 42
+        forget:ClearAllPoints()
+        forget:SetPoint("BOTTOMLEFT", FORGET_LEFT, bottom)
+        links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, bottom + 34)
+    end
+    panel:HookScript("OnSizeChanged", layoutButtons)
+    layoutButtons()
 
     -- The creature the model shows.
     local modelCreature
@@ -330,6 +344,7 @@ function BestiaryDetail.Build(parent)
         local spots = {}
         Locations.Append(spots, entry, displayName, "creature")
         buttons:SetRecord(entry.id, displayName, spots)
+        layoutButtons()
 
         local data = {}
         ns.Widgets.AppendGroups(data, detailGroups(entry, spots), "creature:")

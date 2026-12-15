@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Bestiary detail: **Forget** no longer overlaps **Set goal**. It stays in the bottom
+  row while the window is wide enough and moves to a row above the record buttons
+  when it is not.
+
 ## v1.60.1-0.5.3
 
 - Zone filters show every zone by default, so a list no longer looks empty on another
