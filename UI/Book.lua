@@ -438,7 +438,7 @@ local function handleSlash(input)
             ns.UI.Options:Open()
         end
     elseif command == "target" then
-        ns.UI.TargetInfo.TogglePlacing()
+        ns.UI.TargetInfo.ToggleShown()
     elseif command == "debug" then
         ns.ToggleDebug()
     elseif command == "timing" then

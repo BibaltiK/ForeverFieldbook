@@ -27,7 +27,7 @@ keyboard shortcuts, troubleshooting and development notes.
 | `/ff encounters` | Open the encounters tab. |
 | `/ff chronicle` | Open the chronicle. |
 | `/ff note <text>` | Write a note at your current position; without text, open a new note. |
-| `/ff target` | Show the abilities window for positioning, or finish positioning it. |
+| `/ff target` | Keep the abilities window open without a target, or close it again. |
 | `/ff pause` | Pause or resume all recording. |
 | `/ff settings` | Open the options. |
 | `/ff debug` | Toggle debug mode (developers). |

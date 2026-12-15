@@ -8,6 +8,8 @@ local BestiaryDetail = ns.Modules.BestiaryDetail
 local BestiaryAbilities = ns.Modules.BestiaryAbilities
 
 -- A small movable window with the recorded abilities of the targeted mob.
+-- `/ff target` keeps it open without a target until it is closed again, and the
+-- lock in its corner stops it from being moved. Both are saved.
 local TargetInfo = {}
 ns.UI.TargetInfo = TargetInfo
 
@@ -16,10 +18,11 @@ local PADDING = 10
 local INNER_WIDTH = WIDTH - 2 * PADDING
 local ROW_HEIGHT = 34
 local MAX_ROWS = 6
+local LOCK_SIZE = 16
+local LOCKED_TEXTURE = "Interface\\Buttons\\LockButton-Locked-Up"
+local UNLOCKED_TEXTURE = "Interface\\Buttons\\LockButton-Unlocked-Up"
 
 local window
--- Keeps the window on screen without a target, so it can be moved at any time.
-local placing = false
 local moving = false
 
 -- Anchored at the top, so the window grows and shrinks downwards.
@@ -30,6 +33,10 @@ local function applyPosition()
 end
 
 local function startMoving()
+    if ns.db.targetInfo.locked then
+        return
+    end
+
     moving = true
     window:StartMoving()
 end
@@ -53,10 +60,53 @@ local function makeDraggable(frame)
     frame:SetScript("OnDragStart", startMoving)
     frame:SetScript("OnDragStop", stopMoving)
     frame:SetScript("OnMouseUp", function(_, button)
-        if button == "RightButton" and placing then
-            TargetInfo.TogglePlacing()
+        if button == "RightButton" and ns.db.targetInfo.shown then
+            TargetInfo.ToggleShown()
         end
     end)
+end
+
+local function updateLock()
+    local texture = ns.db.targetInfo.locked and LOCKED_TEXTURE or UNLOCKED_TEXTURE
+    window.lock:SetNormalTexture(texture)
+    window.lock:SetPushedTexture(texture)
+end
+
+local function showLockTooltip(button)
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    if ns.db.targetInfo.locked then
+        GameTooltip:SetText(L["Unlock position"])
+        GameTooltip:AddLine(L["Click to move the window again."], 1, 1, 1)
+    else
+        GameTooltip:SetText(L["Lock position"])
+        GameTooltip:AddLine(L["Click so the window can no longer be moved."], 1, 1, 1)
+    end
+    GameTooltip:Show()
+end
+
+local function hideTooltip()
+    GameTooltip:Hide()
+end
+
+local function toggleLock(button)
+    local position = ns.db.targetInfo
+    position.locked = not position.locked
+    stopMoving()
+    updateLock()
+    showLockTooltip(button)
+    TargetInfo.Refresh()
+end
+
+local function buildLock()
+    local lock = CreateFrame("Button", nil, window)
+    lock:SetSize(LOCK_SIZE, LOCK_SIZE)
+    lock:SetPoint("BOTTOMRIGHT", -6, 6)
+    lock:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    lock:SetScript("OnClick", toggleLock)
+    lock:SetScript("OnEnter", showLockTooltip)
+    lock:SetScript("OnLeave", hideTooltip)
+    window.lock = lock
+    updateLock()
 end
 
 local function build()
@@ -98,13 +148,15 @@ local function build()
 
     window.hint = Theme.CreateMutedText(window, "", "details")
     window.hint:SetPoint("BOTTOMLEFT", PADDING, PADDING)
-    window.hint:SetWidth(INNER_WIDTH)
+    window.hint:SetWidth(INNER_WIDTH - LOCK_SIZE)
     window.hint:SetJustifyH("LEFT")
+
+    buildLock()
 end
 
 -- The record of the target, or nil unless it is a known mob.
 local function targetEntry()
-    if not ns.db or not ns.db.options.showTargetInfo then
+    if not ns.db.options.showTargetInfo and not ns.db.targetInfo.shown then
         return nil
     end
 
@@ -132,8 +184,9 @@ function TargetInfo.Refresh()
         return
     end
 
+    local shown = ns.db.targetInfo.shown
     local entry = targetEntry()
-    if not entry and not placing then
+    if not entry and not shown then
         if window then
             window:Hide()
         end
@@ -145,6 +198,7 @@ function TargetInfo.Refresh()
     end
 
     -- Without a target the window only shows where it is.
+    local hasTarget = entry ~= nil
     entry = entry or { name = L["Abilities of the target"] }
     local level = BestiaryDetail.LevelText(entry)
     window.name:SetText(entry.name or L["Creature"])
@@ -167,8 +221,8 @@ function TargetInfo.Refresh()
     end
 
     local hint = ""
-    if placing then
-        hint = L["Drag to move. Right-click to finish."]
+    if shown and not hasTarget then
+        hint = ns.db.targetInfo.locked and L["Right-click to close."] or L["Drag to move. Right-click to close."]
     elseif #rows == 0 then
         hint = L["No special abilities recorded yet"]
     elseif #rows > MAX_ROWS then
@@ -178,20 +232,21 @@ function TargetInfo.Refresh()
 
     local offset = Theme.FontOffset("details")
     local height = 2 * PADDING + 36 + 2 * offset + window.facts.frame:GetHeight()
-    height = height + math.min(#rows, MAX_ROWS) * ROW_HEIGHT
-    if hint ~= "" then
-        height = height + 18 + offset
-    end
+    -- The footer line with the hint and the lock is always there.
+    height = height + math.min(#rows, MAX_ROWS) * ROW_HEIGHT + 18 + offset
     window:SetHeight(height)
     window:Show()
 end
 
--- Shows the window for moving, or ends that.
-function TargetInfo.TogglePlacing()
-    placing = not placing
+-- Keeps the window open without a target, or closes it again.
+function TargetInfo.ToggleShown()
+    local position = ns.db.targetInfo
+    position.shown = not position.shown
     TargetInfo.Refresh()
 end
 
+-- Brings back a window that was kept open before the reload.
+ns.On("PLAYER_LOGIN", TargetInfo, TargetInfo.Refresh)
 ns.On("PLAYER_TARGET_CHANGED", TargetInfo, TargetInfo.Refresh)
 ns.OnDataChanged(TargetInfo, TargetInfo.Refresh)
 Theme.OnFontsChanged(TargetInfo.Refresh)

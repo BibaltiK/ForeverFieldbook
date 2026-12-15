@@ -53,6 +53,10 @@ local function accountDefaults()
             relativePoint = "CENTER",
             x = 340,
             y = 120,
+            -- Opened with /ff target: stays open without a target until closed.
+            shown = false,
+            -- The lock in the corner of the window stops it from being moved.
+            locked = false,
         },
         filters = {
             collection = "all",

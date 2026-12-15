@@ -121,8 +121,9 @@ pro Kreatur. **Seltene Gegner melden** schaltet das ab.
 
 Mobs speichern auch ihre Zauber, Schwächungen und Stärkungen mit ihren Effekten
 (Kontrolle, Kampf) und Bannart. Das Fähigkeitenfenster zeigt sie für die anvisierte
-Kreatur. Es kann jederzeit verschoben werden; `/ff target` zeigt es zum Positionieren
-auch ohne Ziel, und die Option **Fähigkeiten des Ziels anzeigen** schaltet es ab.
+Kreatur. Es lässt sich verschieben, solange das Schloss unten rechts offen ist.
+`/ff target` hält es auch ohne Ziel offen, bis es wieder geschlossen wird, auch nach
+einem Neuladen, und die Option **Fähigkeiten des Ziels anzeigen** schaltet es ab.
 
 Der Client verschließt das Kampflog für Addons und verbirgt Zauber und Auren von
 Kreaturen während des Kampfes. Daher gibt es mehrere Quellen:

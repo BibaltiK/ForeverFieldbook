@@ -112,8 +112,9 @@ turns this off.
 
 Mobs also record their spells, debuffs and buffs with their effects (control, combat)
 and dispel type. The abilities window shows them for the targeted mob. It can be
-dragged at any time, `/ff target` shows it for positioning without a target, and the
-option **Show abilities of the target** turns it off.
+dragged unless the lock in its bottom right corner is closed. `/ff target` keeps it open
+without a target until it is closed again, also after a reload, and the option
+**Show abilities of the target** turns it off.
 
 The client closes the combat log to addons and hides creature casts and auras during
 combat, so there are several sources:

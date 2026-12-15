@@ -28,7 +28,7 @@ verstanden.
 | `/ff encounters` | Tab „Begegnungen" öffnen. |
 | `/ff chronicle` | Chronik öffnen. |
 | `/ff note <Text>` | Notiz an der aktuellen Position schreiben; ohne Text eine neue Notiz öffnen. |
-| `/ff target` | Fähigkeitenfenster zum Positionieren zeigen oder die Positionierung beenden. |
+| `/ff target` | Fähigkeitenfenster auch ohne Ziel offen halten oder wieder schließen. |
 | `/ff pause` | Gesamte Erfassung pausieren oder fortsetzen. |
 | `/ff settings` | Optionen öffnen. |
 | `/ff debug` | Debugmodus umschalten (Entwickler). |

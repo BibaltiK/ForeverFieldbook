@@ -16,8 +16,9 @@ Tooltip. Hier stellst du ein, was angezeigt und erfasst wird.
 - **Erfasste Werte im Tooltip anzeigen** — ergänzt den Blizzard-Einheitentooltip um
   Kills, Sichtungen und Begegnungen mit Spielern.
 - **Fähigkeiten des Ziels anzeigen** — zeigt das verschiebbare Fähigkeitenfenster für
-  die anvisierte Kreatur. **Zielfenster verschieben** öffnet es ohne Ziel, damit du es
-  platzieren kannst; dasselbe bewirkt `/ff target`.
+  die anvisierte Kreatur. **Zielfenster zeigen** hält es auch ohne Ziel offen, auch nach
+  einem Neuladen, bis du es per Rechtsklick oder erneut mit der Schaltfläche schließt;
+  dasselbe bewirkt `/ff target`. Das Schloss unten rechts fixiert seinen Platz.
 - **Seltene Gegner melden** — meldet eine seltene Kreatur im Chat mit Warnton und sagt,
   wann sie zuletzt gesehen wurde.
 - **Zonenfilter folgen der aktuellen Zone** — Listen mit Zonenfilter zeigen zuerst nur

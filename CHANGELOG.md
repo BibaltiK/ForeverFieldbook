@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Abilities window: `/ff target` (and the options button, now **Show target window**)
+  keeps the window open without a target until it is closed again with a right-click
+  or the same command. This state is saved and survives a reload or relog.
+- Abilities window: a lock in the bottom right corner fixes its place, so it can no
+  longer be dragged by accident; clicking it again frees it. The lock is saved.
 - Encounters: buffs from players who only pass by now count. Their caster is read
   from the aura itself, so it no longer needs to be your target, mouseover, group
   member or nameplate.

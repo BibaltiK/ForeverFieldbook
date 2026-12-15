@@ -3405,14 +3405,28 @@ helpers.test("The target window and the detail view show the abilities", functio
     helpers.assertEqual(ns.db.targetInfo.relativePoint, "BOTTOMLEFT", "position saved")
     helpers.assertEqual(ns.db.targetInfo.y, 500, "top edge saved")
 
-    -- It is hidden by the option or without a target, but can still be placed.
+    -- The lock stops the window from being moved and is saved.
+    panel.lock:GetScript("OnClick")(panel.lock)
+    helpers.assertTrue(ns.db.targetInfo.locked, "lock saved")
+    ns.db.targetInfo.y = 123
+    row:GetScript("OnDragStart")(row)
+    row:GetScript("OnDragStop")(row)
+    helpers.assertEqual(ns.db.targetInfo.y, 123, "a locked window stays in place")
+    panel.lock:GetScript("OnClick")(panel.lock)
+    helpers.assertFalse(ns.db.targetInfo.locked, "unlocked again")
+
+    -- It is hidden by the option or without a target, but /ff target keeps it open.
     ns.db.options.showTargetInfo = false
     TargetInfo.Refresh()
     helpers.assertFalse(panel:IsShown(), "hidden by the option")
     SlashCmdList.FOREVERFIELDBOOK("target")
-    helpers.assertTrue(panel:IsShown(), "shown for moving")
+    helpers.assertTrue(panel:IsShown(), "kept open by /ff target")
+    helpers.assertTrue(ns.db.targetInfo.shown, "open state saved")
+    mock.Fire("PLAYER_TARGET_CHANGED")
+    helpers.assertTrue(panel:IsShown(), "stays open on a target change")
     panel:GetScript("OnMouseUp")(panel, "RightButton")
-    helpers.assertFalse(panel:IsShown(), "a right-click ends moving")
+    helpers.assertFalse(panel:IsShown(), "a right-click closes it")
+    helpers.assertFalse(ns.db.targetInfo.shown, "closed state saved")
     ns.db.options.showTargetInfo = true
     TargetInfo.Refresh()
     helpers.assertTrue(panel:IsShown(), "shown again")

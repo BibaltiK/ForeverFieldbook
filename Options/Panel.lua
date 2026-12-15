@@ -174,14 +174,14 @@ local function buildDisplay(y)
         y,
         "showTargetInfo",
         L["Show abilities of the target"],
-        L["Shows a window with the recorded abilities of the targeted mob. Drag it to move it."]
+        L["Shows a window with the recorded abilities of the targeted mob. Drag it to move it; the lock in its corner fixes its place."]
     )
     addButton(
         BUTTON_X,
         y - 2,
-        L["Move target window"],
-        L["Shows the window with the abilities of the target, also without a target, so you can drag it to its place. The same as /ff target."],
-        ns.UI.TargetInfo.TogglePlacing
+        L["Show target window"],
+        L["Keeps the window with the abilities of the target open, also without a target, until you close it with a right-click or this button. The same as /ff target."],
+        ns.UI.TargetInfo.ToggleShown
     )
     y = y - ROW_STEP
     addCheckbox(

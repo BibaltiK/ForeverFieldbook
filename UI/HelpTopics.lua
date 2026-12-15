@@ -193,14 +193,17 @@ ns.UI.Help.topics = {
         sections = {
             {
                 "A small window shows the recorded abilities of the mob you target: its spells and their effects, and how often it was seen casting.",
-                { "Drag the window", "Moves it at any time." },
+                {
+                    "Drag the window",
+                    "Moves it unless it is locked. The lock in its bottom right corner fixes its place or frees it again.",
+                },
                 {
                     "/ff target",
-                    "Shows the window without a target so you can place it. Right-click the window or type /ff target again to finish.",
+                    "Keeps the window open without a target, also after a reload, until you right-click it or type /ff target again.",
                 },
                 {
                     "Show abilities of the target",
-                    "This option turns the window on or off. Move target window does the same as /ff target.",
+                    "This option turns the window on or off. Show target window does the same as /ff target.",
                 },
                 "The client hides creature casts and auras during combat. Spells that dealt damage or healed come from the client's damage meter, which has to be on.",
             },
@@ -221,7 +224,7 @@ ns.UI.Help.topics = {
                     "/ff note and a text",
                     "Saves a note with that text at your position. Without a text a new note opens.",
                 },
-                { "/ff target", "Shows the abilities window for placing, or finishes placing it." },
+                { "/ff target", "Keeps the abilities window open, or closes it again." },
                 { "/ff pause", "Pauses or resumes all recording." },
                 { "/ff settings", "Opens the options." },
                 { "/ff debug and /ff timing", "Switches for developers." },

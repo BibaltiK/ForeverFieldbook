@@ -16,8 +16,9 @@ shown and recorded.
 - **Show records in tooltip** — adds recorded kills, sightings and player encounters
   to the Blizzard unit tooltip.
 - **Show abilities of the target** — shows the draggable abilities window for the
-  targeted mob. **Move target window** opens it without a target so you can position
-  it; the same is done by `/ff target`.
+  targeted mob. **Show target window** keeps it open without a target, also after a
+  reload, until you close it with a right-click or the button again; the same is done
+  by `/ff target`. The lock in its bottom right corner fixes its place.
 - **Report rare creatures** — reports a rare creature in chat with a warning sound
   and tells when it was last seen.
 - **Zone filters follow the current zone** — lists with a zone filter first show only
