@@ -139,7 +139,6 @@ ns.Locales.deDE = {
     ["Recipe"] = "Rezept",
     ["Seen %s"] = "Gesehen %s",
     ["Settings"] = "Einstellungen",
-    ["+%d today"] = "+%d heute",
     ["Today: %d |4new entry:new entries;"] = "Heute: %d |4neuer Eintrag:neue Einträge;",
 
     -- Search
@@ -635,7 +634,7 @@ ns.Locales.deDE = {
     ["Hover a row"] = "Maus über eine Zeile",
     ["Hover an ability"] = "Maus über eine Fähigkeit",
     ["Hover an item or spell"] = "Maus über einen Gegenstand oder Zauber",
-    ["Hover the goals tile"] = "Maus über die Ziele-Kachel",
+    ["Hover a tile"] = "Maus über eine Kachel",
     ["Hovering a known player in the game shows your encounters in the tooltip."] = "Fährst du im Spiel mit der Maus über einen bekannten Spieler, zeigt der Tooltip deine Begegnungen.",
     ["In the detail view, stops tracking an item."] = "Beendet in der Detailansicht das Verfolgen eines Gegenstands.",
     ["item:name"] = "item:Name",
@@ -647,7 +646,7 @@ ns.Locales.deDE = {
     ["Links"] = "Verknüpfungen",
     ["List"] = "Liste",
     ["Lists merchants with prices, mobs with drop chances, fishing and gathering places, and the quests and recipes that need or reward the item."] = "Listet Händler mit Preisen, Mobs mit Dropchancen, Angel- und Sammelorte sowie die Quests und Rezepte, die den Gegenstand brauchen oder belohnen.",
-    ["Lists your open goals."] = "Listet deine offenen Ziele.",
+    ["Counts what was added today; the goals tile lists your open goals."] = "Zählt, was heute hinzukam; die Ziele-Kachel listet deine offenen Ziele.",
     ["Lists, filters and grouping"] = "Listen, Filter und Gruppierung",
     ["Makes the texts of tabs, overview, lists, detail views, books and notes larger or smaller."] = "Macht die Texte von Tabs, Übersicht, Listen, Detailansichten, Büchern und Notizen größer oder kleiner.",
     ["Marks the record as a goal. A star then shows it in the lists. Click Goal set to remove the goal."] = "Markiert den Eintrag als Ziel. Ein Stern zeigt ihn dann in den Listen. Ein Klick auf Ziel gesetzt entfernt das Ziel.",

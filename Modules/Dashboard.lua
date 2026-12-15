@@ -215,8 +215,8 @@ local tileDefinitions = {
     { moduleID = "goals", label = "Goals", goals = true },
 }
 
--- Lists the open goals with their progress.
-local function showGoalsTooltip(owner, openGoals)
+-- Lists the open goals with their progress and counts the reached ones.
+local function showGoalsTooltip(owner, openGoals, reached)
     local accent = Theme.colors.accent
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
     GameTooltip:SetText(L["Goals"], accent[1], accent[2], accent[3])
@@ -231,6 +231,29 @@ local function showGoalsTooltip(owner, openGoals)
     end
     if #openGoals > TOOLTIP_GOALS then
         GameTooltip:AddLine(L["and %d more"]:format(#openGoals - TOOLTIP_GOALS), 0.66, 0.6, 0.5)
+    end
+    if reached > 0 then
+        local positive = Theme.colors.positive
+        GameTooltip:AddLine(L["%d reached"]:format(reached), positive[1], positive[2], positive[3])
+    end
+    GameTooltip:Show()
+end
+
+-- Names the entries of a tab added today; the tile itself only has room for "+N".
+local function showAddedTooltip(owner, label, added)
+    local accent = Theme.colors.accent
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(label, accent[1], accent[2], accent[3])
+    if added > 0 then
+        local positive = Theme.colors.positive
+        GameTooltip:AddLine(
+            L["Today: %d |4new entry:new entries;"]:format(added),
+            positive[1],
+            positive[2],
+            positive[3]
+        )
+    else
+        GameTooltip:AddLine(L["Nothing new today yet"], 1, 1, 1)
     end
     GameTooltip:Show()
 end
@@ -293,6 +316,7 @@ local function createTile(parent, definition)
     local positive = Theme.colors.positive
 
     local addedToday = 0
+    local reached = 0
     local tile = Theme.CreatePanel(parent)
     tile:SetHeight(TILE_HEIGHT)
 
@@ -323,18 +347,14 @@ local function createTile(parent, definition)
     label:SetWordWrap(false)
 
     local added = Theme.CreateText(button, "GameFontHighlightSmall", "", "overview")
-    -- Starts after the total so a narrow tile shortens this text instead of overlapping it.
     added:SetPoint("LEFT", total, "RIGHT", 6, 0)
-    added:SetPoint("RIGHT", button, "RIGHT", -8, 9)
-    added:SetJustifyH("RIGHT")
-    added:SetWordWrap(false)
     added:SetTextColor(positive[1], positive[2], positive[3])
 
     -- The goals tile counts open goals and names the newest one with its progress.
     local openGoals = {}
     local function refreshGoals()
         wipe(openGoals)
-        local reached = 0
+        reached = 0
         for _, goal in ipairs(Goals.List()) do
             if goal.reached then
                 reached = reached + 1
@@ -348,18 +368,19 @@ local function createTile(parent, definition)
         addedToday = 0
         total:SetText(tostring(#openGoals))
         label:SetText(row and ("%s: %s"):format(row.text, first.value) or L[definition.label])
-        added:SetText(reached > 0 and L["%d reached"]:format(reached) or "")
         return 0
     end
 
-    if definition.goals then
-        button:SetScript("OnEnter", function(self)
-            showGoalsTooltip(self, openGoals)
-        end)
-        button:SetScript("OnLeave", function()
-            GameTooltip:Hide()
-        end)
-    end
+    button:SetScript("OnEnter", function(self)
+        if definition.goals then
+            showGoalsTooltip(self, openGoals, reached)
+        else
+            showAddedTooltip(self, L[definition.label], addedToday)
+        end
+    end)
+    button:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
 
     -- Returns the number of entries added since `since`.
     function tile:Refresh(since)
@@ -370,7 +391,7 @@ local function createTile(parent, definition)
         local count, new = Overview.CountTab(definition.moduleID, since)
         addedToday = new
         total:SetText(tostring(count))
-        added:SetText(new > 0 and L["+%d today"]:format(new) or "")
+        added:SetText(new > 0 and ("+%d"):format(new) or "")
         return new
     end
 

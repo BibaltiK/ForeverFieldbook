@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.5.3
 
 - Zone filters show every zone by default, so a list no longer looks empty on another
   character or in a zone without records. **Current zone** stays a choice in the
@@ -10,8 +10,9 @@
   when filters hide every entry.
 - The hint "The Fieldbook can be opened with /ff." under the settings buttons was
   removed to make room; the button's tooltip still names `/ff`.
-- Overview tiles: the "+N today" count no longer overlaps the total on narrow tiles;
-  it starts after the total and is shortened when space runs out.
+- Overview tiles show new entries as a short "+N" beside the total, so it no longer
+  overlaps the total or gets cut off. Hovering a tile names today's new entries; the
+  goals tile's tooltip now also counts the reached goals.
 - Character mode no longer reads any account data. Recipes get a store per character
   (`ForeverFieldbookCharRecipesDB`); on the first load it takes over only the recipes
   this character learned. Recipe items of other characters no longer add "seen"
@@ -26,7 +27,7 @@
   or quest event or a `/reload`.
 - Help, the interface and options documentation and the tests describe the new zone
   filter default; the data and tab documentation and the tests cover the recipe store
-  per character and the recipe sources.
+  per character and the recipe sources; the overview help names the tile tooltips.
 
 ## v1.60.1-0.5.2
 

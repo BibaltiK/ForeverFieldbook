@@ -276,7 +276,7 @@ ns.UI.Help.topics = {
             {
                 "The overview sums up your records and what is around you.",
                 { "Click a tile", "Opens its tab. If something was added today, the newest entries come first." },
-                { "Hover the goals tile", "Lists your open goals." },
+                { "Hover a tile", "Counts what was added today; the goals tile lists your open goals." },
                 {
                     "Place menu beside Here in",
                     "Shows the records of another place: quests, creatures, resources, fishing places and merchants. The first choice returns to where you are.",
