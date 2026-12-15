@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.5.2
+
+- Notes are saved only with **Save**. Typing, setting or removing a place and unlinking
+  a record no longer store anything in the background, and **New note**, **Add note**
+  in a detail view and `/ff note` without a text open an unsaved note that is created
+  only when it is saved. Leaving a note with unsaved changes (another note, a new
+  note, another tab, **Back** or closing the window) asks whether to **Save**,
+  **Discard** or **Cancel**; the editor marks unsaved changes, and **Save** is only
+  active when there is something to save.
+- **Save note in** works for every note, not only before it exists: saving a note in
+  the other data mode moves it there, keeping its creation date, and the view follows.
+  The selector and its label now sit centered on the row of the tags field, flush
+  with the right edge of the title.
+- The help texts of the notes tab describe the new saving.
+- Unreleased changes are collected under `## Unreleased` without a version until the
+  release; the release fails with a hint to rename that heading when it has no
+  heading of its own tag.
+- Added the CurseForge project description in English and German under `docs/`.
 
 ## v1.60.1-0.5.0 - v1.60.1-0.5.1
 

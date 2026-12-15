@@ -10,7 +10,6 @@ local LinkRows = ns.Widgets.LinkRows
 local NotesEditor = {}
 ns.Modules.NotesEditor = NotesEditor
 
-local SAVE_DELAY = 0.6
 local MENTIONS_DELAY = 0.3
 local LINK_HEIGHT = 26
 local ROW_GAP = 4
@@ -18,6 +17,8 @@ local FOOTER_HEIGHT = 46
 local MAX_MENTION_ROWS = 3
 local MODE_WIDTH = 150
 local MODE_LABEL_WIDTH = 130
+local MODE_GAP = 8
+local TAGS_HEIGHT = 24
 
 local mentionRow = {
     item = LinkRows.Item,
@@ -39,7 +40,11 @@ local function mentionRows(text)
 end
 
 function NotesEditor.Build(parent)
+    -- `saved` holds the stored state of the open note, or empty fields for a
+    -- new one; nil while no note is open. `draft` holds its link and place.
     local object = { noteID = nil, suppress = false, targetMode = ns.dataMode or "account" }
+    local draft = {}
+    local updateMeta
 
     local panel = Theme.CreatePanel(parent)
     panel:SetPoint("TOPLEFT", parent, "TOPLEFT", Constants.layout.listWidth + 12, 0)
@@ -58,8 +63,8 @@ function NotesEditor.Build(parent)
 
     local tags = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
     tags:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
-    tags:SetPoint("TOPRIGHT", title, "TOPRIGHT", -(MODE_WIDTH + MODE_LABEL_WIDTH + 14), -10)
-    tags:SetHeight(24)
+    tags:SetPoint("TOPRIGHT", title, "BOTTOMRIGHT", -(MODE_WIDTH + MODE_GAP + MODE_LABEL_WIDTH + MODE_GAP), -10)
+    tags:SetHeight(TAGS_HEIGHT)
     tags:SetAutoFocus(false)
     tags:SetMaxLetters(200)
     tags:SetTextInsets(6, 6, 0, 0)
@@ -67,8 +72,8 @@ function NotesEditor.Build(parent)
     local tagsPlaceholder = Theme.CreateMutedText(panel, L["Tags"])
     tagsPlaceholder:SetPoint("LEFT", tags, "LEFT", 8, 0)
 
-    -- A new note can be written into either data mode. The choice is only open
-    -- until the note exists; an existing note keeps the mode it was created in.
+    -- Every note can be stored in either data mode. Saving a note in the other
+    -- mode moves it there.
     local modeDropdown
     modeDropdown = ns.Widgets.CreateMenuDropdown(panel, {
         showValue = true,
@@ -84,11 +89,14 @@ function NotesEditor.Build(parent)
                 end,
                 setValue = function(value)
                     object.targetMode = value
+                    updateMeta()
                 end,
             },
         },
     })
-    modeDropdown:SetWidth(MODE_WIDTH)
+    -- Same row and height as the tags field, flush with the right edge of the title.
+    modeDropdown:SetSize(MODE_WIDTH, TAGS_HEIGHT)
+    modeDropdown:SetPoint("TOPRIGHT", title, "BOTTOMRIGHT", 0, -10)
     modeDropdown:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L["Save note in"])
@@ -108,8 +116,7 @@ function NotesEditor.Build(parent)
     local modeLabel = Theme.CreateMutedText(panel, L["Save note in"], "details")
     modeLabel:SetJustifyH("RIGHT")
     modeLabel:SetWidth(MODE_LABEL_WIDTH)
-    modeLabel:SetPoint("TOPLEFT", tags, "TOPRIGHT", 4, 0)
-    modeDropdown:SetPoint("TOPLEFT", modeLabel, "TOPRIGHT", 6, 0)
+    modeLabel:SetPoint("RIGHT", modeDropdown, "LEFT", -MODE_GAP, 0)
 
     -- The record the note belongs to; a click opens it.
     local link = ns.Widgets.CreateListRow(panel, LINK_HEIGHT)
@@ -212,32 +219,56 @@ function NotesEditor.Build(parent)
     overlay.label = Theme.CreateMutedText(overlay, L["No selection"])
     overlay.label:SetPoint("CENTER")
 
-    -- The selector stays usable while the empty editor shows its overlay.
-    modeDropdown:SetFrameLevel(overlay:GetFrameLevel() + 1)
+    local function tagsKey(text)
+        return table.concat(ns.Util.Split(text or ""), ",")
+    end
 
     local function fields()
         return {
             title = title:GetText() or "",
             body = body.EditBox:GetText() or "",
             tags = ns.Util.Split(tags:GetText() or ""),
+            link = draft.link,
+            spot = draft.spot,
         }
     end
 
-    local function updateMeta()
-        local note = object.noteID and Notes.Get(object.noteID)
-        if not note then
-            meta:SetText("")
-            return
+    -- Whether the editor holds input that differs from the stored note. A new
+    -- note counts once it has any content; its data mode alone is no content.
+    local function isDirty()
+        local saved = object.saved
+        if not saved then
+            return false
         end
 
-        local created = ns.Util.FormatTime(note.created)
-        local updated = ns.Util.FormatTime(note.updated)
-        meta:SetText((L["Created: %s"]):format(created) .. "   " .. (L["Updated: %s"]):format(updated))
+        return (title:GetText() or "") ~= saved.title
+            or (body.EditBox:GetText() or "") ~= saved.body
+            or tagsKey(tags:GetText()) ~= saved.tags
+            or draft.link ~= saved.link
+            or draft.spot ~= saved.spot
+            or (object.noteID ~= nil and object.targetMode ~= saved.mode)
     end
 
-    local function placeEntry(note, spot)
-        local title = ns.Util.Trim(note.title)
-        spot.label = title ~= "" and title or L["Untitled"]
+    function updateMeta()
+        local note = object.noteID and Notes.Get(object.noteID)
+        local text = ""
+        if note then
+            local created = ns.Util.FormatTime(note.created)
+            local updated = ns.Util.FormatTime(note.updated)
+            text = (L["Created: %s"]):format(created) .. "   " .. (L["Updated: %s"]):format(updated)
+        end
+
+        local dirty = isDirty()
+        if dirty then
+            text = ns.Util.JoinParts(text, L["Unsaved changes"])
+        end
+        meta:SetText(text)
+        saveButton:SetEnabled(object.saved ~= nil and (dirty or object.noteID == nil))
+    end
+
+    local function placeEntry(spot)
+        local noteTitle = ns.Util.Trim(title:GetText() or "")
+        spot.label = noteTitle ~= "" and noteTitle or L["Untitled"]
         return {
             key = "place",
             spot = spot,
@@ -252,8 +283,7 @@ function NotesEditor.Build(parent)
 
     -- The record and the place of the note stand between the tags and the text.
     local function updateLink()
-        local note = object.noteID and Notes.Get(object.noteID)
-        local entry = note and LinkRows.ForLink(note.link)
+        local entry = LinkRows.ForLink(draft.link)
         link:SetShown(entry ~= nil)
         unlinkButton:SetShown(entry ~= nil)
         local y = -8
@@ -262,22 +292,22 @@ function NotesEditor.Build(parent)
             y = y - LINK_HEIGHT - ROW_GAP
         end
 
-        local spot = Notes.Spot(note)
+        local spot = Notes.Spot(draft)
         place:SetShown(spot ~= nil)
         removePlaceButton:SetShown(spot ~= nil)
-        placeButton:SetEnabled(note ~= nil)
+        placeButton:SetEnabled(object.saved ~= nil)
         place:ClearAllPoints()
         place:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", -4, y)
         place:SetPoint("TOPRIGHT", tags, "BOTTOMRIGHT", -94, y)
         if spot then
-            place:SetEntry(placeEntry(note, spot))
+            place:SetEntry(placeEntry(spot))
             y = y - LINK_HEIGHT - ROW_GAP
         end
         body:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", 0, y - 14)
     end
 
     local function updateMentions()
-        local rows = object.noteID and mentionRows(body.EditBox:GetText()) or {}
+        local rows = object.saved and mentionRows(body.EditBox:GetText()) or {}
         local visible = math.min(#rows, MAX_MENTION_ROWS)
         local height = visible * Constants.layout.rowHeight
         mentions.scroll:SetShown(visible > 0)
@@ -299,87 +329,143 @@ function NotesEditor.Build(parent)
         body.EditBox.Instructions:SetShown((body.EditBox:GetText() or "") == "")
     end
 
-    local function saveNow()
-        local noteID = object.noteID
-        if not noteID or object.suppress then
-            return
+    -- Fills the editor with `source`, a stored note when `noteID` is given and
+    -- the fields of a new note otherwise. Without `source` the editor closes.
+    local function fill(source, noteID)
+        local mode = ns.dataMode or "account"
+        local tagText = source and table.concat(source.tags or {}, ", ") or ""
+
+        object.suppress = true
+        object.noteID = source and noteID or nil
+        draft.link = source and source.link or nil
+        draft.spot = source and source.spot or nil
+        object.targetMode = mode
+        object.saved = nil
+        if source then
+            object.saved = noteID
+                    and {
+                        title = source.title or "",
+                        body = source.body or "",
+                        tags = tagsKey(tagText),
+                        link = source.link,
+                        spot = source.spot,
+                        mode = mode,
+                    }
+                or { title = "", body = "", tags = "" }
         end
 
-        Notes.Update(noteID, fields())
-        updateMeta()
-    end
-
-    local function scheduleSave()
-        local noteID = object.noteID
-        if not noteID or object.suppress then
-            return
-        end
-
-        ns.Debounce("notes-save", SAVE_DELAY, function()
-            if object.noteID == noteID and not object.suppress then
-                Notes.Update(noteID, fields())
-                updateMeta()
-            end
-        end)
-    end
-
-    function object:Flush()
-        if self.noteID and not self.suppress then
-            Notes.Update(self.noteID, fields())
-        end
-    end
-
-    function object:TargetMode()
-        return self.targetMode or ns.dataMode or "account"
-    end
-
-    function object:CreateNote(newFields)
-        local mode = self:TargetMode()
-        if ns.dataMode ~= mode then
-            ns.SetDataMode(mode)
-        end
-
-        self.targetMode = mode
-        return Notes.Create(newFields or {})
-    end
-
-    function object:SetNote(noteID)
-        -- Persist pending keystrokes of the currently open note before swapping
-        -- buffers; the debounce closure would otherwise skip the old note.
-        self:Flush()
-
-        local note = noteID and Notes.Get(noteID)
-        self.suppress = true
-        self.noteID = note and noteID or nil
-        self.targetMode = ns.dataMode
-        modeDropdown:SetEnabled(note == nil)
-        modeDropdown:Sync()
-
-        if note then
-            title:SetText(note.title or "")
-            tags:SetText(table.concat(note.tags or {}, ", "))
-            body.EditBox:SetText(note.body or "")
-            overlay:Hide()
-        else
-            title:SetText("")
-            tags:SetText("")
-            body.EditBox:SetText("")
-
+        title:SetText(source and source.title or "")
+        tags:SetText(tagText)
+        body.EditBox:SetText(source and source.body or "")
+        if not source then
             title:ClearFocus()
             tags:ClearFocus()
             body.EditBox:ClearFocus()
-            overlay:Show()
         end
+        overlay:SetShown(source == nil)
+        modeDropdown:SetEnabled(source ~= nil)
+        modeDropdown:Sync()
+        deleteButton:SetEnabled(source ~= nil)
+        object.suppress = false
 
-        self.suppress = false
         updatePlaceholders()
         updateMeta()
         updateLink()
         updateMentions()
     end
 
+    -- Writes the editor into the chosen data mode. A note that changes its mode
+    -- moves to the other store, and the view follows it there.
+    local function save()
+        if not object.saved or not ns.charDB then
+            return nil
+        end
+
+        local current = fields()
+        local noteID = object.noteID
+        local mode = object:TargetMode()
+        local note = noteID and Notes.Get(noteID)
+        if note and mode == object.saved.mode then
+            Notes.Update(noteID, current)
+            if note.link ~= current.link then
+                Notes.Unlink(noteID)
+            end
+            if note.spot ~= current.spot then
+                Notes.SetSpot(noteID, Notes.Spot(current))
+            end
+        else
+            if note then
+                current.created = note.created
+                Notes.Delete(noteID)
+            end
+            if ns.dataMode ~= mode then
+                ns.SetDataMode(mode)
+            end
+            noteID = Notes.Create(current)
+        end
+
+        fill(noteID and Notes.Get(noteID), noteID)
+        if object.onSaved then
+            object.onSaved(noteID)
+        end
+        return noteID
+    end
+
+    function object:TargetMode()
+        return self.targetMode or ns.dataMode or "account"
+    end
+
+    function object:HasUnsavedChanges()
+        return isDirty()
+    end
+
+    function object:Save()
+        return save()
+    end
+
+    -- Shows a stored note, or closes the editor without `noteID`. Unsaved input
+    -- is dropped; ConfirmLeave asks about it first.
+    function object:SetNote(noteID)
+        fill(noteID and Notes.Get(noteID), noteID)
+    end
+
+    -- Opens a new note that is stored only when it is saved. `newFields` may
+    -- hold its title, link and place.
+    function object:NewNote(newFields)
+        fill(newFields or {}, nil)
+    end
+
+    -- Runs `proceed` once the open input may be left. With unsaved changes the
+    -- user saves, discards or cancels them; on cancel `cancel` runs instead.
+    function object:ConfirmLeave(proceed, cancel)
+        if not isDirty() then
+            if proceed then
+                proceed()
+            end
+            return
+        end
+
+        ns.Widgets.ConfirmUnsaved(L["The note has unsaved changes. Save them?"], {
+            onSave = function()
+                save()
+                if proceed then
+                    proceed()
+                end
+            end,
+            onDiscard = function()
+                self:SetNote(self.noteID)
+                if proceed then
+                    proceed()
+                end
+            end,
+            onCancel = cancel,
+        })
+    end
+
+    -- A note of the other data mode, or one deleted elsewhere, closes. A new
+    -- note keeps its input.
     function object:Refresh()
-        if self.noteID and not Notes.Get(self.noteID) then
+        if self.noteID and (self.saved.mode ~= ns.dataMode or not Notes.Get(self.noteID)) then
             self:SetNote(nil)
             return
         end
@@ -389,20 +475,20 @@ function NotesEditor.Build(parent)
     end
 
     function object:Focus()
-        if self.noteID and not self.suppress then
+        if self.saved and not self.suppress then
             title:SetFocus()
         end
     end
 
-    title:SetScript("OnTextChanged", function()
+    local function onFieldChanged()
         updatePlaceholders()
-        scheduleSave()
-    end)
+        if not object.suppress then
+            updateMeta()
+        end
+    end
 
-    tags:SetScript("OnTextChanged", function()
-        updatePlaceholders()
-        scheduleSave()
-    end)
+    title:SetScript("OnTextChanged", onFieldChanged)
+    tags:SetScript("OnTextChanged", onFieldChanged)
 
     body.EditBox:SetScript("OnTextChanged", function(self)
         -- Keep the template behaviour (instructions visibility and scrolling).
@@ -413,13 +499,13 @@ function NotesEditor.Build(parent)
         end
 
         body.EditBox.Instructions:SetShown((self:GetText() or "") == "")
-        scheduleSave()
+        updateMeta()
         ns.Debounce("notes-mentions", MENTIONS_DELAY, updateMentions)
     end)
 
     -- Shift-clicking an item, quest or spell while the text has the focus adds its link.
     ns.Compat.HookInsertLink(function(text)
-        if object.noteID and body.EditBox:HasFocus() then
+        if object.saved and body.EditBox:HasFocus() then
             body.EditBox:Insert(text)
         end
     end)
@@ -431,34 +517,34 @@ function NotesEditor.Build(parent)
             return
         end
 
-        Notes.SetSpot(object.noteID, spot)
+        draft.spot = Locations.Encode(spot)
         updateLink()
+        updateMeta()
     end)
 
     removePlaceButton:SetScript("OnClick", function()
-        Notes.SetSpot(object.noteID, nil)
+        draft.spot = nil
         updateLink()
+        updateMeta()
     end)
 
-    saveButton:SetScript("OnClick", function()
-        if object.noteID then
-            saveNow()
-        end
-    end)
+    saveButton:SetScript("OnClick", save)
 
     unlinkButton:SetScript("OnClick", function()
-        Notes.Unlink(object.noteID)
+        draft.link = nil
         updateLink()
+        updateMeta()
     end)
 
+    -- A stored note is deleted after a confirmation; a new one is only dropped.
     deleteButton:SetScript("OnClick", function()
         local noteID = object.noteID
-        local note = noteID and Notes.Get(noteID)
-        if not note then
+        if not noteID then
+            object:SetNote(nil)
             return
         end
 
-        local name = ns.Util.Trim(note.title)
+        local name = ns.Util.Trim(title:GetText() or "")
         ns.Widgets.Confirm((L['Delete note "%s"?']):format(name ~= "" and name or L["Untitled"]), function()
             Notes.Delete(noteID)
             if object.noteID == noteID then
@@ -466,10 +552,6 @@ function NotesEditor.Build(parent)
             end
         end)
     end)
-
-    function object:IsEmpty()
-        return self.noteID == nil
-    end
 
     object.panel = panel
     object.title = title
@@ -482,14 +564,11 @@ function NotesEditor.Build(parent)
     object.place = place
     object.placeButton = placeButton
     object.removePlaceButton = removePlaceButton
+    object.saveButton = saveButton
+    object.deleteButton = deleteButton
     object.mentions = mentions
 
-    -- Notes are auto-saved with a debounce; force a final write before the
-    -- client stores SavedVariables on logout/reload.
-    ns.On("PLAYER_LOGOUT", object, function()
-        object:Flush()
-    end)
-
+    fill(nil)
     return object
 end
 
@@ -497,30 +576,56 @@ local function build(parent)
     local editor
     local list
 
-    list = ns.Modules.NotesList.Build(parent, function(noteID)
-        editor:SetNote(noteID)
-    end, function()
+    -- Opens `noteID` in the editor once unsaved input of the open note is
+    -- saved or discarded; on cancel the list keeps the open note selected.
+    local function open(noteID)
+        if noteID == editor.noteID and editor.saved then
+            list:Select(noteID)
+            return
+        end
+
+        list:Select(editor.noteID)
+        editor:ConfirmLeave(function()
+            list:Select(noteID)
+            editor:SetNote(noteID)
+        end)
+    end
+
+    local function newNote(fields)
         if not ns.charDB then
             return
         end
 
-        local noteID = editor:CreateNote()
-        list:Select(noteID)
-        editor:SetNote(noteID)
-        editor:Focus()
+        list:Select(editor.noteID)
+        editor:ConfirmLeave(function()
+            list:Select(nil)
+            editor:NewNote(fields)
+            editor:Focus()
+        end)
+    end
+
+    list = ns.Modules.NotesList.Build(parent, open, function()
+        newNote()
     end)
 
     editor = NotesEditor.Build(parent)
+    editor.onSaved = function(noteID)
+        list:Refresh()
+        list:Select(noteID)
+    end
 
     local view = { list = list, editor = editor }
 
-    function view:Flush()
-        editor:Flush()
+    function view:ConfirmLeave(proceed, cancel)
+        editor:ConfirmLeave(proceed, cancel)
     end
 
     function view:Reveal(noteID)
-        list:Select(noteID)
-        editor:SetNote(noteID)
+        open(noteID)
+    end
+
+    function view:NewNote(fields)
+        newNote(fields)
     end
 
     return view

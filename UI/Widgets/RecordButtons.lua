@@ -6,7 +6,7 @@ local Widgets = ns.Widgets
 local BUTTON_WIDTH = 110
 
 -- Buttons at the bottom right of a detail view: "Goal" marks the record as a
--- goal, "Map" shows its places and "Note" creates a note that is linked to it.
+-- goal, "Map" shows its places and "Note" opens a new note that is linked to it.
 function Widgets.CreateRecordButtons(panel, moduleID)
     local buttons = {}
     local target
@@ -26,13 +26,10 @@ function Widgets.CreateRecordButtons(panel, moduleID)
     end)
 
     local note = create(L["Add note"], function()
-        local noteID = ns.Services.Notes.Create({
+        ns.UI.Book:NewNote({
             title = title,
             link = ns.Services.Notes.LinkKey(moduleID, target),
         })
-        if noteID then
-            ns.UI.Book:Select("notes", noteID)
-        end
     end)
     local goal = create("", function()
         ns.Services.Goals.Toggle(moduleID, target)

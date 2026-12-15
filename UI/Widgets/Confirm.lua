@@ -151,3 +151,64 @@ function Widgets.ConfirmChoice(options)
 
     return frame
 end
+
+local unsavedDialog
+
+local function buildUnsavedDialog()
+    local Theme = ns.UI.Theme
+    local L = ns.L
+
+    local frame = Theme.CreatePanel(UIParent)
+    frame:SetSize(420, 120)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
+    frame:SetToplevel(true)
+    frame:EnableMouse(true)
+    frame:Hide()
+
+    local text = Theme.CreateText(frame, "GameFontHighlight", "")
+    text:SetPoint("TOPLEFT", 16, -18)
+    text:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    text:SetJustifyH("CENTER")
+    text:SetWordWrap(true)
+
+    local function answer(key)
+        local handlers = frame.handlers
+        frame.handlers = nil
+        frame:Hide()
+        if handlers and handlers[key] then
+            handlers[key]()
+        end
+    end
+
+    local function create(label, key)
+        local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        button:SetSize(120, 22)
+        button:SetText(label)
+        button:SetScript("OnClick", function()
+            answer(key)
+        end)
+        return button
+    end
+
+    local discard = create(L["Discard"], "onDiscard")
+    discard:SetPoint("BOTTOM", frame, "BOTTOM", 0, 14)
+    local save = create(L["Save"], "onSave")
+    save:SetPoint("RIGHT", discard, "LEFT", -6, 0)
+    local cancel = create(L["Cancel"], "onCancel")
+    cancel:SetPoint("LEFT", discard, "RIGHT", 6, 0)
+
+    frame.text = text
+    return frame
+end
+
+-- Asks what happens to unsaved input before it is left: `handlers.onSave`,
+-- `handlers.onDiscard` or `handlers.onCancel` runs. A new question replaces an
+-- open one without an answer.
+function Widgets.ConfirmUnsaved(text, handlers)
+    unsavedDialog = unsavedDialog or buildUnsavedDialog()
+    unsavedDialog.handlers = handlers
+    unsavedDialog.text:SetText(text)
+    unsavedDialog:Show()
+    return unsavedDialog
+end

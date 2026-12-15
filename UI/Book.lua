@@ -100,7 +100,17 @@ local function buildFrame()
         end
     end)
 
-    frame:HookScript("OnHide", markSeen)
+    frame:HookScript("OnHide", function()
+        markSeen()
+        -- Escape and the close button hide the window directly. Unsaved input
+        -- is asked about afterwards; cancel shows the window again.
+        local view = currentID and views[currentID]
+        if view and view.ConfirmLeave then
+            view:ConfirmLeave(nil, function()
+                Book:Resume()
+            end)
+        end
+    end)
 
     local header = Theme.CreateMutedText(frame, "")
     header:SetPoint("TOP", frame, "TOP", 0, -30)
@@ -174,11 +184,16 @@ function Book:IsOpen()
     return frame ~= nil and frame:IsShown()
 end
 
-local function flushCurrentView()
+-- Runs `proceed` once the open tab may be left for `moduleID`. A view with
+-- unsaved input asks first and may keep the user where they are.
+local function leaveFor(moduleID, proceed)
     local view = currentID and views[currentID]
-    if view and view.Flush then
-        view:Flush()
+    if moduleID == currentID or not (frame and frame:IsShown() and view and view.ConfirmLeave) then
+        proceed()
+        return
     end
+
+    view:ConfirmLeave(proceed)
 end
 
 -- The record the open tab shows. Views keep it under the name of their keys.
@@ -235,10 +250,6 @@ local function show(moduleID, target, newest)
         return
     end
 
-    if currentID and currentID ~= module.id then
-        flushCurrentView()
-    end
-
     currentID = module.id
 
     local host, view = moduleView(module)
@@ -277,7 +288,7 @@ end
 
 -- `target` is an optional record id the module's view reveals after opening.
 -- Without one, `newest` lists the latest entries first.
-function Book:Select(moduleID, target, newest)
+local function selectNow(moduleID, target, newest)
     remember(moduleID, target)
     markSeen()
     if target == nil then
@@ -291,13 +302,40 @@ function Book:Select(moduleID, target, newest)
     end
 end
 
+function Book:Select(moduleID, target, newest)
+    leaveFor(moduleID, function()
+        selectNow(moduleID, target, newest)
+    end)
+end
+
+-- Opens a new note in the notes tab; it is stored only when it is saved.
+-- `fields` may hold its title, link and place.
+function Book:NewNote(fields)
+    leaveFor("notes", function()
+        if not self:IsOpen() then
+            buildFrame()
+            frame:Show()
+            wipe(history)
+        end
+        selectNow("notes")
+        views.notes:NewNote(fields)
+    end)
+end
+
 -- Returns to the tab and entry that were open before the last change.
 function Book:Back()
-    local previous = table.remove(history)
-    if previous then
+    local previous = history[#history]
+    if not previous then
+        return
+    end
+
+    leaveFor(previous.moduleID, function()
+        if history[#history] == previous then
+            table.remove(history)
+        end
         markSeen()
         show(previous.moduleID, previous.target)
-    end
+    end)
 end
 
 function Book:Refresh()
@@ -318,10 +356,13 @@ function Book:Refresh()
 end
 
 function Book:Open(moduleID)
-    buildFrame()
-    frame:Show()
-    wipe(history)
-    show(moduleID or "dashboard", nil, false)
+    moduleID = moduleID or "dashboard"
+    leaveFor(moduleID, function()
+        buildFrame()
+        frame:Show()
+        wipe(history)
+        show(moduleID, nil, false)
+    end)
 end
 
 -- Shows the book again as it was left.
@@ -332,9 +373,8 @@ function Book:Resume()
     end
 end
 
+-- Unsaved input of the open tab is asked about when the window hides.
 function Book:Close()
-    flushCurrentView()
-
     if frame then
         frame:Hide()
     end
@@ -363,18 +403,17 @@ end)
 -- Commands that differ from the module id. The id itself keeps working.
 local COMMAND_ALIASES = { items = "compendium", resources = "gathering" }
 
--- Writes a note at the player's position. Without a text the new note opens.
+-- Writes a note at the player's position. Without a text a new note opens
+-- in the editor and is stored only when it is saved.
 local function quickNote(text)
     local Locations = ns.Services.Locations
     local spot = Locations.Here()
-    local noteID = ns.Services.Notes.Create({ title = text, spot = spot and Locations.Encode(spot) })
-    if not noteID then
+    if text == "" then
+        Book:NewNote({ spot = spot and Locations.Encode(spot) })
         return
     end
 
-    if text == "" then
-        Book:Open("notes")
-        Book:Select("notes", noteID)
+    if not ns.Services.Notes.Create({ title = text, spot = spot and Locations.Encode(spot) }) then
         return
     end
 

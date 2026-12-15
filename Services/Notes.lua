@@ -27,7 +27,8 @@ function Notes.Create(fields)
         tags = fields.tags or {},
         link = fields.link,
         spot = fields.spot,
-        created = now,
+        -- A note moved to the other data mode keeps the day it was written.
+        created = fields.created or now,
         updated = now,
     }
 
@@ -45,7 +46,7 @@ function Notes.Update(noteID, fields)
     local body = fields.body or note.body
     local tags = fields.tags or note.tags or {}
 
-    -- The editor flushes on every note or tab change; only edits count as updates.
+    -- Saving without an edit keeps the date of the last change.
     if title == note.title and body == note.body and table.concat(tags, ",") == table.concat(note.tags or {}, ",") then
         return true
     end

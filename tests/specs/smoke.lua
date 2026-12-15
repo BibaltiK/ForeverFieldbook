@@ -1247,6 +1247,30 @@ local function selected(key)
     end) ~= nil
 end
 
+-- The button with this text whose window and parents are all shown.
+local function visibleButton(text)
+    return mock.Find(UIParent, function(widget)
+        if widget.__kind ~= "Button" or widget:GetText() ~= text then
+            return false
+        end
+
+        local node = widget
+        while node do
+            if not node:IsShown() then
+                return false
+            end
+            node = rawget(node, "__parent")
+        end
+        return true
+    end)
+end
+
+local function clickVisible(text)
+    local button = visibleButton(text)
+    helpers.assertTrue(button ~= nil, "button " .. text)
+    button.__scripts.OnClick(button)
+end
+
 helpers.test("Overview rows reveal their entry in the matching tab", function()
     local function click(moduleID, target)
         local card = overview.recent[1]
@@ -1951,6 +1975,8 @@ helpers.test("Notes can be linked to a record and unlinked", function()
     local detail = ns.Modules.QuestsDetail.Build(host)
     detail:SetQuest(880)
     detail.buttons.note.__scripts.OnClick(detail.buttons.note)
+    helpers.assertEqual(#Notes.ForRecord("quests", 880), 0, "stored only when saved")
+    clickVisible("Speichern")
 
     local noteID = Notes.ForRecord("quests", 880)[1]
     helpers.assertEqual(Notes.Get(noteID).title, "Eberplage", "title of the record")
@@ -1965,6 +1991,8 @@ helpers.test("Notes can be linked to a record and unlinked", function()
     helpers.assertTrue(selected("quest:880"), "the link opens the record")
     editor.unlinkButton.__scripts.OnClick(editor.unlinkButton)
     helpers.assertFalse(editor.link:IsShown(), "unlinked")
+    helpers.assertEqual(#Notes.ForRecord("quests", 880), 1, "linked until saved")
+    editor:Save()
     helpers.assertEqual(#Notes.ForRecord("quests", 880), 0)
 
     Notes.Delete(noteID)
@@ -3499,41 +3527,107 @@ helpers.test("Shift-clicked links go into the focused note and are listed below 
     helpers.assertEqual(body:GetText(), "|Hitem:12345|h[Test Item]|h")
     helpers.assertTrue(editor.mentions.scroll:IsShown(), "mentions shown")
     helpers.assertEqual(editor.mentions.data[1].moduleID, "compendium", "opens the item")
+    helpers.assertEqual(ns.Services.Notes.Get(noteID).body, "", "not saved while typing")
+    helpers.assertTrue(editor:HasUnsavedChanges(), "unsaved changes")
+    editor.saveButton.__scripts.OnClick(editor.saveButton)
     helpers.assertTrue(ns.Services.Notes.Get(noteID).body:find("item:12345", 1, true) ~= nil, "saved")
+    helpers.assertFalse(editor:HasUnsavedChanges(), "nothing left to save")
 
     editor.placeButton.__scripts.OnClick(editor.placeButton)
     helpers.assertTrue(editor.place:IsShown(), "place of the note")
     helpers.assertEqual(editor.place.entry.value, "45.1, 67.2", "coordinates")
+    helpers.assertEqual(ns.Services.Notes.Get(noteID).spot, nil, "place stored only when saved")
+    editor:Save()
+    helpers.assertTrue(ns.Services.Notes.Get(noteID).spot ~= nil, "place saved")
     editor.removePlaceButton.__scripts.OnClick(editor.removePlaceButton)
     helpers.assertTrue(not editor.place:IsShown(), "place removed")
+    editor:Save()
+    helpers.assertEqual(ns.Services.Notes.Get(noteID).spot, nil, "removal saved")
 
     ns.Services.Notes.Delete(noteID)
     host:Hide()
     mock.RunTimers()
 end)
 
-helpers.test("The note editor saves a new note in the selected data mode", function()
+helpers.test("The note editor saves every note in its selected data mode", function()
+    local Notes = ns.Services.Notes
     helpers.assertEqual(ns.dataMode, "account", "start in account mode")
     local host = CreateFrame("Frame", nil, frame)
     local editor = ns.Modules.NotesEditor.Build(host)
-    editor:SetNote(nil)
-    helpers.assertTrue(editor.mode:IsEnabled(), "mode can be chosen for a new note")
+    helpers.assertFalse(editor.mode:IsEnabled(), "no note, no mode")
 
+    editor:NewNote({ title = "Nur für diesen Charakter" })
+    helpers.assertTrue(editor.mode:IsEnabled(), "mode can be chosen for a new note")
     mock.MenuItem(ns.L["Save note in"], "character").setSelected("character")
     helpers.assertEqual(editor:TargetMode(), "character", "character mode selected")
+    helpers.assertEqual(ns.dataMode, "account", "nothing changes before saving")
 
-    local noteID = editor:CreateNote({ title = "Nur für diesen Charakter" })
+    local noteID = editor:Save()
     helpers.assertTrue(noteID ~= nil, "note created")
     helpers.assertEqual(ns.dataMode, "character", "view follows the chosen mode")
     helpers.assertTrue(ns.characterDB.notes[noteID] ~= nil, "stored in the character data")
     helpers.assertTrue(ns.sharedDB.bundle.notes[noteID] == nil, "not in the account data")
+    ns.characterDB.notes[noteID].created = 5
 
-    editor:SetNote(noteID)
-    helpers.assertFalse(editor.mode:IsEnabled(), "mode fixed once the note exists")
+    helpers.assertTrue(editor.mode:IsEnabled(), "an existing note can change its mode")
+    mock.MenuItem(ns.L["Save note in"], "account").setSelected("account")
+    helpers.assertTrue(editor:HasUnsavedChanges(), "a new mode is a change")
+    local movedID = editor:Save()
+    helpers.assertEqual(ns.dataMode, "account", "view follows the note")
+    helpers.assertTrue(ns.characterDB.notes[noteID] == nil, "gone from the character data")
+    helpers.assertEqual(Notes.Get(movedID).title, "Nur für diesen Charakter", "moved to the account data")
+    helpers.assertEqual(Notes.Get(movedID).created, 5, "keeps the day it was written")
+    helpers.assertEqual(editor.noteID, movedID, "the moved note stays open")
+
     editor:SetNote(nil)
-    ns.Services.Notes.Delete(noteID)
-    ns.SetDataMode("account")
+    Notes.Delete(movedID)
     host:Hide()
+    mock.RunTimers()
+end)
+
+helpers.test("Leaving a note with unsaved changes asks to save, discard or cancel", function()
+    local Notes = ns.Services.Notes
+    local Book = ns.UI.Book
+    local noteID = Notes.Create({ title = "Vorher" })
+    Book:Open("notes")
+    Book:Select("notes", noteID)
+    local title = mock.Find(frame, function(widget)
+        return widget.__kind == "EditBox" and widget:GetText() == "Vorher"
+    end)
+    helpers.assertTrue(title ~= nil, "title field")
+
+    title:SetText("Nachher")
+    mock.RunTimers()
+    helpers.assertEqual(Notes.Get(noteID).title, "Vorher", "no saving in the background")
+
+    Book:Select("quests")
+    helpers.assertTrue(visibleButton("Verwerfen") ~= nil, "asked before leaving")
+    clickVisible("Abbrechen")
+    helpers.assertTrue(selected("note:" .. noteID), "cancel stays on the note")
+    helpers.assertEqual(title:GetText(), "Nachher", "and keeps the input")
+
+    Book:Select("quests")
+    clickVisible("Verwerfen")
+    helpers.assertEqual(Notes.Get(noteID).title, "Vorher", "discarded")
+    Book:Select("notes", noteID)
+    helpers.assertEqual(title:GetText(), "Vorher", "the stored text returns")
+
+    title:SetText("Gespeichert")
+    frame:Hide()
+    clickVisible("Speichern")
+    helpers.assertEqual(Notes.Get(noteID).title, "Gespeichert", "saved on closing")
+    helpers.assertFalse(frame:IsShown(), "the window stays closed")
+
+    Book:Open("notes")
+    Book:Select("notes", noteID)
+    title:SetText("Nochmal")
+    frame:Hide()
+    clickVisible("Abbrechen")
+    helpers.assertTrue(frame:IsShown(), "cancel opens the window again")
+    clickVisible("Speichern")
+    helpers.assertEqual(Notes.Get(noteID).title, "Nochmal", "save button")
+
+    Notes.Delete(noteID)
     mock.RunTimers()
 end)
 

@@ -158,7 +158,7 @@ ns.UI.Help.topics = {
                 { "Show on map", "Opens the world map with a pin for every recorded place of the record." },
                 {
                     "Add note",
-                    "Writes a new note linked to the record and opens it. The record lists its notes, and the note opens the record again.",
+                    "Opens a new note linked to the record; it is stored when you save it. The record lists its notes, and the note opens the record again.",
                 },
                 {
                     "Forget",
@@ -317,7 +317,7 @@ ns.UI.Help.topics = {
         sections = {
             {
                 title = "List",
-                { "New note", "Creates an empty note and opens it." },
+                { "New note", "Opens an empty note. It is stored when you save it." },
                 { "Filter", "Filters notes by tag and date." },
                 { "Group by", "Groups notes by their first tag or by the zone of their place." },
             },
@@ -325,11 +325,11 @@ ns.UI.Help.topics = {
                 title = "Editor",
                 {
                     "Title, tags and text",
-                    "Everything is saved while you type. Separate several tags with commas.",
+                    "Changes are kept only when you save them. Separate several tags with commas.",
                 },
                 {
                     "Save note in",
-                    "For a new note, chooses account mode (all characters) or character mode (this character only). The view switches to that mode.",
+                    "Chooses account mode (all characters) or character mode (this character only) for the note. Saving moves the note there, and the view switches to that mode.",
                 },
                 {
                     "Shift-click an item, quest or spell",
@@ -340,7 +340,10 @@ ns.UI.Help.topics = {
                 { "Remove", "Removes the place from the note." },
                 { "Click the linked record", "Opens the record the note was written for." },
                 { "Unlink", "Removes the link to that record." },
-                { "Save", "Saves at once. Usually not needed." },
+                {
+                    "Save",
+                    "Saves the note. Leaving a note with unsaved changes asks whether to save, discard or cancel them.",
+                },
                 { "Delete", "Deletes the note after asking." },
                 { "/ff note and a text", "Writes a note at your position without opening the window." },
             },
