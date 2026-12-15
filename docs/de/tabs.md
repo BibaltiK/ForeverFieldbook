@@ -211,9 +211,15 @@ du gescrollt hast.
 Rezepte werden erfasst, wenn du ein Rezept lernst oder ein Berufefenster öffnest: das
 Ergebnis, die Zutaten mit ihren Mengen und ob das Rezept gelernt ist. Es werden nur
 gelernte Rezepte und solche, deren Rezeptgegenstand im Gegenstände-Tab liegt,
-aufgelistet, nicht alles, was ein Beruf lehren kann. Rezeptdaten sind kontoweit, der
-Lernzustand ist pro Charakter. Der Gegenstände-Tab zeigt, welche Rezepte einen
-Gegenstand benötigen.
+aufgelistet, nicht alles, was ein Beruf lehren kann. Wie alle Einträge folgen Rezepte
+dem Datenmodus: Der Charaktermodus listet nur, was dieser Charakter erfasst hat. Der
+Lernzustand ist pro Charakter.
+
+Jedes Rezept nennt seine Quelle: **Lehrer**, wenn es beim Lehrer gelernt wurde, oder den
+Rezeptgegenstand mit seiner Herkunft (Händler, Beute, Quest). Die Detailansicht verlinkt
+den Rezeptgegenstand und die Händler, Kreaturen und Quests, von denen er stammt.
+„Unbekannte Quelle“ steht bei Rezepten, die vor der Erfassung gelernt wurden. Der
+Gegenstände-Tab zeigt, welche Rezepte einen Gegenstand benötigen.
 
 ![Rezepte](../../Artwork/Screen/Recipes.jpg)
 

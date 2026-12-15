@@ -35,12 +35,13 @@ local function recipeAddedAt(recipe, recipeID)
     return ns.Services.Recipes.AddedAt(recipe, recipeID)
 end
 
+-- What the character knows belongs to the character, not to the account scope.
 local function characterMeta(key)
     return {
         key = key,
         counted = false,
-        get = function()
-            return ns.characterDB and ns.characterDB.meta[key]
+        get = function(scope)
+            return scope.character and ns.characterDB and ns.characterDB.meta[key] or nil
         end,
     }
 end
@@ -109,13 +110,12 @@ DataSets.list = {
     {
         id = "recipes",
         title = "Recipes",
-        -- Recipes are kept once for the account; the character keeps which it knows.
-        shared = true,
+        -- Each scope keeps its recipes; the character also keeps which it knows.
         parts = {
             {
                 key = "recipes",
-                get = function()
-                    return ns.recipesDB and ns.recipesDB.recipes
+                get = function(scope)
+                    return scope.recipes and scope.recipes.recipes
                 end,
             },
             characterMeta("recipesKnown"),

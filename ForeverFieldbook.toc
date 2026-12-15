@@ -4,7 +4,7 @@
 ## Author: bibaltik
 ## Version: 0.5.2
 ## SavedVariables: ForeverFieldbookDB, ForeverFieldbookItemsDB, ForeverFieldbookSharedDB, ForeverFieldbookRecipesDB
-## SavedVariablesPerCharacter: ForeverFieldbookCharDB, ForeverFieldbookBestiaryDB, ForeverFieldbookCharItemsDB
+## SavedVariablesPerCharacter: ForeverFieldbookCharDB, ForeverFieldbookBestiaryDB, ForeverFieldbookCharItemsDB, ForeverFieldbookCharRecipesDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: ForeverFieldbook_OnAddonCompartmentClick
 ## X-Category: Interface Enhancements

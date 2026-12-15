@@ -45,14 +45,10 @@ local function createButton(parent, width, text, onClick)
     return button
 end
 
-local function otherModeLabel(set)
-    return not set.shared and L["Also in the other mode"] or nil
-end
-
 local function confirmReset(set)
     Widgets.ConfirmChoice({
         text = L['Delete all entries of "%s"?']:format(L[set.title]),
-        check = otherModeLabel(set),
+        check = L["Also in the other mode"],
         onAccept = function(both)
             Backup.Reset(set.id, both)
             print(L["Data has been reset."])
@@ -65,7 +61,7 @@ local function confirmPurge(set)
     Widgets.ConfirmChoice({
         text = L['Delete the entries of "%s" whose last activity lies more days back than:']:format(L[set.title]),
         days = DEFAULT_DAYS,
-        check = otherModeLabel(set),
+        check = L["Also in the other mode"],
         preview = function(days)
             if not days then
                 return L["Enter a number of days."]

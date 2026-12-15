@@ -122,14 +122,17 @@ function Inventory.ScanGuildBank()
     end
 end
 
--- Also fires after login, so bags and equipment are known without opening them.
-ns.On("BAG_UPDATE_DELAYED", Inventory, function()
+local function scanOwned()
     Inventory.ScanBags()
     Inventory.ScanEquipment()
     if bankOpen then
         Inventory.ScanBank()
     end
-end)
+end
+
+-- Also fires after login, so bags and equipment are known without opening them.
+ns.On("BAG_UPDATE_DELAYED", Inventory, scanOwned)
+ns.OnDataCleared(Inventory, scanOwned)
 
 ns.On("PLAYER_EQUIPMENT_CHANGED", Inventory, Inventory.ScanEquipment)
 

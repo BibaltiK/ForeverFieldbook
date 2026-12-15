@@ -30,8 +30,7 @@ local groupDefinitions = {
     { id = "origin", label = "Origin" },
 }
 
--- Origin groups in priority order: an item sold by a merchant is listed there
--- even when a mob also drops it. Quest items always form their own group.
+-- Origin groups in the priority order of Items.Origin.
 local ORIGIN_TITLES = {
     questitem = "Quest items",
     vendor = "Merchant",
@@ -52,20 +51,6 @@ local function definitionFor(list, id)
     end
 
     return list[1].id
-end
-
-local function originOf(itemID)
-    if QuestItems.Kind(itemID) == "item" then
-        return "questitem"
-    elseif #Items.Vendors(itemID) > 0 then
-        return "vendor"
-    elseif #Items.Quests(itemID) > 0 then
-        return "quest"
-    elseif #Items.Sources(itemID) > 0 then
-        return "loot"
-    end
-
-    return "other"
 end
 
 local function originItems()
@@ -102,7 +87,7 @@ function CompendiumBrowser.Build(parent)
             return ns.itemsDB and ns.itemsDB.items or {}
         end, qualityOf),
         Facets.Fixed("compendiumOrigins", L["Origin"], function(_, itemID)
-            return originOf(itemID)
+            return Items.Origin(itemID)
         end, originItems),
         Facets.Date("compendiumDate", dates.addedAt, dates.lastAt),
     }, function()
@@ -224,7 +209,7 @@ function CompendiumBrowser.Build(parent)
         if grouping == "quality" then
             return qualityOf(entry)
         elseif grouping == "origin" then
-            local key = originOf(itemID)
+            local key = Items.Origin(itemID)
             return key, L[ORIGIN_TITLES[key]], ORIGIN_ORDER[key]
         end
 

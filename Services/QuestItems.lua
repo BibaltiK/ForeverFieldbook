@@ -178,3 +178,4 @@ end
 
 ns.On("QUEST_PROGRESS", QuestItems, QuestItems.CaptureProgress)
 ns.On("QUEST_LOG_UPDATE", QuestItems, QuestItems.RequestScan)
+ns.OnDataCleared(QuestItems, QuestItems.RequestScan)

@@ -47,6 +47,7 @@ local function detailEntry(recipeID, recipe)
         outputID = recipe.o,
         reagents = recipe.r,
         known = ns.characterDB.meta.recipesKnown[recipeID] == true,
+        recipe = recipe,
     }
 end
 
@@ -204,7 +205,7 @@ function RecipesBrowser.Build(parent)
                     recipeID = recipeID,
                     entry = detailEntry(recipeID, recipe),
                     text = name,
-                    subtitle = profession,
+                    subtitle = ("%s · %s"):format(profession, ns.Services.Recipes.SourceText(recipe)),
                     icon = ns.Compat.ItemIcon(recipe.o) or Constants.icons.recipe,
                     value = isKnown and L["learned"] or L["seen"],
                     valueColor = isKnown and Theme.colors.positive or nil,

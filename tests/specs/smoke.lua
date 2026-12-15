@@ -603,6 +603,58 @@ helpers.test("Only learned recipes and those with a found recipe item are record
     recipes[9002], items[4401], items[4402], mock.itemClasses[4401] = nil, nil, nil, nil
 end)
 
+helpers.test("Character mode only uses recipe items of the character", function()
+    local accountItems = ns.accountItemsDB.items
+    accountItems[4401] = { n = "Rezept: Fundtrank", f = 0, s = 1 }
+    mock.itemClasses[4401] = Enum.ItemClass.Recipe
+    mock.Fire("TRADE_SKILL_SHOW")
+
+    helpers.assertTrue(ns.accountRecipesDB.recipes[9002] ~= nil, "account scope has the recipe item")
+    helpers.assertEqual(ns.characterRecipesDB.recipes[9002], nil, "character scope never saw it")
+    ns.SetDataMode("character")
+    helpers.assertEqual(ns.recipesDB, ns.characterRecipesDB, "character mode reads its own recipes")
+    helpers.assertEqual(ns.recipesDB.recipes[9002], nil, "no recipe from the account")
+    ns.SetDataMode("account")
+    helpers.assertEqual(ns.recipesDB, ns.accountRecipesDB, "account mode reads the account recipes")
+
+    ns.accountRecipesDB.recipes[9002], accountItems[4401], mock.itemClasses[4401] = nil, nil, nil
+    ns.DataChanged()
+end)
+
+helpers.test("Recipes name their source", function()
+    local Recipes = ns.Services.Recipes
+    mock.Fire("TRAINER_SHOW")
+    mock.Fire("NEW_RECIPE_LEARNED", 9001)
+    mock.Fire("TRAINER_CLOSED")
+    helpers.assertEqual(ns.accountRecipesDB.recipes[9001].t, true, "learned from a trainer")
+    helpers.assertEqual(ns.characterRecipesDB.recipes[9001].t, true, "in both scopes")
+    helpers.assertEqual(Recipes.SourceText(ns.recipesDB.recipes[9001]), "Lehrer")
+
+    local items = ns.itemsDB.items
+    items[4401] = { n = "Rezept: Fundtrank", f = 0, s = 1 }
+    mock.itemClasses[4401] = Enum.ItemClass.Recipe
+    ns.DataChanged()
+    local kind, itemID = Recipes.Source({ n = "Fundtrank" })
+    helpers.assertEqual(kind, "item", "recipe item in the compendium")
+    helpers.assertEqual(itemID, 4401)
+    helpers.assertEqual(Recipes.SourceText({ n = "Fundtrank" }), "Rezept-Gegenstand")
+    helpers.assertEqual(Recipes.SourceText({ n = "Fremdtrank" }), "Unbekannte Quelle")
+
+    items[4401], mock.itemClasses[4401] = nil, nil
+    ns.DataChanged()
+end)
+
+helpers.test("A new character recipe store keeps only the character's own recipes", function()
+    local character = { meta = { recipesKnown = { [1] = true } } }
+    local account = { recipes = { [1] = { n = "Eigen", s = 3 }, [2] = { n = "Fremd" } } }
+    local own = { recipes = {} }
+    ns.SeedCharacterRecipes(character, account, own)
+
+    helpers.assertEqual(own.recipes[1].n, "Eigen", "learned recipe copied")
+    helpers.assertTrue(own.recipes[1] ~= account.recipes[1], "a copy, not the account record")
+    helpers.assertEqual(own.recipes[2], nil, "recipe of another character stays out")
+end)
+
 helpers.test("Recipes stored from the whole catalogue are removed once", function()
     local old = { recipes = { [1] = { n = "Bekannt", p = "Falsch" }, [2] = { n = "Fremd", p = "Falsch" } } }
     ns.MigrateLegacyRecipes({ meta = { recipesKnown = { [1] = true } } }, old)
@@ -1329,7 +1381,13 @@ helpers.test("Detail rows open the linked entry in its tab", function()
     helpers.assertEqual(click(bestiary.links, "loot:99999").target, nil, "unrecorded item is no link")
 
     local recipes = ns.Modules.RecipesDetail.Build(frame)
-    recipes:SetEntry({ id = 9001, name = "Friedenstrank", outputID = 12345, reagents = "777:2" })
+    recipes:SetEntry({
+        id = 9001,
+        name = "Friedenstrank",
+        outputID = 12345,
+        reagents = "777:2",
+        recipe = ns.recipesDB.recipes[9001],
+    })
     local reagent = click(recipes.items, "reagent:777")
     helpers.assertEqual(reagent.value, "x2", "reagent amount")
     helpers.assertEqual(reagent.target, nil, "unrecorded reagent is no link")

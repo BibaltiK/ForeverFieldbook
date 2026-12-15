@@ -15,6 +15,10 @@ local changes = 0
 ns.DataChanged = function()
     changes = changes + 1
 end
+local clears = 0
+ns.DataCleared = function()
+    clears = clears + 1
+end
 ns.Services.Chronicle.MAX_EVENTS = 3
 ns.Services.Recipes.AddedAt = function(recipe, recipeID)
     return ns.characterDB.meta.recipesLearned[recipeID] or recipe.s
@@ -39,14 +43,20 @@ end
 
 -- Fresh account and character scopes with the account mode active.
 local function setUp()
-    local account = { bundle = bundle(), bestiary = { mobs = {}, npcs = {} }, items = { items = {} } }
-    local character =
-        { character = true, bundle = bundle(), bestiary = { mobs = {}, npcs = {} }, items = { items = {} } }
+    local account =
+        { bundle = bundle(), bestiary = { mobs = {}, npcs = {} }, items = { items = {} }, recipes = { recipes = {} } }
+    local character = {
+        character = true,
+        bundle = bundle(),
+        bestiary = { mobs = {}, npcs = {} },
+        items = { items = {} },
+        recipes = { recipes = {} },
+    }
     character.bundle.meta = { recipesKnown = {}, recipesLearned = {} }
     ns.accountScope, ns.characterScope = account, character
     ns.recordScopes = { account, character }
     ns.characterDB = character.bundle
-    ns.recipesDB = { recipes = {} }
+    ns.recipesDB = account.recipes
     ns.dataMode = "account"
     ns.charDB = account.bundle
     Backup.SetMode(nil)
@@ -243,28 +253,43 @@ helpers.test("Reset clears a set in the chosen scopes", function()
     character.bundle.tracked[5] = { added = 1 }
     helpers.assertEqual(Backup.Count("collection"), 2, "tracked and acquired")
 
+    local clearsBefore = clears
     helpers.assertTrue(Backup.Reset("collection", false))
     helpers.assertEqual(Backup.Count("collection"), 0)
+    helpers.assertEqual(clears, clearsBefore + 1, "the current state is read again")
     helpers.assertTrue(character.bundle.tracked[5] ~= nil, "other mode kept")
     Backup.Reset("collection", true)
     helpers.assertEqual(character.bundle.tracked[5], nil, "other mode on request")
 end)
 
 helpers.test("Recipes merge with the character's known recipes", function()
-    setUp()
-    ns.recipesDB.recipes[7] = { name = "Bread", s = 5 }
+    local account, character = setUp()
+    Backup.SetMode("character")
+    character.recipes.recipes[7] = { name = "Bread", s = 5 }
     ns.characterDB.meta.recipesKnown[7] = true
     ns.characterDB.meta.recipesLearned[7] = 6
     local inspected = Backup.Inspect(Backup.Export({ "recipes" }))
     helpers.assertEqual(inspected.counts.recipes, 1, "known recipes are not counted twice")
 
     Backup.Reset("recipes")
+    helpers.assertEqual(next(character.recipes.recipes), nil, "reset clears the character's recipes")
     helpers.assertEqual(next(ns.characterDB.meta.recipesKnown), nil, "reset clears known recipes")
     helpers.assertEqual(Backup.Import(inspected, { "recipes" }, "merge"), 1)
-    helpers.assertEqual(ns.recipesDB.recipes[7].name, "Bread")
+    helpers.assertEqual(character.recipes.recipes[7].name, "Bread")
+    helpers.assertEqual(account.recipes.recipes[7].name, "Bread", "imports write into both scopes")
     helpers.assertEqual(ns.characterDB.meta.recipesKnown[7], true)
     helpers.assertEqual(ns.characterDB.meta.recipesLearned[7], 6)
     helpers.assertTrue(changes > 0, "changes are announced")
+end)
+
+helpers.test("Recipes of the account mode leave the character's learned state alone", function()
+    local account = setUp()
+    account.recipes.recipes[7] = { name = "Bread", s = 5 }
+    ns.characterDB.meta.recipesKnown[7] = true
+
+    Backup.Reset("recipes", false)
+    helpers.assertEqual(next(account.recipes.recipes), nil, "account recipes cleared")
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[7], true, "learned state belongs to the character")
 end)
 
 helpers.test("Inspect explains unreadable text", function()

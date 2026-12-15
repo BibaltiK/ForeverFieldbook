@@ -5,6 +5,8 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Items = ns.Services.Items
 local LootCodec = ns.Services.LootCodec
+local Recipes = ns.Services.Recipes
+local LinkRows = ns.Widgets.LinkRows
 
 local RecipesDetail = {}
 ns.Modules.RecipesDetail = RecipesDetail
@@ -39,6 +41,35 @@ local function reagentRows(reagents)
 
         return left.itemID < right.itemID
     end)
+
+    return rows
+end
+
+-- The recipe item and where that item comes from: merchants, drops and quests.
+local function sourceRows(recipe)
+    local kind, itemID = Recipes.Source(recipe)
+    if kind ~= "item" then
+        return {}
+    end
+
+    local rows = { itemRow("source", itemID) }
+    local added = {}
+    local function addCreature(creatureID, value)
+        if not added[creatureID] then
+            added[creatureID] = true
+            rows[#rows + 1] = LinkRows.Creature(creatureID, value)
+        end
+    end
+
+    for _, offer in ipairs(Items.Vendors(itemID)) do
+        addCreature(offer.creatureID, L["Merchant"])
+    end
+    for _, creatureID in ipairs(Items.Sources(itemID)) do
+        addCreature(creatureID, L["Loot"])
+    end
+    for _, quest in ipairs(Items.Quests(itemID)) do
+        rows[#rows + 1] = LinkRows.Quest(quest.questID, L["Quest"])
+    end
 
     return rows
 end
@@ -97,14 +128,22 @@ function RecipesDetail.Build(parent)
         buttons:SetRecord(entry.id, displayName)
         name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
         status:SetText(
-            ("%s   %s"):format(entry.profession or L["Unknown profession"], entry.known and L["learned"] or L["seen"])
+            ("%s   %s   %s"):format(
+                entry.profession or L["Unknown profession"],
+                entry.known and L["learned"] or L["seen"],
+                Recipes.SourceText(entry.recipe)
+            )
         )
 
         body:SetText(ns.db and ns.db.options.showIDs and "ID: " .. entry.id or "")
 
         local groups = {}
+        local sources = sourceRows(entry.recipe)
+        if #sources > 0 then
+            groups[1] = { key = "source", title = L["Source"], rows = sources }
+        end
         if entry.outputID then
-            groups[1] = { key = "result", title = L["Result"], rows = { itemRow("result", entry.outputID) } }
+            groups[#groups + 1] = { key = "result", title = L["Result"], rows = { itemRow("result", entry.outputID) } }
         end
         local reagents = reagentRows(entry.reagents)
         if #reagents > 0 then

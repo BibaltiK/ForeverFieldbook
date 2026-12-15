@@ -286,6 +286,22 @@ function ns.MigrateLegacyRecipes(character, recipesDB)
     end
 end
 
+-- Up to version 0.5 the recipes existed once for the account. A character that
+-- gets its own recipe store keeps the ones it learned itself, so character mode
+-- shows nothing that only another character recorded.
+function ns.SeedCharacterRecipes(character, account, own)
+    for recipeID in pairs(character.meta.recipesKnown) do
+        local recipe = account.recipes[recipeID]
+        if recipe and not own.recipes[recipeID] then
+            local copy = {}
+            for key, value in pairs(recipe) do
+                copy[key] = value
+            end
+            own.recipes[recipeID] = copy
+        end
+    end
+end
+
 -- Adds the character to the dates of older records. Both scopes get the same
 -- timestamp when a record is made, so an account record with the date of this
 -- character's own record was made by this character. Other dates stay without one.
@@ -419,11 +435,13 @@ function ns.ApplyDataMode(mode)
         ns.charDB = ns.characterDB
         ns.bestiaryDB = ns.characterBestiaryDB
         ns.itemsDB = ns.characterItemsDB
+        ns.recipesDB = ns.characterRecipesDB
     else
         mode = "account"
         ns.charDB = ns.sharedDB.bundle
         ns.bestiaryDB = ns.sharedDB.bestiary
         ns.itemsDB = ns.accountItemsDB
+        ns.recipesDB = ns.accountRecipesDB
     end
 
     ns.dataMode = mode
@@ -502,25 +520,32 @@ ns.On("ADDON_LOADED", ns, function(_, loadedAddon)
     ns.sharedDB = loadTable("ForeverFieldbookSharedDB", sharedDefaults())
     local storedRecipes = _G.ForeverFieldbookRecipesDB
     local recipesVersion = type(storedRecipes) == "table" and storedRecipes.version or DB_VERSION
-    ns.recipesDB = loadTable("ForeverFieldbookRecipesDB", recipesDefaults())
+    ns.accountRecipesDB = loadTable("ForeverFieldbookRecipesDB", recipesDefaults())
     ns.characterDB = loadTable("ForeverFieldbookCharDB", characterDefaults())
     ns.characterBestiaryDB = loadTable("ForeverFieldbookBestiaryDB", bestiaryDefaults())
     ns.characterItemsDB = loadTable("ForeverFieldbookCharItemsDB", itemsDefaults())
+    local newCharacterRecipes = type(_G.ForeverFieldbookCharRecipesDB) ~= "table"
+    ns.characterRecipesDB = loadTable("ForeverFieldbookCharRecipesDB", recipesDefaults())
 
     ns.MigrateLegacyBestiary(ns.characterDB, ns.characterBestiaryDB)
     if recipesVersion < 5 then
-        ns.MigrateLegacyRecipes(ns.characterDB, ns.recipesDB)
+        ns.MigrateLegacyRecipes(ns.characterDB, ns.accountRecipesDB)
+    end
+    if newCharacterRecipes then
+        ns.SeedCharacterRecipes(ns.characterDB, ns.accountRecipesDB, ns.characterRecipesDB)
     end
     ns.accountScope = {
         bundle = ns.sharedDB.bundle,
         bestiary = ns.sharedDB.bestiary,
         items = ns.accountItemsDB,
+        recipes = ns.accountRecipesDB,
     }
     ns.characterScope = {
         character = true,
         bundle = ns.characterDB,
         bestiary = ns.characterBestiaryDB,
         items = ns.characterItemsDB,
+        recipes = ns.characterRecipesDB,
     }
     -- Every observation is written to both scopes. The data mode only decides
     -- which scope the views read, so switching never loses or hides records.

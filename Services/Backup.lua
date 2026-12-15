@@ -32,8 +32,8 @@ local function otherScope()
 end
 
 -- The scopes a reset or purge changes: the active one, and the other on request.
-local function changedScopes(set, both)
-    if both and not set.shared then
+local function changedScopes(both)
+    if both then
         return { activeScope(), otherScope() }
     end
 
@@ -41,7 +41,7 @@ local function changedScopes(set, both)
 end
 
 local function importScopes(set)
-    if set.shared or set.activeOnly then
+    if set.activeOnly then
         return { activeScope() }
     end
 
@@ -268,6 +268,7 @@ end
 -- scope.
 function Backup.Import(inspected, ids, mode)
     local added = 0
+    local cleared = false
     for _, id in ipairs(ids) do
         local set = DataSets.Get(id)
         local data = set and inspected.sets[id]
@@ -275,6 +276,7 @@ function Backup.Import(inspected, ids, mode)
             for scopeIndex, scope in ipairs(importScopes(set)) do
                 if mode == "replace" then
                     clear(set, scope)
+                    cleared = true
                 end
 
                 local count = 0
@@ -301,6 +303,9 @@ function Backup.Import(inspected, ids, mode)
         end
     end
 
+    if cleared then
+        ns.DataCleared()
+    end
     ns.DataChanged()
     return added
 end
@@ -312,10 +317,11 @@ function Backup.Reset(id, both)
         return false
     end
 
-    for _, scope in ipairs(changedScopes(set, both)) do
+    for _, scope in ipairs(changedScopes(both)) do
         clear(set, scope)
     end
 
+    ns.DataCleared()
     ns.DataChanged()
     return true
 end
@@ -359,7 +365,7 @@ function Backup.Purge(id, days, both, dryRun)
 
     local before = ns.Util.StartOfDay(time(), -days)
     local removed = 0
-    for scopeIndex, scope in ipairs(changedScopes(set, both and not dryRun)) do
+    for scopeIndex, scope in ipairs(changedScopes(both and not dryRun)) do
         for _, part in ipairs(set.parts) do
             local target = part.get(scope)
             if target and part.counted ~= false then
@@ -372,6 +378,7 @@ function Backup.Purge(id, days, both, dryRun)
     end
 
     if removed > 0 and not dryRun then
+        ns.DataCleared()
         ns.DataChanged()
     end
 
@@ -389,6 +396,7 @@ function Backup.ResetAll()
     ns.ResetBestiaryData()
     ns.ResetItemsData()
     ns.ResetRecipesData()
+    ns.DataCleared()
     ns.DataChanged()
     return true
 end

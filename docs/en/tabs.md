@@ -195,8 +195,13 @@ installed, a **Read aloud** button starts narration at the page you scrolled to.
 Recipes are recorded when you learn a recipe or open a profession window: the result
 item, the reagents with their amounts and whether the recipe is learned. Only learned
 recipes and those whose recipe item is in the items tab are listed, not everything a
-profession can teach. Recipe data is account-wide; the learned state is per character.
-The items tab shows which recipes need an item.
+profession can teach. Like every record, recipes follow the data mode: character mode
+lists only what this character recorded. The learned state is per character.
+
+Every recipe names its source: **Trainer** when it was learned at a trainer, or the
+recipe item with its origin (merchant, loot, quest). The detail view links the recipe
+item and the merchants, creatures and quests it comes from. "Unknown source" marks a
+recipe learned before it was recorded. The items tab shows which recipes need an item.
 
 ![Recipes](../../Artwork/Screen/Recipes.jpg)
 

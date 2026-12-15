@@ -65,10 +65,11 @@ The addon uses these SavedVariables:
 | `ForeverFieldbookDB` | Account | Window position and size, filters and options. |
 | `ForeverFieldbookItemsDB` | Account | Item entries with names, quality, total finds, quest links and gather spots. |
 | `ForeverFieldbookSharedDB` | Account | Account notes, quests, gathering, encounters and chronicle (`bundle`), plus the account bestiary (`bestiary`). |
-| `ForeverFieldbookRecipesDB` | Account | Recipe data; learned state remains per character. |
+| `ForeverFieldbookRecipesDB` | Account | Account recipes, used in account mode. |
 | `ForeverFieldbookCharDB` | Character | Notes, tracked items, opened writings, chronicle events, quests, gathering, encounters. |
 | `ForeverFieldbookBestiaryDB` | Character | Mob and NPC records, loot, money, abilities, services, sightings and spots. |
 | `ForeverFieldbookCharItemsDB` | Character | Character-specific item data. |
+| `ForeverFieldbookCharRecipesDB` | Character | Character recipes, used in character mode. |
 
 All databases carry a schema `version`. Migrations live exclusively in
 `Core/Database.lua`: version 2 moved the former character bestiary into

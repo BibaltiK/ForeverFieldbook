@@ -4,6 +4,7 @@ local frame = CreateFrame("Frame")
 local handlers = {}
 local debounces = {}
 local changeCallbacks = {}
+local clearCallbacks = {}
 
 local function dispatch(event, ...)
     local list = handlers[event]
@@ -77,6 +78,22 @@ function ns.DataChanged()
     ns.Util.ForgetSorts()
     for index = 1, #changeCallbacks do
         local entry = changeCallbacks[index]
+        if entry then
+            entry.fn()
+        end
+    end
+end
+
+-- Records were deleted (reset, purge, replacing import). Services that only read
+-- the player's current state on events, such as bags or the quest log, read it
+-- again here instead of waiting for the next event or a reload.
+function ns.OnDataCleared(owner, fn)
+    clearCallbacks[#clearCallbacks + 1] = { owner = owner, fn = fn }
+end
+
+function ns.DataCleared()
+    for index = 1, #clearCallbacks do
+        local entry = clearCallbacks[index]
         if entry then
             entry.fn()
         end

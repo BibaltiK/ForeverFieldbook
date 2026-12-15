@@ -10,8 +10,23 @@
   when filters hide every entry.
 - The hint "The Fieldbook can be opened with /ff." under the settings buttons was
   removed to make room; the button's tooltip still names `/ff`.
+- Overview tiles: the "+N today" count no longer overlaps the total on narrow tiles;
+  it starts after the total and is shortened when space runs out.
+- Character mode no longer reads any account data. Recipes get a store per character
+  (`ForeverFieldbookCharRecipesDB`); on the first load it takes over only the recipes
+  this character learned. Recipe items of other characters no longer add "seen"
+  recipes, and finding a duel partner by name uses only the active mode's encounters.
+  Resetting recipes in account mode keeps the character's learned state.
+- Recipes name their source: **Trainer** for recipes learned at a trainer, otherwise the
+  recipe item with its origin (merchant, loot, quest) or "Unknown source". The list
+  shows it below the name; the detail view adds a **Source** group with the recipe item
+  and the merchants, creatures and quests it comes from.
+- Resetting, thinning out or replacing data by import now reads bags, equipment, an
+  open bank and the quest log again right away, instead of only after the next bag
+  or quest event or a `/reload`.
 - Help, the interface and options documentation and the tests describe the new zone
-  filter default.
+  filter default; the data and tab documentation and the tests cover the recipe store
+  per character and the recipe sources.
 
 ## v1.60.1-0.5.2
 

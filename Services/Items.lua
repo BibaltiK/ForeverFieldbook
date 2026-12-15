@@ -284,6 +284,22 @@ function Items.Quests(itemID)
     return questIndex[itemID] or EMPTY
 end
 
+-- Where the item comes from, in priority order: an item sold by a merchant is
+-- "vendor" even when a mob also drops it. Quest items are always "questitem".
+function Items.Origin(itemID)
+    if ns.Services.QuestItems.Kind(itemID) == "item" then
+        return "questitem"
+    elseif #Items.Vendors(itemID) > 0 then
+        return "vendor"
+    elseif #Items.Quests(itemID) > 0 then
+        return "quest"
+    elseif #Items.Sources(itemID) > 0 then
+        return "loot"
+    end
+
+    return "other"
+end
+
 local function buildNeededIndex()
     local index = {}
     for itemID, item in pairs(store() or EMPTY) do

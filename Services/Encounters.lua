@@ -372,7 +372,7 @@ local function findByName(key)
         return player
     end
 
-    for guid, entry in pairs(ns.accountScope.bundle.encounters) do
+    for guid, entry in pairs(ns.charDB.encounters) do
         if nameKey(entry.name) == key then
             return { guid = guid, name = entry.name }
         end

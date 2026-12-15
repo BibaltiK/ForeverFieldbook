@@ -323,7 +323,11 @@ local function createTile(parent, definition)
     label:SetWordWrap(false)
 
     local added = Theme.CreateText(button, "GameFontHighlightSmall", "", "overview")
-    added:SetPoint("RIGHT", -8, 9)
+    -- Starts after the total so a narrow tile shortens this text instead of overlapping it.
+    added:SetPoint("LEFT", total, "RIGHT", 6, 0)
+    added:SetPoint("RIGHT", button, "RIGHT", -8, 9)
+    added:SetJustifyH("RIGHT")
+    added:SetWordWrap(false)
     added:SetTextColor(positive[1], positive[2], positive[3])
 
     -- The goals tile counts open goals and names the newest one with its progress.

@@ -69,10 +69,11 @@ Das Addon verwendet diese SavedVariables:
 | `ForeverFieldbookDB` | Konto | Fensterposition und -größe, Filter und Optionen. |
 | `ForeverFieldbookItemsDB` | Konto | Gegenstandseinträge mit Namen, Qualität, Fundzahl, Questverknüpfungen und Fundorten. |
 | `ForeverFieldbookSharedDB` | Konto | Account-Notizen, Quests, Rohstoffe, Begegnungen und Chronik (`bundle`) sowie Konto-Bestiarium (`bestiary`). |
-| `ForeverFieldbookRecipesDB` | Konto | Rezeptdaten; der Lernzustand bleibt pro Charakter. |
+| `ForeverFieldbookRecipesDB` | Konto | Konto-Rezepte, im Account-Modus verwendet. |
 | `ForeverFieldbookCharDB` | Charakter | Notizen, verfolgte Gegenstände, gelesene Schriftstücke, Chronikereignisse, Quests, Rohstoffe, Begegnungen. |
 | `ForeverFieldbookBestiaryDB` | Charakter | Mob- und NPC-Einträge, Beute, Geld, Fähigkeiten, Dienste, Sichtungen und Orte. |
 | `ForeverFieldbookCharItemsDB` | Charakter | Charakterbezogene Gegenstandsdaten. |
+| `ForeverFieldbookCharRecipesDB` | Charakter | Charakter-Rezepte, im Charaktermodus verwendet. |
 
 Alle Datenbanken haben ein Schema-`version`. Migrationen liegen ausschließlich in
 `Core/Database.lua`: Version 2 verschob das frühere Charakter-Bestiarium nach

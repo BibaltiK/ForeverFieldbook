@@ -1,16 +1,31 @@
 local _, ns = ...
 
 -- Recipes are recorded when the player opens a profession window or learns one.
--- The client lists every recipe of the profession there, so only learned ones
--- and those whose recipe item is in the compendium are kept. The reagents and
--- the result come from the recipe schematic; the learned state is kept per
--- character.
+-- The client lists every recipe of the profession there, so each scope keeps
+-- only learned ones and those whose recipe item is in its own compendium. The
+-- reagents and the result come from the recipe schematic; the learned state is
+-- kept per character. Entry keys: n = name, p = profession, o = result item,
+-- r = reagents, s = when it was recorded, t = learned from a trainer.
 local Recipes = ns.Services.Recipes
 local LootCodec = ns.Services.LootCodec
 local Compat = ns.Compat
 local Colors = ns.ChatColors
 
 local MAX_RECIPES = 2000
+local EMPTY = {}
+
+-- What a recipe item says about where it comes from, by Items.Origin.
+local ITEM_SOURCES = {
+    vendor = "Recipe from a merchant",
+    loot = "Recipe from loot",
+    quest = "Recipe from a quest",
+    questitem = "Recipe item",
+    other = "Recipe item",
+}
+
+local trainerOpen = false
+-- Recipe items of the active scope by the name of their recipe; derived.
+local activeRecipeItems
 
 -- The profession of the window still names the previously opened one while the
 -- window opens, so it is looked up for each recipe.
@@ -28,20 +43,19 @@ local function professionName(recipeID)
     return name
 end
 
--- Names of the recipes taught by the recipe items in the compendium. Those
--- items are named "<kind>: <recipe>", e.g. "Recipe: Smoked Sagefish".
-local function foundRecipeNames()
-    local names = {}
-    for itemID, item in pairs(ns.accountItemsDB.items) do
+-- The recipe items of `items` by the name of the recipe they teach. Those items
+-- are named "<kind>: <recipe>", e.g. "Recipe: Smoked Sagefish". The lowest item
+-- id wins, so the result does not depend on pairs().
+local function recipeItems(items)
+    local found = {}
+    for itemID, item in pairs(items) do
         local name = item.n and item.n:match("^[^:]+:%s*(.+)$")
-        if name then
-            if ns.Compat.ItemClass(itemID) == Enum.ItemClass.Recipe then
-                names[name] = true
-            end
+        if name and (not found[name] or itemID < found[name]) and Compat.ItemClass(itemID) == Enum.ItemClass.Recipe then
+            found[name] = itemID
         end
     end
 
-    return names
+    return found
 end
 
 -- Retail recipes also have slots for optional and finishing reagents.
@@ -88,21 +102,30 @@ function Recipes.Count()
     return count
 end
 
--- Stores the recipe when it has a result item. Returns whether it was stored.
-local function record(recipeID, info)
+-- The fields every scope stores for the recipe, or nil without a result item.
+local function readRecipe(recipeID, info)
     local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeID, false)
     if type(schematic) ~= "table" or not schematic.outputItemID then
-        return false
+        return nil
     end
 
-    local recipes = ns.recipesDB.recipes
-    local entry = recipes[recipeID] or { s = time() }
-    entry.n = recipeName(info, schematic)
-    entry.p = professionName(recipeID) or entry.p
-    entry.o = schematic.outputItemID
-    entry.r = reagentsText(schematic)
+    return {
+        n = recipeName(info, schematic),
+        p = professionName(recipeID),
+        o = schematic.outputItemID,
+        r = reagentsText(schematic),
+    }
+end
+
+local function store(scope, recipeID, read, now)
+    local recipes = scope.recipes.recipes
+    local entry = recipes[recipeID] or { s = now }
+    entry.n = read.n
+    entry.p = read.p or entry.p
+    entry.o = read.o
+    entry.r = read.r
     recipes[recipeID] = entry
-    return true
+    return entry
 end
 
 function Recipes.Capture()
@@ -126,9 +149,13 @@ function Recipes.Capture()
         return
     end
 
-    local recipes = ns.recipesDB.recipes
+    local scopes = ns.recordScopes
     local known = ns.characterDB.meta.recipesKnown
-    local found = foundRecipeNames()
+    local found = {}
+    for index, scope in ipairs(scopes) do
+        found[index] = recipeItems(scope.items.items)
+    end
+    local now = time()
     local captured = 0
 
     for index = 1, math.min(#recipeIDs, MAX_RECIPES) do
@@ -136,9 +163,18 @@ function Recipes.Capture()
         local info = C_TradeSkillUI.GetRecipeInfo(recipeID)
         if type(info) == "table" then
             local learned = info.learned == true
-            -- A recorded recipe is refreshed even if only another character knows it.
-            local wanted = learned or recipes[recipeID] or (not Compat.IsSecret(info.name) and found[info.name or ""])
-            if wanted and record(recipeID, info) then
+            local name = not Compat.IsSecret(info.name) and info.name or ""
+            local read
+            for scopeIndex, scope in ipairs(scopes) do
+                -- A recorded recipe is refreshed even if only another character knows it.
+                if learned or scope.recipes.recipes[recipeID] or found[scopeIndex][name] then
+                    read = read or readRecipe(recipeID, info)
+                    if read then
+                        store(scope, recipeID, read, now)
+                    end
+                end
+            end
+            if read then
                 if learned then
                     known[recipeID] = true
                 end
@@ -158,6 +194,46 @@ function Recipes.AddedAt(recipe, recipeID)
     return ns.characterDB.meta.recipesLearned[recipeID] or recipe.s
 end
 
+-- The recipe item that teaches the recipe, as recorded in the active mode.
+function Recipes.SourceItem(recipe)
+    if not recipe.n then
+        return nil
+    end
+
+    if not activeRecipeItems then
+        activeRecipeItems = recipeItems(ns.itemsDB and ns.itemsDB.items or EMPTY)
+    end
+
+    return activeRecipeItems[recipe.n]
+end
+
+-- "trainer", "item" with the recipe item, or nil when the source is unknown, for
+-- example for a recipe learned before the recording.
+function Recipes.Source(recipe)
+    if recipe.t then
+        return "trainer"
+    end
+
+    local itemID = Recipes.SourceItem(recipe)
+    if itemID then
+        return "item", itemID
+    end
+
+    return nil
+end
+
+-- Short text of the source, e.g. "Trainer" or "Recipe from a merchant".
+function Recipes.SourceText(recipe)
+    local kind, itemID = Recipes.Source(recipe)
+    if kind == "trainer" then
+        return ns.L["Trainer"]
+    elseif kind == "item" then
+        return ns.L[ITEM_SOURCES[ns.Services.Items.Origin(itemID)]]
+    end
+
+    return ns.L["Unknown source"]
+end
+
 function Recipes.Newest(limit)
     return ns.Util.CollectTop({}, ns.recipesDB and ns.recipesDB.recipes, limit, Recipes.AddedAt)
 end
@@ -167,11 +243,32 @@ ns.On("NEW_RECIPE_LEARNED", Recipes, function(_, recipeID)
         return
     end
 
+    local now = time()
     local meta = ns.characterDB.meta
     meta.recipesKnown[recipeID] = true
-    meta.recipesLearned[recipeID] = time()
-    record(recipeID, C_TradeSkillUI.GetRecipeInfo(recipeID))
+    meta.recipesLearned[recipeID] = now
+    local read = readRecipe(recipeID, C_TradeSkillUI.GetRecipeInfo(recipeID))
+    if read then
+        for _, scope in ipairs(ns.recordScopes) do
+            local entry = store(scope, recipeID, read, now)
+            if trainerOpen then
+                entry.t = true
+            end
+        end
+    end
     ns.DataChanged()
+end)
+
+ns.On("TRAINER_SHOW", Recipes, function()
+    trainerOpen = true
+end)
+
+ns.On("TRAINER_CLOSED", Recipes, function()
+    trainerOpen = false
+end)
+
+ns.OnDataChanged(Recipes, function()
+    activeRecipeItems = nil
 end)
 
 ns.On("TRADE_SKILL_SHOW", Recipes, function()
