@@ -243,7 +243,8 @@ Encounters are players you interacted with; simply seeing someone does not count
   and buffs count each time.
 - Buffs are helpful auras of at least 60 seconds that you gave or received. The same
   spell between the same players counts once in ten minutes, and refreshing a running
-  buff does not count.
+  buff does not count. Buffs from players who only pass by count as well, even
+  if you never targeted them.
 - Auras and chat that the client hides, such as during combat in instances, are
   missing.
 

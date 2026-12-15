@@ -2704,6 +2704,24 @@ helpers.test("Encounters count interactions with other players", function()
     end
     helpers.assertEqual(Encounters.Count(Encounters.Get(berta.guid)), 9, "total")
 
+    -- A passing player has no unit token, only the caster GUID of the aura.
+    local function passingBuff(instanceID, caster)
+        mock.auraCasters[instanceID] = caster
+        mock.Fire("UNIT_AURA", "player", {
+            isFullUpdate = false,
+            addedAuras = { { spellId = 1243, duration = 1800, isHelpful = true, auraInstanceID = instanceID } },
+        })
+    end
+    players.cached = { guid = carl.guid, name = carl.name }
+    passingBuff(71, carl.guid)
+    passingBuff(72, carl.guid)
+    passingBuff(73, pet.guid)
+    passingBuff(74, me)
+    players.cached = nil
+    helpers.assertEqual(count(carl.guid, "buffIn"), 1, "buff from a passing player")
+    helpers.assertEqual(Encounters.Get(carl.guid).buffsIn, "1243:1", "spell of the passing player")
+    helpers.assertEqual(Encounters.Get(pet.guid), nil, "buffs of creatures do not count")
+
     -- Views
     local host = CreateFrame("Frame", nil, frame)
     local view = ns.Modules.EncountersBrowser.Build(host)

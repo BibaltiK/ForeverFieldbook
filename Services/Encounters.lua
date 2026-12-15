@@ -435,8 +435,7 @@ end
 -- report the same aura under several tokens.
 local countedBuffs = {}
 
-local function recordBuff(count, unit, spellID)
-    local player = Compat.PlayerUnit(unit)
+local function recordBuff(count, player, spellID)
     if not player then
         return
     end
@@ -451,6 +450,16 @@ local function recordBuff(count, unit, spellID)
     Encounters.Record(count, player, spellID)
 end
 
+-- Players passing by often have no unit token, so the caster is then known only
+-- by the GUID of the aura.
+local function buffGiver(aura, source)
+    if source == "player" then
+        return nil
+    end
+
+    return source and Compat.PlayerUnit(source) or Compat.PlayerByGUID(Compat.AuraCaster("player", aura))
+end
+
 -- Fires very often, so it leaves early and creates nothing until a buff counts.
 ns.On("UNIT_AURA", Encounters, function(_, unit, updateInfo)
     if not ns.IsRecording("encounters") then
@@ -463,12 +472,13 @@ ns.On("UNIT_AURA", Encounters, function(_, unit, updateInfo)
     end
 
     for index = 1, #auras do
-        local spellID, duration, source = Compat.HelpfulAura(auras[index])
+        local aura = auras[index]
+        local spellID, duration, source = Compat.HelpfulAura(aura)
         if spellID and duration >= MIN_BUFF_DURATION then
             if unit == "player" then
-                recordBuff("buffIn", source, spellID)
+                recordBuff("buffIn", buffGiver(aura, source), spellID)
             elseif source == "player" then
-                recordBuff("buffOut", unit, spellID)
+                recordBuff("buffOut", Compat.PlayerUnit(unit), spellID)
             end
         end
     end

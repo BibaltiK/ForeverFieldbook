@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Encounters: buffs from players who only pass by now count. Their caster is read
+  from the aura itself, so it no longer needs to be your target, mouseover, group
+  member or nameplate.
 - Bestiary detail: **Forget** no longer overlaps **Set goal**. It stays in the bottom
   row while the window is wide enough and moves to a row above the record buttons
   when it is not.

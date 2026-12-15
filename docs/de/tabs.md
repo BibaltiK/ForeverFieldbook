@@ -263,7 +263,8 @@ nicht.
   Emotes und Stärkungen zählen jeweils.
 - Stärkungen sind hilfreiche Auren von mindestens 60 Sekunden, die du gegeben oder
   erhalten hast. Derselbe Zauber zwischen denselben Spielern zählt einmal in zehn
-  Minuten, und das Auffrischen einer laufenden Stärkung zählt nicht.
+  Minuten, und das Auffrischen einer laufenden Stärkung zählt nicht. Stärkungen von
+  Spielern, die nur vorbeilaufen, zählen auch, selbst wenn du sie nie im Ziel hattest.
 - Auren und Chat, die der Client verbirgt, etwa im Kampf in Instanzen, fehlen.
 
 Gespeichert werden nur die Namen in deinen SavedVariables; Flüster- und Emote-Texte

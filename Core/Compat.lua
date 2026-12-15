@@ -234,18 +234,19 @@ function Compat.AddedAuras(updateInfo)
     return readable(updateInfo.addedAuras)
 end
 
--- Returns spell id, duration and source unit of a readable helpful aura.
+-- Returns spell id, duration and source unit of a readable helpful aura. The
+-- source unit is nil when the caster has no unit token, such as a passing player.
 function Compat.HelpfulAura(aura)
     if Compat.IsSecret(aura) or Compat.Boolean(aura.isHelpful) ~= true then
         return nil
     end
 
-    local spellID, duration, source = readable(aura.spellId), readable(aura.duration), readable(aura.sourceUnit)
-    if not spellID or not duration or not source then
+    local spellID, duration = readable(aura.spellId), readable(aura.duration)
+    if not spellID or not duration then
         return nil
     end
 
-    return spellID, duration, source
+    return spellID, duration, readable(aura.sourceUnit)
 end
 
 -- False while the client hides auras, which is mainly during combat.
