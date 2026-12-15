@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.60.1-0.5.0
+## v1.60.1-0.5.0 - v1.60.1-0.5.1
 
 - A **?** button in the title bar, beside the close button, opens the in-game help. A
   topic list leads to a help page for every tab and for the window, lists and filters,
@@ -117,6 +117,9 @@
   builds the addon zip, which appears as a GitHub Release and on CurseForge, with the
   changelog section of that version as release notes. Alpha and beta tags become alpha
   and beta files. The tests and a formatting check also run on every push.
+- Fixed the quests that reward an item, and the items a quest asks for, being listed in
+  an order that could change between sessions and clients; they are now sorted by id,
+  so a goal also always names the same quest.
 
 ## v1.60.1-0.4.0
 

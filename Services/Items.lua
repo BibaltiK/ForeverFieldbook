@@ -241,6 +241,15 @@ function Items.Vendors(itemID)
     return vendorIndex[itemID] or EMPTY
 end
 
+-- Index lists are sorted so their order does not depend on pairs().
+local function byQuestID(left, right)
+    return left.questID < right.questID
+end
+
+local function byItemID(left, right)
+    return left.itemID < right.itemID
+end
+
 local function buildQuestIndex()
     local index = {}
     local quests = ns.charDB and ns.charDB.quests
@@ -257,6 +266,10 @@ local function buildQuestIndex()
             end
             list[#list + 1] = { questID = questID, count = count }
         end
+    end
+
+    for _, list in pairs(index) do
+        table.sort(list, byQuestID)
     end
 
     return index
@@ -282,6 +295,10 @@ local function buildNeededIndex()
             end
             list[#list + 1] = { itemID = itemID, count = count }
         end
+    end
+
+    for _, list in pairs(index) do
+        table.sort(list, byItemID)
     end
 
     return index
