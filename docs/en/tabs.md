@@ -29,7 +29,7 @@ Reaching a goal is announced in chat. **Remove reached goals** clears them. Goal
 belong to the active [data mode](getting-started.md#account-mode-and-character-mode)
 and appear as their own data set on the [Data](data.md) page.
 
-![Goals](../../Artwork/Screen/Goals.jpg)
+![Goals](../../Artwork/Screen/02_Goals.png)
 
 ## Search
 
@@ -38,7 +38,7 @@ places, players, writings and collection entries in one list, grouped by tab. Th
 [search prefixes](interface.md#search-prefixes) such as `mob:` or `zone:` also work
 without further text.
 
-![Search](../../Artwork/Screen/Search.jpg)
+![Search](../../Artwork/Screen/03_Search.png)
 
 ## Notes
 
@@ -63,8 +63,7 @@ note with that text at your current position; `/ff note` on its own opens a new 
 Notes with a place are shown as [map pins](interface.md#places-and-the-world-map) when
 that option is on.
 
-![Notes](../../Artwork/Screen/Notes.jpg)
-![Note editor with a link](../../Artwork/Screen/Notes_Editor.jpg)
+![Notes](../../Artwork/Screen/13_Notes.png)
 
 ## Collection
 
@@ -74,7 +73,7 @@ stored in SavedVariables, so it always matches the client's current state. Track
 items are written to the [data mode](getting-started.md#account-mode-and-character-mode)
 that is active when you add them.
 
-![Collection](../../Artwork/Screen/Collection.jpg)
+![Collection](../../Artwork/Screen/11_Collection.png)
 
 ## Bestiary
 
@@ -89,7 +88,7 @@ Merchant NPCs record their merchant type — the dominant item class of their st
 and their stock with sell prices. Limited items are highlighted with the remaining
 amount, and the **Merchants** filter groups merchants by type.
 
-![Bestiary](../../Artwork/Screen/Bestiary.jpg)
+![Bestiary](../../Artwork/Screen/04_Bestiary.png)
 
 ### Services and rare creatures
 
@@ -105,8 +104,6 @@ often it appears. The bestiary can be sorted by last sighting, and the overview 
 the rare creatures of a place. Seeing a rare creature is reported in chat with a
 warning sound, at most once every ten minutes per creature; **Report rare creatures**
 turns this off.
-
-![NPC services in the bestiary](../../Artwork/Screen/Bestiary_Services.jpg)
 
 ### Abilities
 
@@ -135,8 +132,6 @@ A mob is marked as fleeing once its emote ("... attempts to run away in fear!")
 appears in a fight. Effects are read from the spell text. Only the emote and spell
 patterns of the **client language** are used, so a German client no longer checks the
 English texts as well.
-
-![Abilities window](../../Artwork/Screen/Abilities.jpg)
 
 ## Items
 
@@ -167,7 +162,7 @@ Quest rewards are counted when a turn-in is confirmed (`QUEST_TURNED_IN`). The c
 option is taken from the reward dialogue; fixed rewards are always counted. Currency
 and reputation rewards are not recorded.
 
-![Items](../../Artwork/Screen/Items.jpg)
+![Items](../../Artwork/Screen/07_Items.png)
 
 ## Quests
 
@@ -176,7 +171,7 @@ ender, objectives, needed items, received rewards and places. Quests already in 
 log are added without their starter. Needed items are recognised from the quest log by
 name and from the hand-in window once they are in the items tab.
 
-![Quests](../../Artwork/Screen/Quests.jpg)
+![Quests](../../Artwork/Screen/05_Quests.png)
 
 ## Library
 
@@ -189,7 +184,7 @@ Mail and letters are ignored, and the automatic page turns step aside while the
 DialogueUI book frame is open. When the optional **Spoken Readables** addon is
 installed, a **Read aloud** button starts narration at the page you scrolled to.
 
-![Library](../../Artwork/Screen/Library.jpg)
+![Library](../../Artwork/Screen/12_Library.png)
 
 ## Recipes
 
@@ -204,7 +199,7 @@ recipe item with its origin (merchant, loot, quest). The detail view links the r
 item and the merchants, creatures and quests it comes from. "Unknown source" marks a
 recipe learned before it was recorded. The items tab shows which recipes need an item.
 
-![Recipes](../../Artwork/Screen/Recipes.jpg)
+![Recipes](../../Artwork/Screen/10_Recipes.png)
 
 ## Fishing
 
@@ -216,7 +211,7 @@ a place by its fish, and the items tab lists where an item was caught.
 Only loot windows count as catches, so casts without a catch are not recorded. Schools
 of fish are not told apart from open water.
 
-![Fishing](../../Artwork/Screen/Fishing.jpg)
+![Fishing](../../Artwork/Screen/09_Fishing.png)
 
 ## Resources
 
@@ -229,7 +224,7 @@ profession.
 A gather counts when its spell opens a loot window, so each tap of a vein counts.
 Chests and normal loot are not listed.
 
-![Resources](../../Artwork/Screen/Resources.jpg)
+![Resources](../../Artwork/Screen/08_Resources.png)
 
 ## Encounters
 
@@ -252,7 +247,7 @@ Encounters are players you interacted with; simply seeing someone does not count
 Only the names are stored in your SavedVariables; whisper and emote texts are not
 stored at all. The unit tooltip of a known player shows the encounters.
 
-![Encounters](../../Artwork/Screen/Encounters.jpg)
+![Encounters](../../Artwork/Screen/06_Encounters.png)
 
 ## Chronicle
 
@@ -268,7 +263,7 @@ from this version on, together with the place where they happened.
 Entries open their record or show their place on the map, and a filter chooses the
 kinds of events.
 
-![Chronicle](../../Artwork/Screen/Chronicle.jpg)
+![Chronicle](../../Artwork/Screen/14_Chronicle.png)
 
 Everything shown here comes from the recording running in the background. The next
 chapter explains how it works.

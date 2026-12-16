@@ -6,7 +6,7 @@ und tust, und hält Notizen, Ziele und eine Chronik in einem Fenster. Das Addon 
 ohne Abhängigkeiten; beide Clients nutzen dasselbe Paket, speichern aber eigene
 Daten.
 
-![Die Übersicht des Feldbuchs](../../Artwork/Screen/Overview.jpg)
+![Die Übersicht des Feldbuchs](../../Artwork/Screen/01_Overview.png)
 
 Diese Dokumentation beschreibt jeden Tab, jedes Listenwerkzeug, jede Option und jeden
 Befehl. Für eine kurze Einführung siehe die [README](../../README.md).

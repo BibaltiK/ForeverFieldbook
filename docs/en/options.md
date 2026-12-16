@@ -7,7 +7,7 @@ Open them with `/ff settings` or the **Open Forever Fieldbook** / options button
 Hovering an option shows an explanation as a tooltip. This is where you decide what is
 shown and recorded.
 
-![Main options page](../../Artwork/Screen/Settings.jpg)
+![Main options page](../../Artwork/Screen/15_Settings.png)
 
 ## Main page
 
@@ -64,8 +64,6 @@ the client; only the addon's own texts are translated.
 
 ## Font sizes
 
-![Font sizes](../../Artwork/Screen/Settings_Font_Size.jpg)
-
 The **Font sizes** page adds points to the standard size, from -2 to +4. Books and
 notes allow up to +8. Samples show the result immediately, and **Standard sizes**
 resets all groups.
@@ -79,8 +77,6 @@ resets all groups.
 | Books and notes | Pages of recorded writings and the text of your notes. |
 
 ## Recording
-
-![Recording page](../../Artwork/Screen/Settings_Recording.jpg)
 
 The **Recording** page lists the seven categories — bestiary, items, quests, fishing,
 resources, encounters and library — with a check box and an explanation for each.

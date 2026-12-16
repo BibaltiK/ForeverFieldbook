@@ -20,7 +20,7 @@ There are no libraries to install and no external services involved.
 3. Open the window with `/ff` (or `/fieldbook`), the addon compartment icon, or the
    **Open Forever Fieldbook** button in the options.
 
-![Overview](../../Artwork/Screen/Overview.jpg)
+![Overview](../../Artwork/Screen/01_Overview.png)
 
 ## First tour
 

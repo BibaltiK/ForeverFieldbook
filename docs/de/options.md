@@ -7,7 +7,7 @@ Die Optionen sind in die Blizzard-Einstellungen eingebunden (`Settings`-Kategori
 Optionsschaltfläche. Beim Verweilen auf einer Option erscheint eine Erklärung als
 Tooltip. Hier stellst du ein, was angezeigt und erfasst wird.
 
-![Hauptseite der Optionen](../../Artwork/Screen/Settings.jpg)
+![Hauptseite der Optionen](../../Artwork/Screen/15_Settings.png)
 
 ## Hauptseite
 
@@ -67,8 +67,6 @@ Seite.
 
 ## Schriftgrößen
 
-![Schriftgrößen](../../Artwork/Screen/Settings_Font_Size.jpg)
-
 Die Seite **Schriftgrößen** addiert Punkte zur Standardgröße, von -2 bis +4. Bücher
 und Notizen erlauben bis +8. Beispieltexte zeigen das Ergebnis sofort, **Standardgrößen**
 setzt alle Gruppen zurück.
@@ -82,8 +80,6 @@ setzt alle Gruppen zurück.
 | Bücher und Notizen | Seiten erfasster Schriftstücke und Text deiner Notizen. |
 
 ## Erfassung
-
-![Erfassungsseite](../../Artwork/Screen/Settings_Recording.jpg)
 
 Die Seite **Erfassung** listet die sieben Kategorien — Bestiarium, Gegenstände, Quests,
 Angeln, Rohstoffe, Begegnungen und Bibliothek — mit je einem Schalter und einer

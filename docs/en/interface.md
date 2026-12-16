@@ -26,7 +26,7 @@ search prefixes, detail views, the map, the abilities window, commands, and sett
 and data. Each page explains every action of its part. The help starts with the open
 tab and follows when you change tabs.
 
-![Overview](../../Artwork/Screen/Overview.jpg)
+![Overview](../../Artwork/Screen/01_Overview.png)
 
 ## Lists
 
@@ -50,8 +50,6 @@ When filters hide every entry, the empty list says so.
 
 Resetting keeps the sort order; with the option above, zone filters follow your zone
 again.
-
-![A list with filters](../../Artwork/Screen/Lists_DateFilter.jpg)
 
 ## The Date filter
 
@@ -84,7 +82,7 @@ prefixes must all match; the remaining text still searches names. A tab without 
 matching connection shows nothing for that prefix. Prefixes also work on their own,
 without further text, in the search tab.
 
-![Search](../../Artwork/Screen/Search.jpg)
+![Search](../../Artwork/Screen/03_Search.png)
 
 ## Places and the world map
 
@@ -99,8 +97,6 @@ entry with a ring in the colour of that kind. Their size is set in the options.
 Notes with a stored place can also be shown as pins; this is controlled by **Show
 notes on the world map**. When **TomTom** is installed and enabled, waypoints are set
 there and its arrow shows the way; otherwise the game's own map pin is used.
-
-![Map pins](../../Artwork/Screen/MapPins.jpg)
 
 ## Tooltips and small windows
 

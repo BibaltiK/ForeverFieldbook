@@ -5,7 +5,7 @@ Forever Fieldbook is a field journal for **WoW Forever** (Interface `16001`) and
 notes, goals and a chronicle in the same window. The addon is dependency-free; both
 clients use one package but keep their own records.
 
-![The Fieldbook overview](../../Artwork/Screen/Overview.jpg)
+![The Fieldbook overview](../../Artwork/Screen/01_Overview.png)
 
 This documentation describes every tab, list tool, option and command. For a short
 introduction, see the [README](../../README.md).

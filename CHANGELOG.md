@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- New addon icon: a magnifying glass with a paw print over a catalogue page and a
+  potion, drawn to stay readable at small sizes. It shows in the addon list, the
+  addon compartment and on the minimap button; the Fieldbook window uses the same
+  motif as its round portrait.
+- Documentation: the screenshots are numbered PNG files now, and the README, the
+  guides and the CurseForge description point to them. Pictures that no longer exist
+  were taken out of the guides.
+
 ## v1.60.1-0.5.4
 
 - Abilities window: `/ff target` (and the options button, now **Show target window**)

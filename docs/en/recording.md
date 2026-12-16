@@ -6,8 +6,6 @@ The Fieldbook records in the background. Its recordings are split into categorie
 you can keep the journal you want without collecting things you do not need. This
 chapter follows the tabs and explains where their records come from.
 
-![Recording options](../../Artwork/Screen/Settings_Recording.jpg)
-
 ## Pause everything
 
 **Pause recording** on the main [options](options.md) page, or `/ff pause`, stops all

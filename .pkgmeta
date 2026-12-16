@@ -2,6 +2,7 @@ package-as: ForeverFieldbook
 
 ignore:
   - Artwork/Screen
+  - Artwork/Source
   - docs
   - tests
   - .github

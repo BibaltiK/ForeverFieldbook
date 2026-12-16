@@ -19,6 +19,8 @@ function Constants.QualityColor(quality)
 end
 
 Constants.icons = {
+    addon = "Interface\\AddOns\\ForeverFieldbook\\Artwork\\Icon",
+    portrait = "Interface\\AddOns\\ForeverFieldbook\\Artwork\\Portrait",
     dashboard = "Interface\\Icons\\INV_Misc_Map_01",
     notes = "Interface\\Icons\\INV_Misc_Book_09",
     collection = "Interface\\Icons\\Ability_Mount_RidingHorse",

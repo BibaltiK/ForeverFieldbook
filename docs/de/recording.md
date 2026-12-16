@@ -6,8 +6,6 @@ Das Feldbuch erfasst im Hintergrund. Die Aufzeichnungen sind in Kategorien getei
 damit du genau das Journal behältst, das du brauchst. Dieses Kapitel schließt an die
 Tabs an und erklärt, woher ihre Einträge kommen.
 
-![Erfassungsoptionen](../../Artwork/Screen/Settings_Recording.jpg)
-
 ## Alles pausieren
 
 **Erfassung pausieren** auf der Hauptseite der [Optionen](options.md) oder `/ff pause`

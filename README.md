@@ -28,9 +28,9 @@ and open it with `/ff` or from the addon compartment.
 - **You decide what is kept** – account or character view, per-category recording,
   global pause, and export/import/reset of every data set.
 
-| ![Overview](Artwork/Screen/Overview.jpg) | ![Bestiary](Artwork/Screen/Bestiary.jpg) |
+| ![Overview](Artwork/Screen/01_Overview.png) | ![Bestiary](Artwork/Screen/04_Bestiary.png) |
 | --- | --- |
-| ![Goals](Artwork/Screen/Goals.jpg) | ![Chronicle](Artwork/Screen/Chronicle.jpg) |
+| ![Goals](Artwork/Screen/02_Goals.png) | ![Chronicle](Artwork/Screen/14_Chronicle.png) |
 
 **Full documentation:** [English](docs/en/index.md) · [Deutsch](docs/de/index.md)
 
@@ -62,8 +62,8 @@ Addon-Liste aktivieren und mit `/ff` oder über das Addon-Symbol öffnen.
   Erfassung pro Kategorie, globale Pause sowie Export/Import/Zurücksetzen jedes
   Datensatzes.
 
-| ![Übersicht](Artwork/Screen/Overview.jpg) | ![Bestiarium](Artwork/Screen/Bestiary.jpg) |
+| ![Übersicht](Artwork/Screen/01_Overview.png) | ![Bestiarium](Artwork/Screen/04_Bestiary.png) |
 | --- | --- |
-| ![Ziele](Artwork/Screen/Goals.jpg) | ![Chronik](Artwork/Screen/Chronicle.jpg) |
+| ![Ziele](Artwork/Screen/02_Goals.png) | ![Chronik](Artwork/Screen/14_Chronicle.png) |
 
 **Vollständige Dokumentation:** [English](docs/en/index.md) · [Deutsch](docs/de/index.md)

@@ -21,7 +21,7 @@ Daten. Es gibt keine Bibliotheken zu installieren und keine externen Dienste.
 3. Öffne das Fenster mit `/ff` (oder `/fieldbook`), über das Addon-Symbol oder die
    Schaltfläche **Forever Fieldbook öffnen** in den Optionen.
 
-![Übersicht](../../Artwork/Screen/Overview.jpg)
+![Übersicht](../../Artwork/Screen/01_Overview.png)
 
 ## Erster Rundgang
 

@@ -1,6 +1,6 @@
 [English](#english) · [Deutsch](#deutsch)
 
-![Forever Fieldbook overview](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/Overview.jpg)
+![Forever Fieldbook overview](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/01_Overview.png)
 
 # English
 
@@ -95,9 +95,9 @@ Open it with **`/ff`** or from the addon compartment.
 
 ### Screenshots
 
-![Bestiary](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/Bestiary.jpg)
-![Goals](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/Goals.jpg)
-![Chronicle](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/Chronicle.jpg)
+![Bestiary](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/04_Bestiary.png)
+![Goals](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/02_Goals.png)
+![Chronicle](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/14_Chronicle.png)
 
 ---
 
@@ -229,9 +229,9 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 
 ### Screenshots
 
-![Bestiarium](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/Bestiary.jpg)
-![Ziele](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/Goals.jpg)
-![Chronik](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/Chronicle.jpg)
+![Bestiarium](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/04_Bestiary.png)
+![Ziele](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/02_Goals.png)
+![Chronik](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/14_Chronicle.png)
 
 ---
 

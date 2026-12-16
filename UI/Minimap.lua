@@ -56,10 +56,11 @@ function MinimapButton:Build()
     button.background:SetPoint("CENTER")
 
     button.icon = button:CreateTexture(nil, "BACKGROUND")
-    button.icon:SetTexture(Constants.icons.notes)
+    button.icon:SetTexture(Constants.icons.addon)
     button.icon:SetSize(20, 20)
     button.icon:SetPoint("CENTER")
-    button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- Crop the bronze edge; the minimap border frames the button instead.
+    button.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
 
     button.border = button:CreateTexture(nil, "OVERLAY")
     button.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")

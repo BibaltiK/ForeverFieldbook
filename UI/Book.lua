@@ -80,7 +80,7 @@ local function buildFrame()
     frame:EnableMouse(true)
     frame:SetResizable(true)
     frame:SetResizeBounds(MIN_WIDTH, MIN_HEIGHT, 1400, 900)
-    frame:SetPortraitToAsset(Constants.icons.notes)
+    frame:SetPortraitToAsset(Constants.icons.portrait)
     frame:SetTitle(L["Forever Fieldbook"])
     ButtonFrameTemplate_HideButtonBar(frame)
 

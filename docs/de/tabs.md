@@ -31,7 +31,7 @@ Ein erreichtes Ziel wird im Chat gemeldet. **Erreichte Ziele entfernen** löscht
 Ziele gehören zum aktiven [Datenmodus](getting-started.md#account-modus-und-charakter-modus)
 und erscheinen als eigener Datensatz auf der Seite [Daten](data.md).
 
-![Ziele](../../Artwork/Screen/Goals.jpg)
+![Ziele](../../Artwork/Screen/02_Goals.png)
 
 ## Suche
 
@@ -40,7 +40,7 @@ Rohstoffstellen, Spieler, Schriftstücke und Sammlungseinträge in einer Liste, 
 Tab gruppiert. Die [Suchpräfixe](interface.md#suchpräfixe) wie `mob:` oder `zone:`
 funktionieren auch ohne weiteren Text.
 
-![Suche](../../Artwork/Screen/Search.jpg)
+![Suche](../../Artwork/Screen/03_Search.png)
 
 ## Notizen
 
@@ -69,8 +69,7 @@ eine Notiz mit diesem Text an der aktuellen Position, `/ff note` allein öffnet 
 neue Notiz. Notizen mit Ort erscheinen als [Kartenmarkierungen](interface.md#orte-und-weltkarte),
 wenn diese Option aktiv ist.
 
-![Notizen](../../Artwork/Screen/Notes.jpg)
-![Notiz-Editor mit Link](../../Artwork/Screen/Notes_Editor.jpg)
+![Notizen](../../Artwork/Screen/13_Notes.png)
 
 ## Sammlung
 
@@ -81,7 +80,7 @@ immer dem aktuellen Clientzustand. Verfolgte Gegenstände werden in den
 [Datenmodus](getting-started.md#account-modus-und-charakter-modus) geschrieben, der beim
 Hinzufügen aktiv ist.
 
-![Sammlung](../../Artwork/Screen/Collection.jpg)
+![Sammlung](../../Artwork/Screen/11_Collection.png)
 
 ## Bestiarium
 
@@ -98,7 +97,7 @@ Sortiments — sowie ihr Sortiment mit Verkaufspreisen. Begrenzte Gegenstände w
 der verbleibenden Menge hervorgehoben, der Filter **Händler** gruppiert Händler nach
 Typ.
 
-![Bestiarium](../../Artwork/Screen/Bestiary.jpg)
+![Bestiarium](../../Artwork/Screen/04_Bestiary.png)
 
 ### Dienste und seltene Kreaturen
 
@@ -114,8 +113,6 @@ Abstand von fünf Minuten, wie oft sie auftaucht. Das Bestiarium kann nach letzt
 Sichtung sortiert werden, und die Übersicht listet die seltenen Kreaturen eines Orts.
 Eine Sichtung wird im Chat mit Warnton gemeldet, höchstens einmal alle zehn Minuten
 pro Kreatur. **Seltene Gegner melden** schaltet das ab.
-
-![NPC-Dienste im Bestiarium](../../Artwork/Screen/Bestiary_Services.jpg)
 
 ### Fähigkeiten
 
@@ -145,8 +142,6 @@ Eine Kreatur gilt als fliehend, sobald ihr Emote („... versucht zu fliehen!") 
 Kampf erscheint. Effekte werden aus dem Zaubertext gelesen. Es werden nur die Muster
 der **Clientsprache** verwendet, ein deutscher Client prüft also nicht zusätzlich die
 englischen Texte.
-
-![Fähigkeitenfenster](../../Artwork/Screen/Abilities.jpg)
 
 ## Gegenstände
 
@@ -180,7 +175,7 @@ Questbelohnungen werden bei der bestätigten Abgabe (`QUEST_TURNED_IN`) gezählt
 gewählte Option stammt aus dem Belohnungsdialog, feste Belohnungen zählen immer.
 Währungs- und Rufbelohnungen werden nicht erfasst.
 
-![Gegenstände](../../Artwork/Screen/Items.jpg)
+![Gegenstände](../../Artwork/Screen/07_Items.png)
 
 ## Quests
 
@@ -190,7 +185,7 @@ im Log stehen, werden ohne Startgeber hinzugefügt. Benötigte Gegenstände werd
 dem Questlog nach Namen und aus dem Abgabefenster erkannt, sobald sie im
 Gegenstände-Tab liegen.
 
-![Quests](../../Artwork/Screen/Quests.jpg)
+![Quests](../../Artwork/Screen/05_Quests.png)
 
 ## Bibliothek
 
@@ -205,7 +200,7 @@ das Buchfenster von DialogueUI offen ist. Ist das optionale Addon **Spoken Reada
 installiert, startet eine Schaltfläche **Vorlesen** die Erzählung ab der Seite, zu der
 du gescrollt hast.
 
-![Bibliothek](../../Artwork/Screen/Library.jpg)
+![Bibliothek](../../Artwork/Screen/12_Library.png)
 
 ## Rezepte
 
@@ -222,7 +217,7 @@ den Rezeptgegenstand und die Händler, Kreaturen und Quests, von denen er stammt
 „Unbekannte Quelle“ steht bei Rezepten, die vor der Erfassung gelernt wurden. Der
 Gegenstände-Tab zeigt, welche Rezepte einen Gegenstand benötigen.
 
-![Rezepte](../../Artwork/Screen/Recipes.jpg)
+![Rezepte](../../Artwork/Screen/10_Recipes.png)
 
 ## Angeln
 
@@ -235,7 +230,7 @@ gefangen wurde.
 Nur Plünderfenster zählen als Fang, Würfe ohne Fang werden nicht erfasst. Fischschwärme
 werden nicht von offenen Gewässern unterschieden.
 
-![Angeln](../../Artwork/Screen/Fishing.jpg)
+![Angeln](../../Artwork/Screen/09_Fishing.png)
 
 ## Rohstoffe
 
@@ -248,7 +243,7 @@ werden zusammengefasst). Die Liste lässt sich nach Beruf filtern.
 Eine Ernte zählt, wenn ihr Zauber ein Plünderfenster öffnet, also jede einzelne
 Erschütterung einer Ader. Truhen und gewöhnliche Beute erscheinen nicht.
 
-![Rohstoffe](../../Artwork/Screen/Resources.jpg)
+![Rohstoffe](../../Artwork/Screen/08_Resources.png)
 
 ## Begegnungen
 
@@ -272,7 +267,7 @@ Gespeichert werden nur die Namen in deinen SavedVariables; Flüster- und Emote-T
 werden gar nicht gespeichert. Der Einheitentooltip eines bekannten Spielers zeigt die
 Begegnungen.
 
-![Begegnungen](../../Artwork/Screen/Encounters.jpg)
+![Begegnungen](../../Artwork/Screen/06_Encounters.png)
 
 ## Chronik
 
@@ -289,7 +284,7 @@ werden ab dieser Version erfasst, jeweils mit dem Ort des Geschehens.
 Einträge öffnen ihren Datensatz oder zeigen seinen Ort auf der Karte, und ein Filter
 wählt die Arten der Ereignisse.
 
-![Chronik](../../Artwork/Screen/Chronicle.jpg)
+![Chronik](../../Artwork/Screen/14_Chronicle.png)
 
 Alles, was hier erscheint, stammt aus der Aufzeichnung im Hintergrund. Wie sie läuft,
 beschreibt das nächste Kapitel.

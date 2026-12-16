@@ -26,7 +26,7 @@ Suchpräfixe, Detailansichten, Karte, Fähigkeitenfenster, Befehle sowie Einstel
 und Daten. Jede Seite erklärt alle Aktionen ihres Bereichs. Die Hilfe beginnt mit dem
 geöffneten Tab und folgt, wenn du den Tab wechselst.
 
-![Übersicht](../../Artwork/Screen/Overview.jpg)
+![Übersicht](../../Artwork/Screen/01_Overview.png)
 
 ## Listen
 
@@ -51,8 +51,6 @@ Zonen wählst. Blenden Filter alle Einträge aus, sagt die leere Liste das.
 
 Beim Zurücksetzen bleibt die Sortierung erhalten; mit der Option oben folgen die
 Zonenfilter wieder deiner Zone.
-
-![Eine Liste mit Filtern](../../Artwork/Screen/Lists_DateFilter.jpg)
 
 ## Der Datumsfilter
 
@@ -86,7 +84,7 @@ Werte mit Leerzeichen kommen in Anführungszeichen, zum Beispiel
 durchsucht weiterhin Namen. Ein Tab ohne passende Verbindung zeigt für das Präfix
 nichts. In der Suche funktionieren Präfixe auch ohne weiteren Text.
 
-![Suche](../../Artwork/Screen/Search.jpg)
+![Suche](../../Artwork/Screen/03_Search.png)
 
 ## Orte und Weltkarte
 
@@ -103,8 +101,6 @@ Notizen mit gespeicherter Position können ebenfalls als Markierungen erscheinen
 dafür sorgt **Notizen auf der Weltkarte zeigen**. Ist **TomTom** installiert und die
 Option aktiv, werden Waypoints dort gesetzt und der Pfeil zeigt den Weg; sonst wird
 die normale Kartenmarkierung des Spiels verwendet.
-
-![Kartenmarkierungen](../../Artwork/Screen/MapPins.jpg)
 
 ## Tooltips und kleine Fenster
 

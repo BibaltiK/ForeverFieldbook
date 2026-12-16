@@ -19,8 +19,6 @@ Oben auf der Seite wählst du, ob sich Operationen auf die **Accountdaten** oder
 [Datenmodus](getting-started.md#account-modus-und-charakter-modus), den das Feldbuch
 anzeigt. Zurücksetzen und Löschen können auf Wunsch auch den anderen Modus umfassen.
 
-![Datenoptionen](../../Artwork/Screen/Settings_Data.jpg)
-
 ## Export
 
 Jede Zeile hat eine Schaltfläche **Exportieren**, **Alles exportieren** exportiert
@@ -43,8 +41,6 @@ wählst du die Datensätze und wie sie zusammengeführt werden:
   erhalten neue IDs, Duplikate werden übersprungen.
 - **Ersetzen** — die gewählten Datensätze werden ersetzt; das fragt vorher nach einer
   Bestätigung.
-
-![Importdialog](../../Artwork/Screen/Data_Import.jpg)
 
 ## Ältere löschen …
 

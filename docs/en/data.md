@@ -18,8 +18,6 @@ the **character data**. This is independent of the
 [data mode](getting-started.md#account-mode-and-character-mode) the Fieldbook shows.
 Resets and deletions can optionally include the other mode as well.
 
-![Data options](../../Artwork/Screen/Settings_Data.jpg)
-
 ## Export
 
 Each row has an **Export** button; **Export all** exports everything at once. The
@@ -40,8 +38,6 @@ choose which data sets to take and how to combine them:
 - **Merge** — new entries are added, newer entries win, notes get new IDs and
   duplicates are skipped.
 - **Replace** — the chosen sets are replaced; this asks for confirmation first.
-
-![Import dialog](../../Artwork/Screen/Data_Import.jpg)
 
 ## Delete older...
 
