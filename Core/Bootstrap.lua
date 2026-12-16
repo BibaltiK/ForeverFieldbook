@@ -37,6 +37,7 @@ ns.Services = {
     Abilities = {},
     Books = {},
     BooksSpoken = {},
+    BookMarks = {},
     Items = {},
     Locations = {},
     Fishing = {},

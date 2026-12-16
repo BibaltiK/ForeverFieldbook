@@ -426,6 +426,10 @@ ns.UI.Help.topics = {
                     "Read aloud",
                     "With the Spoken Readables addon, reads from the page you scrolled to. Stop ends it.",
                 },
+                {
+                    "Copy and mark",
+                    "Shows the whole text, selected for Ctrl+C; select a passage with the mouse to copy only that. The highlighter colors the selection in one of four inks, Remove marking takes it off, Marked passages lists all marks to copy.",
+                },
                 { "Forget", "Deletes the writing after asking." },
                 "Pages are captured when you open a book, unless that is turned off in the options.",
             },
@@ -496,6 +500,7 @@ ns.UI.Help.topics = {
                 { "Filter", "Class, interaction and date." },
                 { "Sort and Group by", "Recent, A-Z or most encounters; grouped by class or guild." },
                 { "Forget", "Deletes all encounters with that player after asking." },
+                { "Right-click a player", "Opens the game's player menu to whisper, invite or befriend them." },
                 "Hovering a known player in the game shows your encounters in the tooltip.",
             },
         },

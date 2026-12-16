@@ -679,6 +679,43 @@ helpers.test("Item tooltips list the recipes that need the item", function()
     GameTooltip.lines = {}
 end)
 
+helpers.test("Tooltips of read writings show their state in the library", function()
+    local books = ns.charDB.books
+    books["tooltipbuch|1"] = {
+        title = "Tooltipbuch",
+        titleKey = "tooltipbuch",
+        pages = { [1] = "Eins" },
+        finished = true,
+    }
+    books["halbes buch|1"] = {
+        title = "Halbes Buch",
+        titleKey = "halbes buch",
+        pages = { [2] = "Zwei" },
+        finished = false,
+    }
+    ns.DataChanged()
+
+    GameTooltip.hooks.OnTooltipCleared(GameTooltip)
+    GameTooltip.lines = {}
+    mock.tooltipCallbacks[4](GameTooltip, { lines = { { leftText = "Tooltipbuch" } } })
+    helpers.assertEqual(GameTooltip.lines[1], "Fieldbook", "source heading")
+    helpers.assertTrue(GameTooltip.lines[2]:find("In deiner Bibliothek", 1, true) ~= nil, "complete line")
+
+    GameTooltip.hooks.OnTooltipCleared(GameTooltip)
+    GameTooltip.lines = {}
+    mock.tooltipCallbacks[0](GameTooltip, { id = 4242, lines = { { leftText = "Halbes Buch" } } })
+    helpers.assertTrue(GameTooltip.lines[2]:find("Gelesen, teilweise erfasst", 1, true) ~= nil, "partial line")
+
+    GameTooltip.hooks.OnTooltipCleared(GameTooltip)
+    GameTooltip.lines = {}
+    mock.tooltipCallbacks[4](GameTooltip, { lines = { { leftText = "Unbekannte Truhe" } } })
+    helpers.assertEqual(#GameTooltip.lines, 0, "unread objects stay unchanged")
+
+    books["tooltipbuch|1"] = nil
+    books["halbes buch|1"] = nil
+    ns.DataChanged()
+end)
+
 helpers.test("The items tab opens with its new and its old command", function()
     local originalOpen = ns.UI.Book.Open
     local opened = {}
@@ -3576,6 +3613,46 @@ helpers.test("Detail views show when and by whom an entry was added", function()
     for _, scope in ipairs(ns.recordScopes) do
         scope.items.items[8990], scope.items.items[8991] = nil, nil
     end
+end)
+
+helpers.test("Writings can be copied and marked with the highlighter", function()
+    local host = CreateFrame("Frame", nil, frame)
+    local detail = ns.Modules.BooksDetail.Build(host)
+    local entry = { title = "Markbuch", pages = { "Der Wolf heult." }, reads = 1 }
+    detail:SetEntry("markbuch", entry)
+
+    local changed = 0
+    local window = ns.Modules.BooksTextWindow.Open("markbuch", entry, function()
+        changed = changed + 1
+    end)
+    local box = window.box
+    helpers.assertEqual(box:GetText(), "Markbuch\n\nDer Wolf heult.", "whole text to copy")
+
+    window.swatches.red.__scripts.OnClick(window.swatches.red)
+    helpers.assertEqual(changed, 0, "nothing selected")
+    helpers.assertEqual(box:GetText(), "Markbuch\n\nDer Wolf heult.", "text restored")
+
+    box.__selection = { 14, 4 }
+    window.swatches.red.__scripts.OnClick(window.swatches.red)
+    helpers.assertEqual(changed, 1, "selection marked")
+    helpers.assertEqual(entry.marks[1][1].text, "Wolf")
+    helpers.assertEqual(box:GetText(), "Markbuch\n\nDer Wolf heult.", "text restored after marking")
+
+    box.__scripts.OnTextChanged(box, true)
+    helpers.assertEqual(box:GetText(), "Markbuch\n\nDer Wolf heult.", "typing keeps the text")
+
+    window.helpButton.__scripts.OnClick(window.helpButton)
+    helpers.assertTrue(window.help:IsShown(), "help opens")
+    helpers.assertTrue(window.help.text:GetText():find("Textmarker", 1, true) ~= nil, "help explains the highlighter")
+    window.helpButton.__scripts.OnClick(window.helpButton)
+    helpers.assertFalse(window.help:IsShown(), "help closes")
+
+    local passages = mock.FindButtonByText(window, "Markierte Stellen")
+    passages.__scripts.OnClick(passages)
+    helpers.assertEqual(box:GetText(), "Markbuch\n\nWolf", "marked passages to copy")
+
+    ns.Modules.BooksTextWindow.Close("markbuch")
+    helpers.assertFalse(window:IsShown(), "closed with its writing")
 end)
 
 helpers.test("Notes find the items, quests and spells linked in their text", function()

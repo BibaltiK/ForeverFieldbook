@@ -4,6 +4,7 @@ local L = ns.L
 local Theme = ns.UI.Theme
 local Books = ns.Services.Books
 local BooksSpoken = ns.Services.BooksSpoken
+local BookMarks = ns.Services.BookMarks
 
 local BooksDetail = {}
 ns.Modules.BooksDetail = BooksDetail
@@ -41,7 +42,7 @@ local function pageTexts(entry)
     local texts = {}
     for page = 1, math.max(1, Books.PageCount(entry)) do
         local text = Books.PageText(entry, page)
-        texts[page] = text ~= "" and text or L["Page not recorded."]
+        texts[page] = text ~= "" and BookMarks.Decorate(entry, page, text) or L["Page not recorded."]
     end
 
     return texts
@@ -94,6 +95,11 @@ function BooksDetail.Build(parent)
     forgetButton:SetPoint("BOTTOMLEFT", 16, 16)
     forgetButton:SetText(L["Forget"])
 
+    local copyButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    copyButton:SetSize(150, 22)
+    copyButton:SetPoint("LEFT", forgetButton, "RIGHT", 8, 0)
+    copyButton:SetText(L["Copy and mark"])
+
     local readButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     readButton:SetSize(130, 22)
     readButton:SetPoint("BOTTOMRIGHT", -16, 16)
@@ -112,6 +118,7 @@ function BooksDetail.Build(parent)
         pages:SetPages({})
         pages.frame:Hide()
         forgetButton:Hide()
+        copyButton:Hide()
         readButton:Hide()
     end
 
@@ -132,6 +139,10 @@ function BooksDetail.Build(parent)
         if entry.partial then
             statusLines[#statusLines + 1] = L["Partially recorded"]
         end
+        local marks = BookMarks.Count(entry)
+        if marks > 0 then
+            statusLines[#statusLines + 1] = (L["Marked passages: %d"]):format(marks)
+        end
         status:SetText(table.concat(statusLines, "   "))
         history:SetFacts(historyFacts(entry))
 
@@ -145,6 +156,7 @@ function BooksDetail.Build(parent)
         pages:SetPages(pageTexts(entry))
         pages.frame:Show()
         forgetButton:Show()
+        copyButton:Show()
 
         local available = readablePage(entry, 1) ~= nil
         readButton:SetShown(available)
@@ -200,9 +212,16 @@ function BooksDetail.Build(parent)
 
         ns.Widgets.Confirm((L['Forget "%s"?']):format(Books.Title(entry)), function()
             BooksSpoken.Stop(entry)
+            ns.Modules.BooksTextWindow.Close(key)
             Books.Forget(key)
             object:SetEntry(nil, nil)
         end)
+    end)
+
+    copyButton:SetScript("OnClick", function()
+        if object.entry then
+            ns.Modules.BooksTextWindow.Open(object.key, object.entry, render)
+        end
     end)
 
     readButton:SetScript("OnClick", function()

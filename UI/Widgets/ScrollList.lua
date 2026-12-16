@@ -282,8 +282,9 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     return row
 end
 
--- `onSelect` receives the entry of a clicked row. With `selectable`, every row
--- reacts to the mouse, not only those that open another entry.
+-- `onSelect` receives the entry of a clicked row and `onRightClick` the entry
+-- of a right-clicked one. With `selectable`, every row reacts to the mouse, not
+-- only those that open another entry.
 function Widgets.CreateScrollList(parent, options)
     local rowHeight = options.rowHeight or 30
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
@@ -302,6 +303,7 @@ function Widgets.CreateScrollList(parent, options)
         totalHeight = 0,
         selectedKey = nil,
         onSelect = options.onSelect,
+        onRightClick = options.onRightClick,
     }
 
     list.emptyLabel = Theme.CreateMutedText(content, "", "lists")
@@ -323,9 +325,10 @@ function Widgets.CreateScrollList(parent, options)
                 end
 
                 if button == "RightButton" then
-                    -- Only places react to a right-click.
                     if entry.spot then
                         ns.Services.Locations.SetWaypoint(entry.spot, entry.spot.label)
+                    elseif list.onRightClick then
+                        list.onRightClick(entry)
                     end
                 elseif list.onSelect then
                     list.onSelect(entry)

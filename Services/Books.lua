@@ -198,6 +198,49 @@ local function titleKeyOf(entry)
     return ns.Util.Normalize(entry and entry.title or "")
 end
 
+-- Tooltips only know a writing's name, so its state is looked up by the
+-- normalized title. The index is built on demand and dropped on every change.
+local titleIndex
+
+local function buildTitleIndex()
+    local books = store()
+    if not books then
+        return nil
+    end
+
+    titleIndex = {}
+    for _, entry in pairs(books) do
+        local titleKey = titleKeyOf(entry)
+        if titleKey ~= "" then
+            if isComplete(entry) then
+                titleIndex[titleKey] = "complete"
+            elseif not titleIndex[titleKey] then
+                titleIndex[titleKey] = "partial"
+            end
+        end
+    end
+
+    return titleIndex
+end
+
+local function dropTitleIndex()
+    titleIndex = nil
+end
+
+ns.OnDataChanged(Books, dropTitleIndex)
+ns.OnDataCleared(Books, dropTitleIndex)
+
+-- Returns "complete" when a writing of that title is fully recorded, "partial"
+-- when one was read but misses pages, and nil when none was read.
+function Books.TitleStatus(title)
+    if type(title) ~= "string" or title == "" then
+        return nil
+    end
+
+    local index = titleIndex or buildTitleIndex()
+    return index and index[ns.Util.Normalize(title)] or nil
+end
+
 local function matchesFilter(entry, filter)
     local count = Books.PageCount(entry)
     if filter == "books" then

@@ -140,6 +140,11 @@ function EncountersBrowser.Build(parent)
             scroll:SetSelected(entry.key)
             detail:SetPlayer(entry.guid)
         end,
+        onRightClick = function(entry)
+            if entry.entry and entry.entry.name then
+                ns.Compat.OpenPlayerMenu(entry.entry.name, entry.guid)
+            end
+        end,
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)

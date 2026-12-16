@@ -1,11 +1,27 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.5.5
 
 - New addon icon: a magnifying glass with a paw print over a catalogue page and a
   potion, drawn to stay readable at small sizes. It shows in the addon list, the
   addon compartment and on the minimap button; the Fieldbook window uses the same
   motif as its round portrait.
+- Tooltips of books, pages and readable items show whether the writing is already
+  in your library: "In your library" once it is fully recorded, "Read, partially
+  recorded" while pages are missing. The line follows "Show records in tooltip".
+- Library: **Copy and mark** in the detail view opens the text of a writing in a
+  window to copy it whole or in parts with Ctrl+C. A highlighter marks the selected
+  passage in red, green, blue or violet; marked passages show in their ink on the
+  parchment and in the status line, **Marked passages** lists them to copy, and
+  **Remove marking** takes marks off again. Marks follow their words when a page is
+  recorded again. A **?** button in the window explains copying and marking.
+  Covered by new tests; help and guides describe it.
+- Encounters: right-clicking a player in the list opens the game's player menu, as
+  for a name in chat (whisper, invite, add as friend, ignore, ...).
+- Confirmations, the export and import window and the period picker open above the
+  Fieldbook window instead of behind it.
+- Export no longer fails with "integer overflow" when a record holds a whole number
+  beyond 32 bits, such as the checksum of a book. Covered by a new test.
 - Documentation: the screenshots are numbered PNG files now, and the README, the
   guides and the CurseForge description point to them. Pictures that no longer exist
   were taken out of the guides.

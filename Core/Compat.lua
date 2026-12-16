@@ -215,6 +215,16 @@ function Compat.PlayerByGUID(guid, name)
     return { guid = guid, name = name, class = readable(class), race = readable(race) }
 end
 
+-- Opens Blizzard's player menu (whisper, invite, add friend, ignore, ...) at the
+-- cursor, as for a player name in chat.
+function Compat.OpenPlayerMenu(name, guid)
+    if FriendsFrame_ShowDropdown then
+        FriendsFrame_ShowDropdown(name, true, nil, nil, nil, nil, nil, nil, nil, nil, guid)
+    elseif UnitPopup_OpenMenu then
+        UnitPopup_OpenMenu("FRIEND", { name = name, chatTarget = name, connected = true, guid = guid })
+    end
+end
+
 -- Returns the unit token of a visible unit, or nil.
 function Compat.UnitToken(guid)
     return readable(UnitTokenFromGUID(guid))

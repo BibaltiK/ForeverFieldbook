@@ -184,6 +184,13 @@ Mail and letters are ignored, and the automatic page turns step aside while the
 DialogueUI book frame is open. When the optional **Spoken Readables** addon is
 installed, a **Read aloud** button starts narration at the page you scrolled to.
 
+**Copy and mark** opens the text of the writing in a window. The game cannot reach the
+clipboard, so the whole text is shown selected: Ctrl+C copies it. Select a passage with
+the mouse to copy only that one. The highlighter colors the selected passage in red,
+green, blue or violet; **Remove marking** takes marks off the selection again. Marked
+passages show in their ink on the parchment, and **Marked passages** lists all of them
+to copy. A mark keeps its words, so it stays on them when the page is recorded again.
+
 ![Library](../../Artwork/Screen/12_Library.png)
 
 ## Recipes
@@ -246,6 +253,9 @@ Encounters are players you interacted with; simply seeing someone does not count
 
 Only the names are stored in your SavedVariables; whisper and emote texts are not
 stored at all. The unit tooltip of a known player shows the encounters.
+
+Right-clicking a player in the list opens the game's player menu, as for a name in
+chat: whisper, invite, add as friend, ignore and so on.
 
 ![Encounters](../../Artwork/Screen/06_Encounters.png)
 

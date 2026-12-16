@@ -21,9 +21,11 @@ end
 
 local write
 
+-- Whole numbers use %.0f: the game's %d only takes 32-bit values, but
+-- checksums and timestamps can be larger. Below 1e15 every integer is exact.
 local function writeNumber(out, value)
     if value == math.floor(value) and value > -1e15 and value < 1e15 then
-        out[#out + 1] = ("n%d;"):format(value)
+        out[#out + 1] = ("n%.0f;"):format(value)
     else
         out[#out + 1] = ("n%.17g;"):format(value)
     end

@@ -17,12 +17,16 @@ ns.db = {
 ns.charDB = { books = {} }
 ns.recordScopes = { { character = true, bundle = ns.charDB } }
 ns.L["Untitled"] = "Untitled"
+ns.L["Page %d of %d"] = "Page %d of %d"
+ns.L["Page not recorded."] = "Page not recorded."
 
 helpers.loadFile("Services/Books.lua", ns)
 helpers.loadFile("Services/BooksSpoken.lua", ns)
+helpers.loadFile("Services/BookMarks.lua", ns)
 
 local Books = ns.Services.Books
 local BooksSpoken = ns.Services.BooksSpoken
+local BookMarks = ns.Services.BookMarks
 
 local function reset()
     wipe(ns.charDB.books)
@@ -341,4 +345,89 @@ helpers.test("The Spoken bridge finds pages that only the client language's audi
     helpers.assertFalse(BooksSpoken.Available(entry, 3))
 
     _G.SpokenReadables = nil
+end)
+
+helpers.test("Title status marks read writings by their name for tooltips", function()
+    reset()
+    ns.DataChanged()
+    helpers.assertEqual(Books.TitleStatus("Die Chroniken"), nil)
+
+    seed("Die Chroniken", { [1] = "Eins", [2] = "Zwei" }, 10, false)
+    ns.DataChanged()
+    helpers.assertEqual(Books.TitleStatus("die chroniken"), "partial")
+
+    seed("Die Chroniken", { [1] = "Andere Ausgabe" }, 20)
+    ns.DataChanged()
+    helpers.assertEqual(Books.TitleStatus("Die Chroniken"), "complete")
+    helpers.assertEqual(Books.TitleStatus(""), nil)
+    helpers.assertEqual(Books.TitleStatus(nil), nil)
+end)
+
+-- 0-based offset of `needle` in the composed text, as the edit box reports it.
+local function selectionOf(text, needle)
+    local at = assert(text:find(needle, 1, true), needle)
+    return at - 1, #needle
+end
+
+helpers.test("Composed text keeps the title, page headings and the place of every page", function()
+    local entry = { title = "Buch", pages = { [1] = "Eins", [3] = "Drei" } }
+    local text, segments = BookMarks.Compose(entry)
+
+    helpers.assertTrue(text:find("^Buch\n\nEins\n\n%-%-%- ") ~= nil, "title and first page")
+    helpers.assertTrue(text:find("Page not recorded.", 1, true) ~= nil, "missing page")
+    helpers.assertEqual(#segments, 2, "only recorded pages")
+    helpers.assertEqual(text:sub(segments[2].start + 1, segments[2].start + segments[2].length), "Drei")
+end)
+
+helpers.test("The highlighter marks, recolors and removes passages across pages", function()
+    local entry = { title = "Buch", pages = { "Der Wolf heult laut.", "Im Wald wird es still." } }
+    local text, segments = BookMarks.Compose(entry)
+
+    local start, length = selectionOf(text, "Wolf")
+    helpers.assertTrue(BookMarks.Apply(entry, segments, start, length, "red"), "marked")
+    helpers.assertEqual(BookMarks.Decorate(entry, 1, Books.PageText(entry, 1)), "Der |cff9e1c12Wolf|r heult laut.")
+
+    -- From "laut." over the page heading to "Im Wald": one part on each page.
+    start = selectionOf(text, "laut.")
+    local stop = select(2, text:find("Im Wald", 1, true))
+    helpers.assertTrue(BookMarks.Apply(entry, segments, start, stop - start, "blue"), "across pages")
+    helpers.assertEqual(entry.marks[2][1].text, "Im Wald", "second page part")
+    helpers.assertEqual(BookMarks.Count(entry), 3)
+
+    -- Marking inside a mark in another color splits it.
+    start, length = selectionOf(text, "heult")
+    BookMarks.Apply(entry, segments, start, length, "green")
+    helpers.assertEqual(
+        BookMarks.Decorate(entry, 1, Books.PageText(entry, 1)),
+        "Der |cff9e1c12Wolf|r |cff17631fheult|r |cff1a3d99laut.|r"
+    )
+
+    start, length = selectionOf(text, "Wolf heult")
+    BookMarks.Apply(entry, segments, start, length, nil)
+    helpers.assertEqual(BookMarks.Decorate(entry, 1, Books.PageText(entry, 1)), "Der Wolf heult |cff1a3d99laut.|r")
+    helpers.assertEqual(
+        BookMarks.Passages(entry),
+        "Buch\n\n--- Page 1 of 2 ---\n\nlaut.\n\n--- Page 2 of 2 ---\n\nIm Wald"
+    )
+
+    start, length = selectionOf(text, "Buch")
+    helpers.assertFalse(BookMarks.Apply(entry, segments, start, length, "red"), "the title is no page")
+
+    BookMarks.Apply(entry, segments, 0, #text, nil)
+    helpers.assertEqual(entry.marks, nil, "no marks left")
+    helpers.assertEqual(BookMarks.Passages(entry), nil)
+end)
+
+helpers.test("Marks follow their text when a page was recorded again", function()
+    local entry = { title = "Buch", pages = { "Ein alter Satz." } }
+    local text, segments = BookMarks.Compose(entry)
+    local start, length = selectionOf(text, "alter")
+    BookMarks.Apply(entry, segments, start, length, "violet")
+
+    entry.pages[1] = "Neu: Ein alter Satz."
+    helpers.assertEqual(BookMarks.Decorate(entry, 1, Books.PageText(entry, 1)), "Neu: Ein |cff6e1f80alter|r Satz.")
+
+    entry.pages[1] = "Ganz anders."
+    helpers.assertEqual(BookMarks.Count(entry), 0, "lost text is dropped")
+    helpers.assertEqual(entry.marks, nil)
 end)

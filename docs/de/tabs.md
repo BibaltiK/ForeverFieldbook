@@ -200,6 +200,15 @@ das Buchfenster von DialogueUI offen ist. Ist das optionale Addon **Spoken Reada
 installiert, startet eine Schaltfläche **Vorlesen** die Erzählung ab der Seite, zu der
 du gescrollt hast.
 
+**Kopieren & markieren** öffnet den Text des Schriftstücks in einem Fenster. Das Spiel
+hat keinen Zugriff auf die Zwischenablage, deshalb erscheint der ganze Text markiert:
+Strg+C kopiert ihn. Wähle mit der Maus eine Stelle aus, um nur diese zu kopieren. Der
+Textmarker färbt die ausgewählte Stelle rot, grün, blau oder violett; **Markierung
+entfernen** hebt Markierungen in der Auswahl wieder auf. Markierte Stellen erscheinen in
+ihrer Tinte auf dem Pergament, und **Markierte Stellen** listet alle zum Kopieren auf.
+Eine Markierung merkt sich ihre Worte und bleibt deshalb auch dann auf ihnen, wenn die
+Seite neu erfasst wird.
+
 ![Bibliothek](../../Artwork/Screen/12_Library.png)
 
 ## Rezepte
@@ -266,6 +275,10 @@ nicht.
 Gespeichert werden nur die Namen in deinen SavedVariables; Flüster- und Emote-Texte
 werden gar nicht gespeichert. Der Einheitentooltip eines bekannten Spielers zeigt die
 Begegnungen.
+
+Ein Rechtsklick auf einen Spieler in der Liste öffnet das Spielermenü des Spiels wie
+bei einem Namen im Chat: Anflüstern, Einladen, als Freund hinzufügen, Ignorieren und
+so weiter.
 
 ![Begegnungen](../../Artwork/Screen/06_Encounters.png)
 

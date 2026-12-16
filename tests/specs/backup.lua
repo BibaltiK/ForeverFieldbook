@@ -95,6 +95,31 @@ helpers.test("Codec keeps nested tables, strings and numbers", function()
     helpers.assertEqual(Codec.Deserialize(text)["12"], "string key", "string keys stay strings")
 end)
 
+helpers.test("Codec writes whole numbers beyond 32 bits", function()
+    -- The game's string.format refuses %d for values outside 32 bits.
+    local format = string.format
+    string.format = function(pattern, ...)
+        if pattern:find("%d", 1, true) then
+            for index = 1, select("#", ...) do
+                local number = select(index, ...)
+                if type(number) == "number" and (number > 2147483647 or number < -2147483648) then
+                    error("integer overflow attempting to store " .. number)
+                end
+            end
+        end
+        return format(pattern, ...)
+    end
+
+    local ok, text = pcall(Codec.Serialize, { checksum = 2947463093, low = -2947463093, max = 999999999999999 })
+    string.format = format
+
+    helpers.assertTrue(ok, "serialized: " .. tostring(text))
+    local value = Codec.Deserialize(text)
+    helpers.assertEqual(value.checksum, 2947463093, "large checksum")
+    helpers.assertEqual(value.low, -2947463093, "large negative")
+    helpers.assertEqual(value.max, 999999999999999, "largest exact integer")
+end)
+
 helpers.test("Codec leaves out functions and refuses damaged text", function()
     local text = Codec.Serialize({ keep = 1, skip = print, [print] = 2 })
     helpers.assertTrue(sameValue(Codec.Deserialize(text), { keep = 1 }), "only plain values")

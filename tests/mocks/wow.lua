@@ -425,8 +425,22 @@ function Widget:GetText()
     return self.__text
 end
 
+-- Replaces the selection `__selection = { offset, length }` set by a test, or
+-- appends without one.
 function Widget:Insert(text)
-    self:SetText((self.__text or "") .. text)
+    local current = self.__text or ""
+    local selection = rawget(self, "__selection")
+    if selection then
+        self.__selection = nil
+        self:SetText(current:sub(1, selection[1]) .. text .. current:sub(selection[1] + selection[2] + 1))
+        return
+    end
+
+    self:SetText(current .. text)
+end
+
+function Widget:SetCursorPosition(position)
+    self.__cursor = position
 end
 
 function Widget:SetChecked(checked)
@@ -1420,8 +1434,15 @@ function mock.Install()
 
     mock.tooltipCallbacks = {}
     _G.TooltipDataProcessor = {
+        -- Like the client, every registered post-call runs, in registration order.
         AddTooltipPostCall = function(tooltipType, fn)
-            mock.tooltipCallbacks[tooltipType] = fn
+            local previous = mock.tooltipCallbacks[tooltipType]
+            mock.tooltipCallbacks[tooltipType] = previous
+                    and function(...)
+                        previous(...)
+                        fn(...)
+                    end
+                or fn
         end,
     }
 

@@ -41,7 +41,9 @@ local function buildChoiceDialog()
     local frame = Theme.CreatePanel(UIParent)
     frame:SetSize(400, 200)
     frame:SetPoint("CENTER")
-    frame:SetFrameStrata("DIALOG")
+    -- Above the Fieldbook window, which shares DIALOG and rises when clicked.
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
+    frame:SetToplevel(true)
     frame:EnableMouse(true)
     frame:Hide()
 
