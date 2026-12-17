@@ -43,22 +43,29 @@ without further text.
 ## Notes
 
 Notes are free-form and belong to the active data mode; in character mode they are
-per character. They auto-save while you type and can be
-created, edited, tagged and searched. The notes list uses the same filter bar as the
-other lists: filter by tag and date, group by first tag or by the zone of the note's
-place, and sort like any other list.
+per character. They have a title, tags (separated by commas) and a text, and can be
+created, edited and searched. The notes list uses the same filter bar as the other
+lists: filter by tag and date, group by first tag or by the zone of the note's place,
+and sort like any other list.
+
+Changes are kept only when you press **Save**. Leaving a note with unsaved changes asks
+whether to save them, discard them or stay on the note. **Delete** deletes the note
+after a question.
 
 With **New note**, **Save note in** chooses whether the new note belongs to account mode
 (shared with all characters) or character mode (this character only). The view switches
 to the chosen scope so the note appears at once. For an existing note the choice is
 fixed. Notes created with **Add note** in the detail view of a creature, item, quest,
 recipe, fishing or gathering place or player belong to the active mode. The record
-lists its notes, and the note opens the record again.
+lists its notes, and the note opens the record again; **Unlink** removes that link.
 
 Shift-clicking an item, quest or spell while the note text has the focus adds its link
-to the text. The linked entries are listed below the text and open their own records.
+to the text. The linked entries are listed under **Mentioned** and open their own
+records.
 
-**Set place** stores your current position with the note. `/ff note <text>` writes a
+**Set place** stores your current position with the note. A click on the place shows
+it on the world map, a right-click sets a waypoint, and **Remove** takes the place off
+the note again. `/ff note <text>` writes a
 note with that text at your current position; `/ff note` on its own opens a new note.
 Notes with a place are shown as [map pins](interface.md#places-and-the-world-map) when
 that option is on.
@@ -73,6 +80,11 @@ stored in SavedVariables, so it always matches the client's current state. Track
 items are written to the [data mode](getting-started.md#account-mode-and-character-mode)
 that is active when you add them.
 
+The buttons above the list switch between all entries, mounts, pets and tracked items;
+the filter shows collected or missing entries. To track an item or toy, enter its item
+ID or link and press **Enter** or **Track item**. **Untrack** in the detail view stops
+tracking it.
+
 ![Collection](../../Artwork/Screen/11_Collection.png)
 
 ## Bestiary
@@ -83,6 +95,7 @@ creatures. Attackable creatures appear as **Mobs** with kill count, last kill, l
 looted money and zones. They can be sorted by name, average money or total value per
 kill (money plus the merchant value of the loot). Friendly creatures appear as
 **NPCs** with sightings only. A 3D model preview is shown in the detail view.
+**Forget** deletes a creature at once, without a question.
 
 Merchant NPCs record their merchant type — the dominant item class of their stock —
 and their stock with sell prices. Limited items are highlighted with the remaining
@@ -190,7 +203,13 @@ quest in or abandoning it always removes its errands.
 Every book and writing you open in the client is recorded. All pages are captured
 automatically unless you turn that off; complete writings are not paged through again
 on later visits. You can list them, search the page text and read all pages of a
-writing on one sheet of parchment.
+writing on one sheet of parchment; each page shows its number.
+
+**Show** in the Filter menu lists all writings, only books, only single-page documents or the
+writings that are only partially recorded. The list sorts A-Z or by the last read and
+groups by zone. Documents with a single page show a scroll icon, books with several
+pages a book, also in links from other tabs and in the chronicle. **Forget** deletes a
+writing after a question.
 
 Mail and letters are ignored, and the automatic page turns step aside while the
 DialogueUI book frame is open. When the optional **Spoken Readables** addon is
@@ -304,7 +323,11 @@ stays folded after a reload.
 
 A right-click on an errand, a quest or a group of your own opens a menu:
 
-- **Hide** takes it out of the window, **Show** brings it back.
+- **Hide** takes it out of the window, **Show** brings it back. With the option **Show
+  hidden errands where they can be obtained** (on by default), a hidden errand comes
+  back while you are in a zone where a recorded merchant sells, a gathering place
+  yields or a creature drops something it still needs, the item itself or one of its
+  reagents. It is marked "Hidden, obtainable here" and leaves again in another zone.
 - **Move to group** puts an errand of no quest into a group of your own, which says
   what it is for, or into a **New group...** that you name. The same item in the same
   group adds up. A group shows how many of its errands are done; its menu renames or
@@ -315,9 +338,12 @@ A right-click on an errand, a quest or a group of your own opens a menu:
 The gear in the title filters the window like the quest log: done and hidden errands;
 quests, own groups and errands without a group; and how an open errand is obtained
 (crafting, merchants, gathering, loot, recipes to learn, items never seen or unknown
-sources). **Reset filters** shows everything except hidden errands again. The top line
+sources). **Reset filters** shows everything except hidden errands again. Hidden errands
+that the filter shows have a grey background and grey letters, together with the rows
+below them. The top line
 tells how many errands the filter hides. The options page **Errands** can limit quests to
-those the quest log tracks, and hide the window in combat or let clicks through it.
+those the quest log tracks, show hidden errands where they can be obtained, and hide the
+window in combat or let clicks through it.
 
 ## Fishing
 
@@ -364,6 +390,10 @@ Encounters are players you interacted with; simply seeing someone does not count
 
 Only the names are stored in your SavedVariables; whisper and emote texts are not
 stored at all. The unit tooltip of a known player shows the encounters.
+
+The list filters by class, kind of interaction and date, sorts by the latest
+encounter, A-Z or most encounters, and groups by class or guild; the search box also
+finds guilds. **Forget** deletes all encounters with a player after a question.
 
 Right-clicking a player in the list opens the game's player menu, as for a name in
 chat: whisper, invite, add as friend, ignore and so on.

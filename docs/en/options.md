@@ -60,8 +60,10 @@ the client; only the addon's own texts are translated.
 
 ### Buttons
 
-**Open Forever Fieldbook** opens the journal, **Font sizes** its own page; **Windows**
-and **Errands** are further pages below the Fieldbook in the settings.
+**Open Forever Fieldbook** opens the journal, **Font sizes** and **Debug** open their
+pages. **Windows**, **Errands**, **Recording** and **Data** are further pages below
+the Fieldbook in the settings. A right-click on the minimap button also opens the
+options.
 
 ## Font sizes
 
@@ -93,6 +95,9 @@ behaves. Its look is set on the **Windows** page.
   below the quest, without opening the window. Off by default.
 - **Only quests tracked in the quest log** — the errands of a quest show only while the
   quest log tracks the quest, like the objective tracker. Off by default.
+- **Show hidden errands where they can be obtained** — a hidden errand shows again
+  while you are in a zone where a recorded merchant, gathering place or creature has
+  something it still needs. On by default.
 - **Ask before removing an errand** — removing an errand, a quest or a group from the
   right-click menu asks first; when off, it is removed at once.
 - **Fit a size of your own to the content** — the window fits its height to the

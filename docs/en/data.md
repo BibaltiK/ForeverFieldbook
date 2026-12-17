@@ -48,9 +48,20 @@ mode on request.
 
 ## Reset
 
-Each row has a **Reset** button, and **Reset all data** clears all notes, writings,
-bestiary entries, encounters and recorded items after a confirmation. Resetting does
-not change the options or the chosen data mode.
+Each row has a **Reset** button that clears that data set after a confirmation. It
+works on the data chosen at the top of the page, or with **Also in the other mode** on
+both, and does not change the options.
+
+**Reset all data** clears every data set in the same way, after a confirmation: the
+data chosen at the top of the page, or with **Also in the other mode** both. Options,
+font sizes, window positions, filters and the data mode stay. Export what you want to
+keep first.
+
+Afterwards the Fieldbook reads bags, equipment, an open bank and the quest log again
+at once, so what you carry shows up right away.
+
+The errands are not a data set: they belong to the character, are not exported and
+are kept by every reset. Remove them in their window.
 
 ## SavedVariables and migration
 
@@ -58,18 +69,21 @@ The addon uses these SavedVariables:
 
 | Variable | Scope | Content |
 | --- | --- | --- |
-| `ForeverFieldbookDB` | Account | Window position and size, filters and options. |
+| `ForeverFieldbookDB` | Account | Options, filters, font sizes, the data mode per character, and the place and size of the Fieldbook, the abilities window, the errands window and the minimap button. |
 | `ForeverFieldbookItemsDB` | Account | Item entries with names, quality, total finds, quest links and gather spots. |
-| `ForeverFieldbookSharedDB` | Account | Account notes, quests, gathering, encounters and chronicle (`bundle`), plus the account bestiary (`bestiary`). Also the catalog of every recipe a profession window listed. |
+| `ForeverFieldbookSharedDB` | Account | The account records (`bundle`): notes, tracked items, writings with their origin and marks, quests, fishing, gathering, crafts, encounters, chronicle and goals; the account bestiary (`bestiary`); and the catalog of every recipe a profession window listed (`recipeCatalog`). |
 | `ForeverFieldbookRecipesDB` | Account | Account recipes, used in account mode. |
-| `ForeverFieldbookCharDB` | Character | Notes, tracked items, opened writings, chronicle events, quests, gathering, encounters. |
+| `ForeverFieldbookCharDB` | Character | The same records as the account `bundle`, for this character only, plus the character's own data: known and learned recipes, the errands with their groups and folded rows, and the state of the current group. |
 | `ForeverFieldbookBestiaryDB` | Character | Mob and NPC records, loot, money, abilities, services, sightings and spots. |
 | `ForeverFieldbookCharItemsDB` | Character | Character-specific item data. |
 | `ForeverFieldbookCharRecipesDB` | Character | Character recipes, used in character mode. |
 
 All databases carry a schema `version`. Migrations live exclusively in
 `Core/Database.lua`: version 2 moved the former character bestiary into
-`ForeverFieldbookBestiaryDB.npcs`; version 4 added the library.
+`ForeverFieldbookBestiaryDB.npcs`; version 4 added the library; version 5 keeps only
+the recipes a character knows, because older versions stored every recipe of an opened
+profession window. A character that gets its own recipe store
+(`ForeverFieldbookCharRecipesDB`) for the first time takes over the recipes it learned.
 
 ## Privacy
 

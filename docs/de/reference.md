@@ -36,18 +36,29 @@ verstanden.
 | `/ff debug` | Debugmodus umschalten (Entwickler). |
 | `/ff timing` | Zeitmessung umschalten (Entwickler). |
 
-Das Feldbuch kann auch über das Addon-Symbol geöffnet werden.
+Das Feldbuch kann auch über die Minimap-Schaltfläche oder das Addon-Symbol geöffnet
+werden.
 
 ## Maus und Tastatur
 
 | Eingabe | Wirkung |
 | --- | --- |
-| **Strg+C** | Markierten Exporttext kopieren. |
+| **Linksklick** auf die Minimap-Schaltfläche | Feldbuch öffnen oder schließen. |
+| **Rechtsklick** auf die Minimap-Schaltfläche | Optionen öffnen. |
+| **Ziehen** der Minimap-Schaltfläche | Sie am Rand der Minimap verschieben. |
+| **Escape** | Feldbuch schließen; in einem Suchfeld die Suche leeren. |
+| **Strg+C** | Markierten Exporttext kopieren, oder den Text in **Kopieren & markieren** der Bibliothek. |
 | **Strg+V** | Export im Importdialog einfügen. |
+| **Enter** / **Escape** im Zeitraumdialog | Zeitraum des Datumsfilters übernehmen oder abbrechen. |
 | **Shift-Klick** | Gegenstands-, Quest- oder Zauberlink in eine fokussierte Notiz einfügen. |
-| **Rechtsklick** auf einen Ort oder eine Kartenmarkierung | Waypoint setzen. |
+| **Rechtsklick** auf einen Ort oder eine Listenzeile mit Ort | Waypoint setzen. |
+| **Klick** auf eine Feldbuch-Markierung der Weltkarte | Waypoint setzen. |
+| **Rechtsklick** auf einen Spieler in den Begegnungen | Spielermenü des Spiels öffnen. |
 | **- / +** | Alle Gruppen einer Liste ein- oder ausklappen. |
 | **Zurück** | Zum zuvor geöffneten Eintrag zurückkehren. |
+| **Strg-Klick** auf einen Gegenstand in den Besorgungen | Ihn im Feldbuch öffnen. |
+| **Rechtsklick** auf eine Besorgung, Quest oder Gruppe in den Besorgungen | Ihr Menü öffnen: ausblenden, anzeigen, in Gruppe verschieben, umbenennen, auflösen, entfernen. |
+| **Rechtsklick** auf das Fähigkeitenfenster | Es schließen, wenn `/ff target` es offen hält. |
 
 ## Fehlersuche
 
@@ -78,6 +89,15 @@ Das Feldbuch kann auch über das Addon-Symbol geöffnet werden.
   daher werden dort keine Ortsmarkierungen gespeichert.
 - **Text zu klein oder zu groß.** Nutze die Seite [Schriftgrößen](options.md#schriftgrößen);
   Bücher und Notizen erlauben einen größeren Versatz als andere Gruppen.
+- **Eine Notiz hat ihre Änderungen verloren.** Notizen werden nur mit **Speichern**
+  übernommen; beim Verlassen einer Notiz mit ungespeicherten Änderungen fragt das
+  Feldbuch nach.
+- **Das Besorgungsfenster ist weg.** `/ff errands` oder **Besorgungen zeigen** auf der
+  Seite [Besorgungen](options.md#besorgungen) öffnet es wieder. Prüfe **Im Kampf
+  ausblenden** und den Filter hinter dem Zahnrad im Titel, der erledigte, ausgeblendete
+  oder bestimmte Arten von Besorgungen verbergen kann.
+- **Das Fähigkeitenfenster lässt sich nicht verschieben.** Das Schloss unten rechts ist
+  geschlossen; ein Klick darauf gibt das Fenster frei.
 
 ## Lokalisierung
 
@@ -109,24 +129,35 @@ Gegenstands-, Kreatur- und Zonennamen kommen immer vom Client.
   geheime Werte vor der Verwendung in Bedingungen abgesichert und das eingeschränkte
   Kampflog nie abgefragt.
 - `stylua .` formatiert die Quellen, `stylua --check .` prüft sie.
-- `luajit tests/run.lua` führt die Unit-Tests mit einem WoW-API-Mock aus, der die
-  vollständige TOC lädt und die UI-Pfade testet.
-- Ladereihenfolge: Bootstrap → Locales → Localization → Core → Shared → Services → UI
-  → Modules → Book → Options.
+- `lua tests/run.lua` (Lua 5.1; `luajit` geht ebenso) führt die Unit-Tests mit einem
+  WoW-API-Mock aus, der die vollständige TOC lädt und die UI-Pfade testet.
+  `python -m unittest discover -s tests -p "release_notes_test.py"` testet das Skript
+  für die Release Notes. Beide laufen zusammen mit `stylua --check .` bei jedem Push
+  auf `master`.
+- Ladereihenfolge: Bootstrap → Locales → Localization → Core → Shared → Services →
+  UI-Grundlagen und Widgets → Modules → Hilfe, Feldbuchfenster, Tooltips und kleine
+  Fenster → Options.
 
 ```
-Core/      Bootstrap, Localization, Util, Compat, Events, Database
+Core/      Bootstrap, Localization, Util, Compat, Events, Announce, Database
 Shared/    Constants, Cache, Grouping, Codec
-Services/  Search, Notes, Collection, Bestiary, NpcServices, Books, Items, Loot,
-           Locations, Quests, Chronicle, DataSets, Backup, …
+Services/  Search, Notes, Collection, Bestiary, Abilities, NpcServices, Books,
+           BookOrigins, BookMarks, Items, Loot, Vendor, Mail, Inventory, Quests,
+           QuestItems, Recipes, Crafting, Errands, Overview, Chronicle, Goals,
+           DataSets, Backup, …
 Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Recipes/, Crafting/,
-           Quests/, Fishing/, Gathering/, Encounters/, Chronicle/, Dashboard, Search,
-           Toolbar
-UI/        Theme, Book, MapPins, MapCrops, Portraits, Widgets/
-Options/   Einstellungsfenster, Schriftgrößen, Fenster, Besorgungen, Daten, Debug
+           Quests/, Fishing/, Gathering/, Encounters/, Chronicle/, Dashboard, Goals,
+           Search, Toolbar
+UI/        Theme, Book, Help, HelpTopics, Minimap, MapPins, MapCrops, Portraits,
+           TargetInfo, Errands, Unit/Item/Book/ObjectTooltip, Widgets/
+Options/   Einstellungsfenster, Schriftgrößen, Fenster, Besorgungen, Erfassung,
+           Daten, Debug
 Locales/   enUS (nur Muster), deDE
-tests/     Runner, Mock, Specs
+tests/     Runner, Mocks, Specs, Test der Release Notes
 ```
+
+Releases entstehen aus Tags über `.github/workflows/release.yml`; die Benennung der
+Tags und die Regeln für das Changelog beschreibt `AGENTS.md`.
 
 ---
 

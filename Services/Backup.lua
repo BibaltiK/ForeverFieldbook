@@ -385,17 +385,19 @@ function Backup.Purge(id, days, both, dryRun)
     return removed
 end
 
--- Deletes the data of the active mode and the account options.
-function Backup.ResetAll()
-    if not ns.db or not ns.charDB then
+-- Clears every data set in the chosen scopes, like Reset does for one set.
+-- Options, windows, filters and the errands of the character stay.
+function Backup.ResetAll(both)
+    if not activeScope() then
         return false
     end
 
-    ns.ResetAccountData()
-    ns.ResetCharacterData()
-    ns.ResetBestiaryData()
-    ns.ResetItemsData()
-    ns.ResetRecipesData()
+    for _, scope in ipairs(changedScopes(both)) do
+        for _, set in ipairs(DataSets.list) do
+            clear(set, scope)
+        end
+    end
+
     ns.DataCleared()
     ns.DataChanged()
     return true

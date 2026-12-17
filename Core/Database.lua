@@ -16,6 +16,8 @@ local function accountDefaults()
             autoQuestErrands = false,
             -- Errands of quests show only while the quest log tracks the quest.
             errandsFollowTracker = false,
+            -- Hidden errands show while the player is in a zone where they can be obtained.
+            errandsShowNearby = true,
             debug = false,
             -- Reports how long opening a tab and drawing portraits take.
             timing = false,
@@ -298,26 +300,6 @@ local function migrate(db, defaults)
     return db
 end
 
--- Resets a database table in place so existing references stay valid for the
--- rest of the session.
-local function resetInto(target, defaults)
-    for key in pairs(target) do
-        target[key] = nil
-    end
-
-    return migrate(target, defaults)
-end
-
--- Resets only the mode-dependent keys, keeping the character's own meta data.
-local function resetBundle(target)
-    local defaults = bundleDefaults()
-    for key in pairs(defaults) do
-        target[key] = nil
-    end
-
-    applyDefaults(target, defaults)
-end
-
 -- Version 1 kept every creature sighting in the character database. Those
 -- entries carry no attackable information, so they move to npcs and are
 -- promoted to mobs on their next attackable sighting.
@@ -420,55 +402,6 @@ function ns.FillAuthors(own, shared, who)
         fillAuthors(own.bundle[key], shared.bundle[key], "firstSeen", "firstSeenBy", who)
         fillAuthors(own.bundle[key], shared.bundle[key], "lastSeen", "lastSeenBy", who)
     end
-end
-
-function ns.ResetAccountData()
-    if not ns.db then
-        return false
-    end
-
-    local modes = ns.db.modes
-    resetInto(ns.db, accountDefaults())
-    ns.db.modes = modes
-    return true
-end
-
-function ns.ResetCharacterData()
-    if not ns.charDB then
-        return false
-    end
-
-    resetBundle(ns.charDB)
-    return true
-end
-
-function ns.ResetBestiaryData()
-    if not ns.bestiaryDB then
-        return false
-    end
-
-    resetInto(ns.bestiaryDB, bestiaryDefaults())
-    return true
-end
-
-function ns.ResetItemsData()
-    if not ns.itemsDB then
-        return false
-    end
-
-    resetInto(ns.itemsDB, itemsDefaults())
-    return true
-end
-
-function ns.ResetRecipesData()
-    if not ns.recipesDB or not ns.characterDB then
-        return false
-    end
-
-    resetInto(ns.recipesDB, recipesDefaults())
-    ns.characterDB.meta.recipesKnown = {}
-    ns.characterDB.meta.recipesLearned = {}
-    return true
 end
 
 local function playerKey()

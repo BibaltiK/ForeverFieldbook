@@ -130,7 +130,7 @@ end
 
 -- The creatures an item drops from, best chance first; a click opens one in the
 -- bestiary. More than MAX_DROPPERS end in a row that opens the item.
-local function addDropperRows(rows, node, key)
+local function addDropperRows(rows, node, key, dimmed)
     local indent = (node.depth + 1) * INDENT
     local droppers = LinkRows.Drops(node.itemID)
     for index = 1, math.min(#droppers, MAX_DROPPERS) do
@@ -138,6 +138,7 @@ local function addDropperRows(rows, node, key)
         row.key = key .. ">" .. row.key
         row.indent = indent
         row.fold = "none"
+        row.dimmed = dimmed
         rows[#rows + 1] = row
     end
 
@@ -151,6 +152,7 @@ local function addDropperRows(rows, node, key)
             indent = indent,
             fold = "none",
             unknown = true,
+            dimmed = dimmed,
         }
     end
 end
@@ -158,7 +160,8 @@ end
 -- Rows of a node and, unless it is folded in, of its reagents or the creatures
 -- it drops from. `foldKeys` collects the keys of all nodes that fold, also of
 -- folded-in ones, so that folding all out reaches them; `rows` is nil below a
--- folded-in node.
+-- folded-in node. `dimmed` greys the rows of a hidden errand that the filter
+-- shows, down to its reagents and creatures.
 -- What tells a node from its siblings in the keys of the rows.
 local function nodeKey(node)
     if node.quest then
@@ -174,7 +177,18 @@ local function nodeKey(node)
     return tostring(node.itemID)
 end
 
-local function addRows(rows, foldKeys, node, key)
+-- Whether every errand a quest or group shows is hidden and greyed.
+local function allDimmed(children)
+    for _, child in ipairs(children) do
+        if not child.errand.h or child.nearby then
+            return false
+        end
+    end
+
+    return true
+end
+
+local function addRows(rows, foldKeys, node, key, dimmed)
     -- Quests and groups list only the errands the filter shows.
     local children = node.shown or node.children
     local drops = node.source == "loot"
@@ -210,21 +224,25 @@ local function addRows(rows, foldKeys, node, key)
         row.value = ("%d/%d"):format(node.have, node.need)
         row.valueColor = valueColor(node)
         -- The quality colour and the greying of unknown items stay in the item
-        -- tab; here grey marks a hidden errand that the filter shows.
+        -- tab; here grey marks a hidden errand that the filter shows. One shown
+        -- because it can be obtained in this zone keeps its colour.
         row.color, row.unknown = nil, nil
-        if node.errand and node.errand.h then
+        if node.nearby then
+            row.subtitle = L["Hidden, obtainable here"] .. "  ·  " .. row.subtitle
+        elseif node.errand and node.errand.h or node.shown and allDimmed(node.shown) then
             row.subtitle = L["Hidden"] .. "  ·  " .. row.subtitle
-            row.unknown = true
+            dimmed = true
         end
+        row.dimmed = dimmed
         rows[#rows + 1] = row
     end
 
     local childRows = not collapsed and rows or nil
     if drops and childRows then
-        addDropperRows(childRows, node, key)
+        addDropperRows(childRows, node, key, dimmed)
     end
     for _, child in ipairs(children or {}) do
-        addRows(childRows, foldKeys, child, key .. ">" .. nodeKey(child))
+        addRows(childRows, foldKeys, child, key .. ">" .. nodeKey(child), dimmed)
     end
 end
 
@@ -241,10 +259,18 @@ local function kindOf(node)
     return node.source or "unknown"
 end
 
-local function errandShown(node, filters)
-    if node.errand.h and not filters.hidden then
-        return false
-    elseif node.missing == 0 then
+-- A hidden errand also shows in `zone`, the zone the player is in while the
+-- option asks for it, when something it still needs can be obtained there.
+local function errandShown(node, filters, zone)
+    -- Whether it can be obtained here is also asked when the filter shows
+    -- hidden errands, so such an errand is marked and not greyed there.
+    if node.errand.h then
+        node.nearby = zone and Errands.ObtainableIn(node, zone) or false
+        if not node.nearby and not filters.hidden then
+            return false
+        end
+    end
+    if node.missing == 0 then
         return filters.done
     end
 
@@ -263,7 +289,7 @@ end
 
 -- The roots the filter shows, quests and groups with only their shown
 -- errands in `shown`, and the number of errands it hides.
-local function filterRoots(roots, filters)
+local function filterRoots(roots, filters, zone)
     local visible, hidden = {}, 0
     for _, root in ipairs(roots) do
         local origin = originShown(root, filters)
@@ -271,7 +297,7 @@ local function filterRoots(roots, filters)
             root.errands, root.shown = {}, {}
             for _, child in ipairs(root.children) do
                 root.errands[#root.errands + 1] = child.errand
-                if origin and errandShown(child, filters) then
+                if origin and errandShown(child, filters, zone) then
                     root.shown[#root.shown + 1] = child
                 else
                     hidden = hidden + 1
@@ -280,7 +306,7 @@ local function filterRoots(roots, filters)
             if #root.shown > 0 then
                 visible[#visible + 1] = root
             end
-        elseif origin and errandShown(root, filters) then
+        elseif origin and errandShown(root, filters, zone) then
             visible[#visible + 1] = root
         else
             hidden = hidden + 1
@@ -674,7 +700,9 @@ function ErrandsWindow.Refresh()
 
     local roots, totals = Errands.Tree()
     forgetRemovedFolds(roots)
-    local visible, hidden = filterRoots(roots, settings().filters)
+    local mapID = ns.db.options.errandsShowNearby and ns.Compat.CurrentMapID()
+    local zone = mapID and ns.Compat.MapName(mapID)
+    local visible, hidden = filterRoots(roots, settings().filters, zone)
     local rows = {}
     wipe(window.foldKeys)
     addSection(rows, QUEST_SECTION, L["Quests"], visible, true)
@@ -747,6 +775,14 @@ ns.On("BAG_UPDATE_DELAYED", ErrandsWindow, function()
     end
 end)
 Theme.OnFontsChanged(ErrandsWindow.Refresh)
+-- Hidden errands that can be obtained in the new zone show there.
+for _, event in ipairs({ "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }) do
+    ns.On(event, ErrandsWindow, function()
+        if ns.db and ns.db.options.errandsShowNearby and settings().shown then
+            ns.Debounce("errand-zone", 0.5, ErrandsWindow.Refresh)
+        end
+    end)
+end
 ns.On("QUEST_WATCH_LIST_CHANGED", ErrandsWindow, function()
     if ns.db and ns.db.options.errandsFollowTracker then
         ErrandsWindow.Refresh()

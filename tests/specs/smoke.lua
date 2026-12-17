@@ -2395,19 +2395,23 @@ helpers.test("The library shows where a writing was found on the map", function(
     ns.UI.Book:Select("books")
 end)
 
-helpers.test("Full reset clears notes, tracked items and options", function()
+helpers.test("Full reset clears the data of the chosen mode and keeps the options", function()
+    ns.db.options.showIDs = true
     local resetButton = mock.FindButtonByText(mock.named.ForeverFieldbookDataPanel, "Alle Daten zurücksetzen")
     helpers.assertTrue(resetButton ~= nil, "full reset button")
-    resetButton.__scripts.OnClick(resetButton)
-    helpers.assertTrue(mock.AcceptPopup(), "full reset confirmation")
+    local dialog = openChoice(resetButton)
+    helpers.assertTrue(dialog ~= nil and dialog:IsShown(), "full reset confirmation")
+    helpers.assertTrue(dialog.check:IsShown(), "choice of the other mode")
+    dialog.accept.__scripts.OnClick(dialog.accept)
     mock.RunTimers()
 
-    helpers.assertEqual(ns.Services.Notes.Count(), 0)
-    helpers.assertEqual(ns.Services.Bestiary.Count("mob"), 0)
-    helpers.assertEqual(ns.Services.Books.Count(), 0)
-    helpers.assertEqual(ns.Services.Items.Count(), 0)
-    helpers.assertEqual(ns.Services.Collection.IsTracked(12345), false)
-    helpers.assertEqual(ns.db.options.showIDs, false)
+    helpers.assertEqual(ns.Services.Notes.Count(), 0, "notes")
+    helpers.assertEqual(ns.Services.Bestiary.Count("mob"), 0, "bestiary")
+    helpers.assertEqual(ns.Services.Books.Count(), 0, "library")
+    helpers.assertEqual(ns.Services.Items.Count(), 0, "items")
+    helpers.assertEqual(ns.Services.Collection.IsTracked(12345), false, "tracked items")
+    helpers.assertEqual(ns.db.options.showIDs, true, "options kept")
+    ns.db.options.showIDs = false
 end)
 
 helpers.test("Secret values are filtered by the compat layer", function()
@@ -5021,7 +5025,18 @@ helpers.test("Errands can be grouped, hidden and filtered", function()
     helpers.assertTrue(window.status:GetText():find("1 ausgeblendet", 1, true) ~= nil, "counted in the status")
     mock.MenuItem("Anzeigen", "hidden").setSelected("hidden")
     local row = shownErrandRow("errand:12345")
-    helpers.assertTrue(row.entry.unknown, "grey while hidden")
+    helpers.assertTrue(row.entry.dimmed, "grey while hidden")
+    helpers.assertTrue(row.dimmedTexture:IsShown(), "on a grey background")
+    helpers.assertEqual(select(1, row.text:GetTextColor()), ns.UI.Theme.colors.dimmed[1], "in grey letters")
+    local below = 0
+    for _, widget in ipairs(mock.frames) do
+        local entry = rawget(widget, "entry")
+        if entry and widget:IsShown() and entry.key and entry.key:find("^errand:12345>") then
+            below = below + 1
+            helpers.assertTrue(entry.dimmed, "its reagents are grey as well")
+        end
+    end
+    helpers.assertTrue(below > 0, "rows below the hidden errand")
     helpers.assertTrue(row.entry.subtitle:find("Ausgeblendet", 1, true) == 1, "marked as hidden")
     rightClick(row)["Anzeigen"].run()
     helpers.assertEqual(Errands.Entries()[1].h, nil, "shown again")
@@ -5065,6 +5080,69 @@ helpers.test("Errands can be grouped, hidden and filtered", function()
     Errands.Remove(Errands.Entries()[1])
     ns.UI.Errands.ToggleShown()
     C_Item.GetItemCount = originalCount
+end)
+
+helpers.test("Hidden errands show in a zone where they can be obtained", function()
+    local Errands = ns.Services.Errands
+    local Items, Bestiary = ns.Services.Items, ns.Services.Bestiary
+    local originalCount, originalMap = C_Item.GetItemCount, C_Map.GetBestMapForUnit
+    local originalVendors, originalFind = Items.Vendors, Bestiary.Find
+    C_Item.GetItemCount = function()
+        return 0
+    end
+    -- A merchant in Westfall sells the item; the player starts in Elwynn Forest.
+    mock.mapNames[2] = "Westfall"
+    Items.Vendors = function(itemID)
+        return itemID == 888 and { { creatureID = 4711, price = 10 } } or originalVendors(itemID)
+    end
+    Bestiary.Find = function(creatureID)
+        return creatureID == 4711 and { maps = { [2] = true } } or originalFind(creatureID)
+    end
+
+    ns.UI.Errands.Add(888, 1)
+    Errands.SetHidden({ Errands.Entries()[1] }, true)
+    ns.UI.Errands.Refresh()
+    helpers.assertEqual(shownErrandRow("errand:888"), nil, "hidden in another zone")
+
+    C_Map.GetBestMapForUnit = function()
+        return 2
+    end
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    mock.RunTimers()
+    local row = shownErrandRow("errand:888")
+    helpers.assertTrue(row ~= nil, "shown where it is sold")
+    helpers.assertTrue(row.entry.subtitle:find("Ausgeblendet, hier erhältlich", 1, true) == 1, "marked")
+    helpers.assertFalse(row.entry.dimmed, "not greyed")
+    helpers.assertFalse(row.dimmedTexture:IsShown(), "no grey background")
+    helpers.assertTrue(errandsWindow().status:GetText():find("ausgeblendet", 1, true) == nil, "not counted as hidden")
+
+    -- Also while the filter shows every hidden errand.
+    ns.db.errands.filters.hidden = true
+    ns.UI.Errands.Refresh()
+    row = shownErrandRow("errand:888")
+    helpers.assertTrue(
+        row.entry.subtitle:find("Ausgeblendet, hier erhältlich", 1, true) == 1,
+        "marked with the filter"
+    )
+    helpers.assertFalse(row.entry.dimmed, "not greyed with the filter")
+    C_Map.GetBestMapForUnit = originalMap
+    ns.UI.Errands.Refresh()
+    helpers.assertTrue(shownErrandRow("errand:888").entry.dimmed, "grey in another zone")
+    ns.db.errands.filters.hidden = false
+    C_Map.GetBestMapForUnit = function()
+        return 2
+    end
+
+    ns.db.options.errandsShowNearby = false
+    ns.UI.Errands.Refresh()
+    helpers.assertEqual(shownErrandRow("errand:888"), nil, "the option turns it off")
+    ns.db.options.errandsShowNearby = true
+
+    Errands.Remove(Errands.Entries()[1])
+    ns.UI.Errands.ToggleShown()
+    C_Item.GetItemCount, C_Map.GetBestMapForUnit = originalCount, originalMap
+    Items.Vendors, Bestiary.Find = originalVendors, originalFind
+    mock.mapNames[2] = nil
 end)
 
 helpers.test("Accepted quests add their errands and take them along when they end", function()

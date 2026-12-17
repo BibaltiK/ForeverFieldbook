@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+- Errands: hidden errands that the filter shows have a grey background and grey
+  letters, together with their reagents and creatures, and a quest or group whose
+  shown errands are all hidden is grey as well. Lists can grey any row this way.
+  Covered by tests.
+- Errands: a hidden errand shows again while you are in a zone where a recorded
+  merchant sells, a gathering place yields or a creature drops something it still
+  needs, the item itself or a reagent. It is marked "Hidden, obtainable here" and is
+  not greyed. The new option **Show hidden errands where they can be obtained** on the
+  options page **Errands** turns this off; it is on by default. Help, guides and a new
+  test cover it.
+- Data: **Reset all data** works like the reset of a single set. It clears every data
+  set of the mode chosen on the data page, or of both modes with **Also in the other
+  mode**, and keeps the options, font sizes, windows and filters. Before, it reset all
+  options as well and ignored the mode chosen on the page. Covered by new tests.
+- Help: a topic of its own for the errands explains how to add them, their window and
+  its right-click menu; the professions topic points to it instead of a long paragraph.
+  The commands list `/ff crafting` among the tabs and `/ff errands`.
+- Documentation brought up to date in English and German: the minimap button, the
+  window (size limits, opaque background, title and status line, 50 steps back), a new
+  section on detail views and their buttons, list rows, **No zone**, the period dialog,
+  map pins and what each tooltip shows. Notes are described as saved only with
+  **Save**; collection, library (filter, scroll icon), bestiary and encounters name
+  their buttons and filters. The data chapter describes **Reset all data** and the
+  choice of the other mode for resets, and that errands are no data set; the
+  SavedVariables table and schema version 5 are updated. The reference adds mouse and
+  keyboard actions, troubleshooting for notes, errands and the abilities lock, and
+  current development notes. The search prefix examples for `item:` and `mob:` were
+  swapped and are fixed.
+- CurseForge description: errands, library origin and copy and mark, tooltips, the
+  minimap button, the professions category and `/ff errands` and `/ff target`; the
+  overview is described as it is and the Retail interface reads `120107`.
+
 ## v1.60.1-0.6.0
 
 - Library: the detail view shows where a writing comes from, above its pages. A writing

@@ -210,6 +210,72 @@ ns.UI.Help.topics = {
         },
     },
     {
+        id = "errands",
+        title = "Errands",
+        icon = "Interface\\Icons\\INV_Misc_Bag_10",
+        sections = {
+            {
+                title = "Adding errands",
+                "Errands are a shopping list per character: items you want to craft, buy, gather or loot, with the amount you want.",
+                {
+                    "Bag button in the items and recipes tabs",
+                    "Adds the item, or the result of a learned recipe, with the amount you enter. A recipe you have not learned yet is added to be learned.",
+                },
+                { "To the errands in the professions tab", "Adds the items of the crafts you planned." },
+                {
+                    "Bag button in the quests tab",
+                    "Adds what the quest needs. Its errands are grouped below the quest and leave the list when you turn it in or abandon it.",
+                },
+                {
+                    "Add errands of accepted quests",
+                    "With this option, accepting a quest adds what it needs by itself.",
+                },
+            },
+            {
+                title = "The errands window",
+                { "/ff errands", "Opens or closes the window. Show errands in the options does the same." },
+                "Every errand is a tree: the amount in your bags and bank against the amount wanted, the crafts left, the reagents you craft yourself, and for the rest the cheapest merchant, a gathering place or the creatures that drop it with their drop chance. Stock counts once for all errands; the top line adds up the merchant prices.",
+                {
+                    "Click the arrow of an item",
+                    "Folds what is below it in or out. The two small buttons below the top line fold all.",
+                },
+                { "Ctrl-click an item", "Opens it in the Fieldbook." },
+                { "Click another entry", "Opens it; a creature opens in the bestiary." },
+                { "Click a section header", "Folds Quests or Own errands." },
+                { "Big button in the title", "Minimizes the window to its title, like the quest tracker." },
+                {
+                    "Gear in the title",
+                    "Filters by done and hidden errands, quests and groups, and how an errand is obtained. Hidden errands it shows are grey. The top line counts what the filter hides.",
+                },
+                {
+                    "Drag the window or its lower right corner",
+                    "Moves or resizes it unless it is locked. Its look is set on the options page Windows.",
+                },
+            },
+            {
+                title = "Right-click menu",
+                {
+                    "Hide or Show",
+                    "Takes an errand, a quest or a group out of the window, or brings it back.",
+                },
+                "With the option Show hidden errands where they can be obtained, a hidden errand comes back while you are in a zone where a recorded merchant, gathering place or creature has something it still needs. It is marked Hidden, obtainable here.",
+                {
+                    "Move to group",
+                    "Puts an errand of no quest into a group of your own, or into a new group you name.",
+                },
+                {
+                    "Rename or dissolve",
+                    "Changes the name of your group or dissolves it; its errands stay on the list.",
+                },
+                {
+                    "Remove",
+                    "Removes the errand, quest or group after asking. The option Ask before removing an errand turns the question off.",
+                },
+                "The options page Errands also shows only quests tracked in the quest log, fits the window to its content, and hides it in combat or lets clicks through it.",
+            },
+        },
+    },
+    {
         id = "commands",
         title = "Commands",
         icon = "Interface\\Icons\\Trade_Engineering",
@@ -218,13 +284,14 @@ ns.UI.Help.topics = {
                 { "/ff", "Opens or closes the window. /fieldbook works the same." },
                 {
                     "/ff and a tab",
-                    "Opens that tab: dashboard, search, goals, notes, collection, bestiary, books, items, quests, recipes, fishing, resources, encounters or chronicle.",
+                    "Opens that tab: dashboard, search, goals, notes, collection, bestiary, books, items, quests, recipes, crafting, fishing, resources, encounters or chronicle.",
                 },
                 {
                     "/ff note and a text",
                     "Saves a note with that text at your position. Without a text a new note opens.",
                 },
                 { "/ff target", "Keeps the abilities window open, or closes it again." },
+                { "/ff errands", "Opens or closes the errands window." },
                 { "/ff pause", "Pauses or resumes all recording." },
                 { "/ff settings", "Opens the options." },
                 { "/ff debug and /ff timing", "Switches for developers." },
@@ -510,7 +577,7 @@ ns.UI.Help.topics = {
                 },
                 {
                     "To the errands",
-                    "Adds the planned items to your errands. Their window shows each errand as a tree: what is in your bags, which reagents you craft yourself, down to their own reagents, and where to buy, gather or loot the rest. Below an item that drops are the creatures it drops from, with their drop chance; click one to open it in the bestiary. Click an item with an arrow to fold what is below it in or out, Ctrl-click to open it in the Fieldbook, the two small buttons below the top line fold all, the big button in the title minimizes the window to its title like the quest tracker; click another entry to open it. Quests and your own errands have sections of their own; click a section header to fold it. The gear in the title filters by done, hidden, origin and how an errand is obtained, like the quest log. Right-click an errand, a quest or a group of your own to hide it, to move an errand into a group you name, or to remove it. Drag its lower right corner to resize it; /ff errands opens and closes the window.",
+                    "Adds the planned items to your errands. The help topic Errands explains their window.",
                 },
             },
         },

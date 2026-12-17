@@ -35,18 +35,29 @@ keyboard shortcuts, troubleshooting and development notes.
 | `/ff debug` | Toggle debug mode (developers). |
 | `/ff timing` | Toggle timing output (developers). |
 
-The Fieldbook can also be opened from the addon compartment.
+The Fieldbook can also be opened with the minimap button or from the addon
+compartment.
 
 ## Mouse and keyboard
 
 | Input | Action |
 | --- | --- |
-| **Ctrl+C** | Copy a selected export text. |
+| **Left-click** on the minimap button | Open or close the Fieldbook. |
+| **Right-click** on the minimap button | Open the options. |
+| **Drag** the minimap button | Move it around the minimap. |
+| **Escape** | Close the Fieldbook; in a search box, clear the search. |
+| **Ctrl+C** | Copy a selected export text, or the text in **Copy and mark** of the library. |
 | **Ctrl+V** | Paste an export into the import dialog. |
+| **Enter** / **Escape** in the period dialog | Apply or cancel the period of the date filter. |
 | **Shift-click** | Add an item, quest or spell link to a focused note. |
-| **Right-click** on a place or map pin | Set a waypoint. |
+| **Right-click** on a place or a list row with a place | Set a waypoint. |
+| **Click** a Fieldbook pin on the world map | Set a waypoint. |
+| **Right-click** a player in the encounters | Open the game's player menu. |
 | **- / +** | Collapse or expand all groups of a list. |
 | **Back** | Return to the entry that was open before. |
+| **Ctrl-click** an item in the errands | Open it in the Fieldbook. |
+| **Right-click** an errand, quest or group in the errands | Open its menu: hide, show, move to group, rename, dissolve, remove. |
+| **Right-click** the abilities window | Close it when it is kept open with `/ff target`. |
 
 ## Troubleshooting
 
@@ -73,6 +84,14 @@ The Fieldbook can also be opened from the addon compartment.
   no place pins are stored there.
 - **Text is too small or too large.** Use the [Font sizes](options.md#font-sizes)
   page; books and notes allow a larger offset than other groups.
+- **A note lost its changes.** Notes are kept only with **Save**; leaving a note with
+  unsaved changes asks first.
+- **The errands window is gone.** `/ff errands` or **Show errands** on the
+  [Errands](options.md#errands) page opens it again. Check **Hide in combat**, and the
+  filter behind the gear in its title, which can hide done, hidden or certain kinds of
+  errands.
+- **The abilities window cannot be moved.** The lock in its bottom right corner is
+  closed; click it to free the window.
 
 ## Localization
 
@@ -102,24 +121,32 @@ one locale file and its entry in `ns.languages` / `ns.languageNames` in
   values are guarded before being used in conditions. The restricted combat log is
   never queried.
 - `stylua .` formats the sources, `stylua --check .` verifies them.
-- `luajit tests/run.lua` runs the unit specs with a WoW API mock that loads the full
-  TOC and smoke-tests the UI paths.
-- Load order: bootstrap → locales → localization → core → shared → services → UI →
-  modules → book → options.
+- `lua tests/run.lua` (Lua 5.1; `luajit` works as well) runs the unit specs with a
+  WoW API mock that loads the full TOC and smoke-tests the UI paths.
+  `python -m unittest discover -s tests -p "release_notes_test.py"` tests the
+  release notes script. Both run with `stylua --check .` on every push to `master`.
+- Load order: bootstrap → locales → localization → core → shared → services → UI base
+  and widgets → modules → help, Fieldbook window, tooltips and small windows → options.
 
 ```
-Core/      Bootstrap, Localization, Util, Compat, Events, Database
+Core/      Bootstrap, Localization, Util, Compat, Events, Announce, Database
 Shared/    Constants, Cache, Grouping, Codec
-Services/  Search, Notes, Collection, Bestiary, NpcServices, Books, Items, Loot,
-           Locations, Quests, Chronicle, DataSets, Backup, …
+Services/  Search, Notes, Collection, Bestiary, Abilities, NpcServices, Books,
+           BookOrigins, BookMarks, Items, Loot, Vendor, Mail, Inventory, Quests,
+           QuestItems, Recipes, Crafting, Errands, Overview, Chronicle, Goals,
+           DataSets, Backup, …
 Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Recipes/, Crafting/,
-           Quests/, Fishing/, Gathering/, Encounters/, Chronicle/, Dashboard, Search,
-           Toolbar
-UI/        Theme, Book, MapPins, MapCrops, Portraits, Widgets/
-Options/   Settings panel, font sizes, windows, errands, data, debug
+           Quests/, Fishing/, Gathering/, Encounters/, Chronicle/, Dashboard, Goals,
+           Search, Toolbar
+UI/        Theme, Book, Help, HelpTopics, Minimap, MapPins, MapCrops, Portraits,
+           TargetInfo, Errands, Unit/Item/Book/ObjectTooltip, Widgets/
+Options/   Settings panel, font sizes, windows, errands, recording, data, debug
 Locales/   enUS (patterns only), deDE
-tests/     Runner, mock, specs
+tests/     Runner, mocks, specs, release notes test
 ```
+
+Releases are built from tags by `.github/workflows/release.yml`; the naming of tags
+and the changelog rules are described in `AGENTS.md`.
 
 ---
 

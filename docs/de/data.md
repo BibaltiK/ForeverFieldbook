@@ -51,10 +51,20 @@ Wunsch auch den anderen Datenmodus umfassen.
 
 ## Zurücksetzen
 
-Jede Zeile hat eine Schaltfläche **Zurücksetzen**, und **Alle Daten zurücksetzen**
-löscht nach einer Bestätigung alle Notizen, Schriftstücke, Bestiariumeinträge,
-Begegnungen und erfassten Gegenstände. Das Zurücksetzen verändert weder die Optionen
-noch den gewählten Datenmodus.
+Jede Zeile hat eine Schaltfläche **Zurücksetzen**, die diesen Datensatz nach einer
+Bestätigung leert. Sie wirkt auf die oben auf der Seite gewählten Daten, mit **Auch im
+anderen Modus** auf beide, und verändert die Optionen nicht.
+
+**Alle Daten zurücksetzen** leert nach einer Bestätigung auf dieselbe Weise alle
+Datensätze: die oben auf der Seite gewählten Daten, mit **Auch im anderen Modus**
+beide. Optionen, Schriftgrößen, Fensterpositionen, Filter und der Datenmodus bleiben
+erhalten. Exportiere vorher, was du behalten willst.
+
+Danach liest das Feldbuch Taschen, Ausrüstung, eine offene Bank und das Questlog sofort
+neu ein, sodass dein Besitz gleich wieder erscheint.
+
+Die Besorgungen sind kein Datensatz: Sie gehören zum Charakter, werden nicht exportiert
+und bleiben bei jedem Zurücksetzen erhalten. Entferne sie in ihrem Fenster.
 
 ## SavedVariables und Migration
 
@@ -62,18 +72,22 @@ Das Addon verwendet diese SavedVariables:
 
 | Variable | Geltung | Inhalt |
 | --- | --- | --- |
-| `ForeverFieldbookDB` | Konto | Fensterposition und -größe, Filter und Optionen. |
+| `ForeverFieldbookDB` | Konto | Optionen, Filter, Schriftgrößen, der Datenmodus pro Charakter sowie Platz und Größe des Feldbuchs, des Fähigkeitenfensters, des Besorgungsfensters und der Minimap-Schaltfläche. |
 | `ForeverFieldbookItemsDB` | Konto | Gegenstandseinträge mit Namen, Qualität, Fundzahl, Questverknüpfungen und Fundorten. |
-| `ForeverFieldbookSharedDB` | Konto | Account-Notizen, Quests, Rohstoffe, Begegnungen und Chronik (`bundle`) sowie Konto-Bestiarium (`bestiary`). Dazu der Katalog aller Rezepte, die ein Berufefenster aufgelistet hat. |
+| `ForeverFieldbookSharedDB` | Konto | Die Kontodaten (`bundle`): Notizen, verfolgte Gegenstände, Schriftstücke mit Herkunft und Markierungen, Quests, Angeln, Rohstoffe, Herstellungen, Begegnungen, Chronik und Ziele; das Konto-Bestiarium (`bestiary`); und der Katalog aller Rezepte, die ein Berufefenster aufgelistet hat (`recipeCatalog`). |
 | `ForeverFieldbookRecipesDB` | Konto | Konto-Rezepte, im Account-Modus verwendet. |
-| `ForeverFieldbookCharDB` | Charakter | Notizen, verfolgte Gegenstände, gelesene Schriftstücke, Chronikereignisse, Quests, Rohstoffe, Begegnungen. |
+| `ForeverFieldbookCharDB` | Charakter | Dieselben Einträge wie das `bundle` des Kontos, nur für diesen Charakter, dazu die eigenen Daten des Charakters: bekannte und gelernte Rezepte, die Besorgungen mit ihren Gruppen und eingeklappten Zeilen und der Zustand der aktuellen Gruppe. |
 | `ForeverFieldbookBestiaryDB` | Charakter | Mob- und NPC-Einträge, Beute, Geld, Fähigkeiten, Dienste, Sichtungen und Orte. |
 | `ForeverFieldbookCharItemsDB` | Charakter | Charakterbezogene Gegenstandsdaten. |
 | `ForeverFieldbookCharRecipesDB` | Charakter | Charakter-Rezepte, im Charaktermodus verwendet. |
 
 Alle Datenbanken haben ein Schema-`version`. Migrationen liegen ausschließlich in
 `Core/Database.lua`: Version 2 verschob das frühere Charakter-Bestiarium nach
-`ForeverFieldbookBestiaryDB.npcs`, Version 4 fügte die Bibliothek hinzu.
+`ForeverFieldbookBestiaryDB.npcs`, Version 4 fügte die Bibliothek hinzu, Version 5
+behält nur die Rezepte, die ein Charakter kennt, weil ältere Versionen jedes Rezept
+eines geöffneten Berufefensters gespeichert haben. Ein Charakter, der zum ersten Mal
+einen eigenen Rezeptspeicher (`ForeverFieldbookCharRecipesDB`) bekommt, übernimmt die
+Rezepte, die er gelernt hat.
 
 ## Datenschutz
 

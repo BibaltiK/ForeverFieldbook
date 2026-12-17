@@ -9,9 +9,9 @@
 Forever Fieldbook quietly records what you meet, find, read and do in the world of
 Azeroth. It keeps your own notes, goals and a day-by-day chronicle in the same book.
 It needs no other addons and works on **WoW Forever** (Interface 16001) and **Retail**
-(Interface 12.1.7) from a single download.
+(Interface 120107) from a single download.
 
-Open it with **`/ff`** or from the addon compartment.
+Open it with **`/ff`**, the minimap button or the addon compartment.
 
 > **AI-generated content:** The code, the documentation and this description of
 > Forever Fieldbook were created with the help of AI. The author reviews and tests
@@ -22,10 +22,10 @@ Open it with **`/ff`** or from the addon compartment.
 ### What you get
 
 **Overview**
-- The newest entries of every category on one page.
-- Your most seen creatures and most found items.
-- The services and rare creatures of the place you are in.
-- Your open goals.
+- Tiles that count your records and what is new today.
+- The quests, creatures, resources, fishing places and merchants of the place you are
+  in, or of any other place with records.
+- The newest entries of every category and your open goals.
 
 **Bestiary**
 - Creatures with kills, loot, money per kill, zones and a 3D model.
@@ -42,11 +42,22 @@ Open it with **`/ff`** or from the addon compartment.
 
 **Library**
 - Books, letters and plaques, read page by page and kept in full.
+- Where a writing comes from: the item or the place where you found it, who handed it
+  out, its quests and to whom it goes back.
+- Copy the text with Ctrl+C and mark passages with a highlighter in four inks.
+- Item tooltips tell whether a writing is already in your library.
 
 **Recipes and collection**
 - Known and learned recipes, mounts and pets, each with the date you got them.
 - Professions: what you crafted and how many, your skill, a reagent planner and the
   profit at merchant prices.
+
+**Errands**
+- A small shopping list per character for crafts, items and quests: what is in your
+  bags and bank, which reagents you craft yourself, and the cheapest merchant,
+  gathering place or creature for the rest.
+- Quests can add what they need by themselves; their errands leave the list when the
+  quest is turned in.
 
 **Fishing and resources**
 - Fishing spots with their catch.
@@ -77,8 +88,10 @@ Open it with **`/ff`** or from the addon compartment.
   `zone:westfall` lists everything recorded in Westfall.
 - **Multi-choice filters**, a **date filter** (today, last 7 days or your own period),
   **grouping** and **sorting**. Every list remembers them.
-- **Map pins and waypoints** for notes, fishing spots and gathering finds. TomTom is
-  supported when it is installed.
+- **Map pins and waypoints** for creatures, notes, fishing spots, gathering finds and
+  the origin of writings. TomTom is supported when it is installed.
+- **Tooltips** show your kills and sightings of creatures, your encounters with
+  players and how often you crafted an item.
 - A **built-in help** behind the **?** button explains every tab and button.
 
 ---
@@ -88,7 +101,7 @@ Open it with **`/ff`** or from the addon compartment.
 - **Account or character view** – switch between both at any time. Switching only
   changes the view; nothing is deleted.
 - **Per-category recording** – turn the bestiary, items, quests, fishing, resources,
-  encounters or library on or off one by one. `/ff pause` stops all recording.
+  professions, encounters or library on or off one by one. `/ff pause` stops all recording.
 - **Export, import and reset** of every data set. The export is a compact text you
   can back up or carry to another computer.
 - **English and German**, chosen in the options or taken from the client.
@@ -111,6 +124,8 @@ Open it with **`/ff`** or from the addon compartment.
 | `/ff search` | Open the search |
 | `/ff goals` | Open your goals |
 | `/ff note <text>` | Write a note at your position |
+| `/ff errands` | Open or close the errands |
+| `/ff target` | Keep the abilities window open |
 | `/ff pause` | Pause or resume recording |
 | `/ff settings` | Open the options |
 
@@ -139,9 +154,9 @@ Forever Fieldbook hält still im Hintergrund fest, was du in der Welt von Azerot
 triffst, findest, liest und erlebst. Deine Notizen, Ziele und eine Chronik deiner
 Reise stehen im selben Buch. Es braucht keine anderen Addons und läuft mit einem
 einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
-(Interface 12.1.7).
+(Interface 120107).
 
-Öffnen mit **`/ff`** oder über das Addon-Symbol.
+Öffnen mit **`/ff`**, über die Minimap-Schaltfläche oder das Addon-Symbol.
 
 > **KI-generierte Inhalte:** Code, Dokumentation und diese Beschreibung von Forever
 > Fieldbook wurden mit Hilfe von KI erstellt. Der Autor prüft und testet jede
@@ -152,10 +167,10 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 ### Was dich erwartet
 
 **Übersicht**
-- Die neuesten Einträge aller Kategorien auf einen Blick.
-- Die meistgesehenen Kreaturen und meistgefundenen Gegenstände.
-- Die Dienste und seltenen Kreaturen deines Aufenthaltsorts.
-- Deine offenen Ziele.
+- Kacheln, die deine Einträge zählen und zeigen, was heute neu ist.
+- Die Quests, Kreaturen, Rohstoffe, Angelplätze und Händler deines Aufenthaltsorts oder
+  jedes anderen Orts mit Einträgen.
+- Die neuesten Einträge aller Kategorien und deine offenen Ziele.
 
 **Bestiarium**
 - Kreaturen mit Kills, Beute, Gold pro Kill, Zonen und 3D-Modell.
@@ -172,12 +187,24 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 
 **Bibliothek**
 - Bücher, Briefe und Tafeln, Seite für Seite gelesen und vollständig aufbewahrt.
+- Woher ein Schriftstück stammt: der Gegenstand oder der Fundort, wer es ausgegeben
+  hat, seine Quests und an wen es zurückgeht.
+- Den Text mit Strg+C kopieren und Stellen mit einem Textmarker in vier Tinten
+  markieren.
+- Gegenstands-Tooltips zeigen, ob ein Schriftstück schon in deiner Bibliothek steht.
 
 **Rezepte und Sammlung**
 - Bekannte und erlernte Rezepte, Reittiere und Haustiere, jeweils mit dem Datum, an
   dem du sie bekommen hast.
 - Berufe: was und wie viel du hergestellt hast, deine Fertigkeit, ein Reagenzienplaner
   und der Gewinn zu Händlerpreisen.
+
+**Besorgungen**
+- Eine kleine Einkaufsliste pro Charakter für Herstellungen, Gegenstände und Quests:
+  was in Taschen und Bank liegt, welche Reagenzien du selbst herstellst, und der
+  günstigste Händler, Sammelort oder die Kreatur für den Rest.
+- Quests können ihren Bedarf selbst eintragen; ihre Besorgungen verschwinden, sobald
+  die Quest abgegeben ist.
 
 **Angeln und Rohstoffe**
 - Angelplätze mit ihrem Fang.
@@ -210,8 +237,10 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 - **Mehrfachfilter**, ein **Datumsfilter** (heute, letzte 7 Tage oder ein eigener
   Zeitraum), **Gruppierung** und **Sortierung**. Jede Liste merkt sich ihre
   Einstellungen.
-- **Kartenmarkierungen und Wegpunkte** für Notizen, Angelplätze und Funde. TomTom
-  wird unterstützt, wenn es installiert ist.
+- **Kartenmarkierungen und Wegpunkte** für Kreaturen, Notizen, Angelplätze, Funde und
+  die Herkunft von Schriftstücken. TomTom wird unterstützt, wenn es installiert ist.
+- **Tooltips** zeigen deine Kills und Sichtungen von Kreaturen, deine Begegnungen mit
+  Spielern und wie oft du einen Gegenstand hergestellt hast.
 - Eine **eingebaute Hilfe** hinter dem **?**-Knopf erklärt jeden Tab und jeden
   Knopf.
 
@@ -222,7 +251,7 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 - **Account- oder Charakteransicht** – jederzeit umschaltbar. Umschalten ändert nur
   die Ansicht, gelöscht wird nichts.
 - **Erfassung pro Kategorie** – Bestiarium, Gegenstände, Quests, Angeln, Rohstoffe,
-  Begegnungen und Bibliothek einzeln ein- und ausschalten. `/ff pause` hält die
+  Berufe, Begegnungen und Bibliothek einzeln ein- und ausschalten. `/ff pause` hält die
   gesamte Erfassung an.
 - **Export, Import und Zurücksetzen** jedes Datensatzes. Der Export ist ein kompakter
   Text, den du sichern oder auf einen anderen Rechner mitnehmen kannst.
@@ -247,6 +276,8 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 | `/ff search` | Suche öffnen |
 | `/ff goals` | Ziele öffnen |
 | `/ff note <Text>` | Notiz an deiner Position schreiben |
+| `/ff errands` | Besorgungen öffnen oder schließen |
+| `/ff target` | Fähigkeitenfenster offen halten |
 | `/ff pause` | Erfassung anhalten oder fortsetzen |
 | `/ff settings` | Optionen öffnen |
 

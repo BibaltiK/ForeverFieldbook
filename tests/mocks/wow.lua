@@ -452,7 +452,14 @@ function Widget:ValidateResetState() end
 
 function Widget:SetWordWrap() end
 
-function Widget:SetTextColor() end
+function Widget:SetTextColor(r, g, b, a)
+    self.textColor = { r, g, b, a }
+end
+
+function Widget:GetTextColor()
+    local color = self.textColor or { 1, 1, 1, 1 }
+    return color[1], color[2], color[3], color[4] or 1
+end
 
 function Widget:SetShadowColor() end
 

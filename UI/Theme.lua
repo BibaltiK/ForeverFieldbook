@@ -12,6 +12,9 @@ Theme.colors = {
     accent = { 1.0, 0.82, 0.22 },
     text = { 0.95, 0.92, 0.84 },
     muted = { 0.66, 0.6, 0.5 },
+    -- Text and background of rows that are hidden but shown on request.
+    dimmed = { 0.55, 0.55, 0.55 },
+    dimmedBackground = { 0.5, 0.5, 0.5, 0.12 },
     positive = { 0.45, 0.8, 0.4 },
 }
 

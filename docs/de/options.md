@@ -62,9 +62,10 @@ Addons.
 
 ### Schaltflächen
 
-**Forever Fieldbook öffnen** öffnet das Journal, **Schriftgrößen** die gleichnamige
-Seite; **Fenster** und **Besorgungen** sind weitere Seiten unter dem Feldbuch in den
-Einstellungen.
+**Forever Fieldbook öffnen** öffnet das Journal, **Schriftgrößen** und **Debug**
+öffnen ihre Seiten. **Fenster**, **Besorgungen**, **Erfassung** und **Daten** sind
+weitere Seiten unter dem Feldbuch in den Einstellungen. Auch ein Rechtsklick auf die
+Minimap-Schaltfläche öffnet die Optionen.
 
 ## Schriftgrößen
 
@@ -98,6 +99,9 @@ Fenster verhält. Ihr Aussehen steht auf der Seite **Fenster**.
   Standardmäßig aus.
 - **Nur im Questlog verfolgte Quests** — die Besorgungen einer Quest erscheinen nur,
   solange das Questlog die Quest verfolgt, wie die Zielverfolgung. Standardmäßig aus.
+- **Ausgeblendete Besorgungen am Bezugsort zeigen** — eine ausgeblendete Besorgung
+  erscheint wieder, solange du in einer Zone bist, in der ein erfasster Händler,
+  Sammelort oder eine Kreatur etwas hat, das ihr noch fehlt. Standardmäßig an.
 - **Vor dem Entfernen einer Besorgung fragen** — das Entfernen einer Besorgung, Quest
   oder Gruppe über das Rechtsklickmenü fragt erst nach; ausgeschaltet wird sofort
   entfernt.

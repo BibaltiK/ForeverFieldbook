@@ -48,8 +48,9 @@ function Widgets.SetEntryIcon(texture, entry)
             texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         end
     end
-    texture:SetDesaturated(entry.unknown == true)
-    texture:SetAlpha(entry.unknown and 0.5 or 1)
+    local grey = entry.unknown == true or entry.dimmed == true
+    texture:SetDesaturated(grey)
+    texture:SetAlpha(grey and 0.5 or 1)
 end
 
 -- Rows of a tree keep a column for the arrow, so items with and without
@@ -84,7 +85,7 @@ local function setIcon(row, entry)
     row.icon:SetSize(size, size)
     row.iconBorder:SetPoint("LEFT", 4 + (entry.indent or 0) + foldWidth(entry), 0)
 
-    local border = not entry.unknown and (entry.borderColor or entry.color) or Theme.colors.border
+    local border = not (entry.unknown or entry.dimmed) and (entry.borderColor or entry.color) or Theme.colors.border
     row.iconBorder:SetColorTexture(border[1], border[2], border[3], 1)
 end
 
@@ -113,10 +114,16 @@ local function setEntry(row, entry)
     row.headerIcon:SetShown(header)
     row.divider:SetShown(not header)
 
+    local dimmed = entry.dimmed == true
+    row.dimmedTexture:SetShown(dimmed)
     row.text:SetText(entry.text or "")
-    setTextColor(row.text, entry.unknown and Theme.colors.muted or entry.color or Theme.colors.text)
+    setTextColor(
+        row.text,
+        dimmed and Theme.colors.dimmed or entry.unknown and Theme.colors.muted or entry.color or Theme.colors.text
+    )
     row.value:SetText(entry.value or "")
-    setTextColor(row.value, entry.valueColor or Theme.colors.muted)
+    setTextColor(row.value, dimmed and Theme.colors.dimmed or entry.valueColor or Theme.colors.muted)
+    setTextColor(row.subtitle, dimmed and Theme.colors.dimmed or Theme.colors.muted)
 
     local subtitle = entry.subtitle
     local hasSubtitle = not header and subtitle ~= nil and subtitle ~= ""
@@ -197,7 +204,8 @@ end
 -- text, subtitle (second line), value and valueColor (right side), color,
 -- icon or iconAtlas, portrait (creature id, shown instead of the icon),
 -- mapSpot (a place whose piece of the map is shown instead of the icon),
--- iconInset, borderColor, unknown (greyed out), questKind,
+-- iconInset, borderColor, unknown (greyed out), dimmed (grey text and a grey
+-- background, for entries that are hidden but shown on request), questKind,
 -- bar (share from 0 to 1 next to the value), indent, fold ("expanded" or
 -- "collapsed" shows an arrow left of the icon, "none" only keeps its column)
 -- for trees, and header with collapsed for group headers. `fontGroup` names the size option of its texts.
@@ -220,6 +228,17 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     row.selectedTexture:SetAllPoints()
     row.selectedTexture:SetColorTexture(accent[1], accent[2], accent[3], 0.14)
     row.selectedTexture:Hide()
+
+    local dimmedBackground = Theme.colors.dimmedBackground
+    row.dimmedTexture = row:CreateTexture(nil, "BACKGROUND")
+    row.dimmedTexture:SetAllPoints()
+    row.dimmedTexture:SetColorTexture(
+        dimmedBackground[1],
+        dimmedBackground[2],
+        dimmedBackground[3],
+        dimmedBackground[4]
+    )
+    row.dimmedTexture:Hide()
 
     row.selectedEdge = row:CreateTexture(nil, "ARTWORK")
     row.selectedEdge:SetWidth(2)

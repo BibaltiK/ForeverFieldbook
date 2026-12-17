@@ -307,6 +307,39 @@ helpers.test("Reset clears a set in the chosen scopes", function()
     helpers.assertEqual(character.bundle.tracked[5], nil, "other mode on request")
 end)
 
+helpers.test("Reset all clears every set in the chosen scopes and keeps the rest", function()
+    local account, character = setUp()
+    account.bundle.notes[1] = { title = "a" }
+    account.bundle.nextNoteID = 2
+    account.bundle.fishing.a = { firstSeen = 1 }
+    account.bestiary.mobs[1] = { kills = 2 }
+    account.items.items[3] = { s = 1 }
+    account.recipes.recipes[7] = { name = "Bread" }
+    character.bundle.fishing.b = { firstSeen = 1 }
+    ns.characterDB.meta.recipesKnown[7] = true
+    ns.characterDB.meta.errands = { { i = 3, n = 1 } }
+    ns.db = { options = { showKillTooltip = true } }
+
+    local clearsBefore = clears
+    helpers.assertTrue(Backup.ResetAll(false))
+    helpers.assertEqual(next(account.bundle.notes), nil, "notes")
+    helpers.assertEqual(account.bundle.nextNoteID, 1, "note ids start over")
+    helpers.assertEqual(next(account.bundle.fishing), nil, "fishing")
+    helpers.assertEqual(next(account.bestiary.mobs), nil, "bestiary")
+    helpers.assertEqual(next(account.items.items), nil, "items")
+    helpers.assertEqual(next(account.recipes.recipes), nil, "recipes")
+    helpers.assertEqual(clears, clearsBefore + 1, "the current state is read again")
+    helpers.assertTrue(character.bundle.fishing.b ~= nil, "other mode kept")
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[7], true, "learned state belongs to the character")
+    helpers.assertEqual(#ns.characterDB.meta.errands, 1, "errands kept")
+    helpers.assertEqual(ns.db.options.showKillTooltip, true, "options kept")
+
+    helpers.assertTrue(Backup.ResetAll(true))
+    helpers.assertEqual(next(character.bundle.fishing), nil, "other mode on request")
+    helpers.assertEqual(next(ns.characterDB.meta.recipesKnown), nil, "character reset clears known recipes")
+    helpers.assertEqual(#ns.characterDB.meta.errands, 1, "errands kept in the character scope too")
+end)
+
 helpers.test("Recipes merge with the character's known recipes", function()
     local account, character = setUp()
     Backup.SetMode("character")

@@ -7,7 +7,8 @@ local _, ns = ...
 -- from a quest carry q = quest id and are grouped below it; errands of the
 -- player's own groups carry g = group id, with the names of the groups in
 -- meta.errandGroups. h = true hides an errand in the window until the filter
--- shows hidden ones. Every item of the tree is first taken from the bags and the bank; only
+-- shows hidden ones, or, with the option, while the player is in a zone where
+-- it can be obtained. Every item of the tree is first taken from the bags and the bank; only
 -- the rest is crafted from a recipe the character knows or else bought, gathered
 -- or looted. The stock is shared by the whole tree, so an item counted for one
 -- errand is not counted again for another.
@@ -307,6 +308,60 @@ end
 -- recorded merchant, gathering place or creature that drops it.
 function Errands.CanObtain(itemID)
     return Crafting.KnownRecipeFor(itemID) ~= nil or sourceOf(itemID) ~= nil
+end
+
+-- Whether the creature was recorded in the zone named `zone`.
+local function creatureIn(creatureID, zone)
+    local creature = ns.Services.Bestiary.Find(creatureID)
+    for mapID in pairs(creature and creature.maps or EMPTY) do
+        if Compat.MapName(mapID) == zone then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- Whether the item can be bought, gathered or looted in the zone: at any
+-- recorded merchant, gathering place or creature there, not only the one the
+-- tree shows.
+local function obtainableIn(itemID, zone)
+    for _, offer in ipairs(Items.Vendors(itemID)) do
+        if creatureIn(offer.creatureID, zone) then
+            return true
+        end
+    end
+    for _, entry in ipairs(ns.Services.Gathering.PlacesFor(itemID)) do
+        local place = ns.Services.Gathering.Get(entry.key)
+        if place and Compat.MapName(place.mapID) == zone then
+            return true
+        end
+    end
+    for _, creatureID in ipairs(Items.Sources(itemID)) do
+        if creatureIn(creatureID, zone) then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- Whether something still missing in the tree of `node` can be obtained in the
+-- zone named `zone`: the item itself or one of its reagents.
+function Errands.ObtainableIn(node, zone)
+    if node.missing == 0 then
+        return false
+    end
+    if node.itemID and obtainableIn(node.itemID, zone) then
+        return true
+    end
+    for _, child in ipairs(node.children or EMPTY) do
+        if Errands.ObtainableIn(child, zone) then
+            return true
+        end
+    end
+
+    return false
 end
 
 -- A node of the tree: { itemID, need, have, missing, depth, recipeID, crafts,

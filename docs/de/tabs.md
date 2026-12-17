@@ -45,26 +45,32 @@ funktionieren auch ohne weiteren Text.
 ## Notizen
 
 Notizen sind Freitext und gehören zum aktiven Datenmodus; im Charakter-Modus sind sie
-pro Charakter. Sie werden während der Eingabe automatisch gespeichert und können
-erstellt, bearbeitet, mit Schlagwörtern
-versehen und durchsucht werden. Die Notizliste nutzt dieselbe Filterleiste wie die
-anderen Listen: nach Schlagwort und Datum filtern, nach erstem Schlagwort oder der
-Zone des Orts gruppieren und wie jede andere Liste sortieren.
+pro Charakter. Sie haben einen Titel, Schlagwörter (durch Kommas getrennt) und einen
+Text und können erstellt, bearbeitet und durchsucht werden. Die Notizliste nutzt
+dieselbe Filterleiste wie die anderen Listen: nach Schlagwort und Datum filtern, nach
+erstem Schlagwort oder der Zone des Orts gruppieren und wie jede andere Liste
+sortieren.
+
+Änderungen bleiben nur erhalten, wenn du **Speichern** drückst. Verlässt du eine Notiz
+mit ungespeicherten Änderungen, fragt das Feldbuch, ob du sie speichern, verwerfen oder
+bei der Notiz bleiben willst. **Löschen** löscht die Notiz nach einer Rückfrage.
 
 Mit **Neue Notiz** wählst du über **Notiz speichern in**, ob die neue Notiz in den
 Account-Modus (für alle Charaktere) oder in den Charakter-Modus (nur für diesen
 Charakter) gehört. Die Ansicht wechselt zu der gewählten Zuordnung, damit die Notiz
 sofort erscheint. Bei einer vorhandenen Notiz ist die Auswahl festgelegt und nicht mehr
-änderbar. Notizen, die über **Notiz hinzufügen** in der Detailansicht einer Kreatur,
+änderbar. Notizen, die über **Notiz anlegen** in der Detailansicht einer Kreatur,
 eines Gegenstands, einer Quest, eines Rezepts, einer Angel- oder Rohstoffstelle oder
 eines Spielers entstehen, gehören zum jeweils aktiven Modus. Der Eintrag listet seine
-Notizen, und die Notiz öffnet den Eintrag wieder.
+Notizen, und die Notiz öffnet den Eintrag wieder; **Lösen** entfernt diese Verknüpfung.
 
 Shift-Klick auf einen Gegenstand, eine Quest oder einen Zauber fügt dessen Link in
 den Notiztext ein, solange dieser den Fokus hat. Die verlinkten Einträge stehen unter
-dem Text und öffnen ihre eigenen Datensätze.
+**Erwähnt** und öffnen ihre eigenen Datensätze.
 
-**Ort setzen** speichert die aktuelle Position mit der Notiz. `/ff note <Text>` schreibt
+**Ort setzen** speichert die aktuelle Position mit der Notiz. Ein Klick auf den Ort
+zeigt ihn auf der Weltkarte, ein Rechtsklick setzt einen Waypoint, und **Entfernen**
+nimmt den Ort wieder von der Notiz. `/ff note <Text>` schreibt
 eine Notiz mit diesem Text an der aktuellen Position, `/ff note` allein öffnet eine
 neue Notiz. Notizen mit Ort erscheinen als [Kartenmarkierungen](interface.md#orte-und-weltkarte),
 wenn diese Option aktiv ist.
@@ -80,6 +86,12 @@ immer dem aktuellen Clientzustand. Verfolgte Gegenstände werden in den
 [Datenmodus](getting-started.md#account-modus-und-charakter-modus) geschrieben, der beim
 Hinzufügen aktiv ist.
 
+Die Schaltflächen über der Liste wechseln zwischen allen Einträgen, Reittieren,
+Haustieren und verfolgten Gegenständen; der Filter zeigt gesammelte oder fehlende
+Einträge. Um einen Gegenstand oder ein Spielzeug zu verfolgen, gib seine Item-ID oder
+seinen Link ein und drücke **Enter** oder **Gegenstand verfolgen**. **Nicht mehr
+verfolgen** in der Detailansicht beendet das Verfolgen.
+
 ![Sammlung](../../Artwork/Screen/11_Collection.png)
 
 ## Bestiarium
@@ -90,7 +102,8 @@ aktiviert, Kreaturen mit Namensplakette. Angreifbare Kreaturen erscheinen als **
 Killzahl, letztem Kill, Beute, geplündertem Geld und Zonen. Sortierbar sind sie nach
 Name, durchschnittlichem Geld oder Gesamtwert pro Kill (Geld plus Händlerwert der
 Beute). Freundliche Kreaturen stehen als **NPCs** mit Sichtungen. In der Detailansicht
-wird ein 3D-Modell angezeigt.
+wird ein 3D-Modell angezeigt. **Vergessen** löscht eine Kreatur sofort, ohne
+Rückfrage.
 
 Händler-NPCs speichern ihren Händlertyp — die vorherrschende Gegenstandsklasse ihres
 Sortiments — sowie ihr Sortiment mit Verkaufspreisen. Begrenzte Gegenstände werden mit
@@ -205,7 +218,13 @@ Jedes Buch und Schriftstück, das du im Client öffnest, wird erfasst. Alle Seit
 werden automatisch aufgenommen, solange du das nicht abschaltest; vollständige
 Schriftstücke werden bei späteren Besuchen nicht erneut durchgeblättert. Du kannst sie
 listen, den Seitentext durchsuchen und alle Seiten eines Schriftstücks auf einem
-Pergamentblatt lesen.
+Pergamentblatt lesen; jede Seite zeigt ihre Nummer.
+
+**Anzeigen** im Filtermenü listet alle Schriftstücke, nur Bücher, nur einseitige
+Schriftstücke oder die nur teilweise erfassten. Die Liste sortiert A–Z oder nach dem
+zuletzt Gelesenen und gruppiert nach Zone. Einseitige Schriftstücke tragen ein
+Schriftrollen-Symbol, Bücher mit mehreren Seiten ein Buch, auch in Links aus anderen
+Tabs und in der Chronik. **Vergessen** löscht ein Schriftstück nach einer Rückfrage.
 
 Post und Briefe werden ignoriert, und das automatische Umblättern pausiert, solange
 das Buchfenster von DialogueUI offen ist. Ist das optionale Addon **Spoken Readables**
@@ -335,7 +354,12 @@ Abschnittsüberschrift klappt sie ein, und sie bleibt auch nach einem Reload ein
 
 Ein Rechtsklick auf eine Besorgung, eine Quest oder eine eigene Gruppe öffnet ein Menü:
 
-- **Ausblenden** nimmt sie aus dem Fenster, **Anzeigen** holt sie zurück.
+- **Ausblenden** nimmt sie aus dem Fenster, **Anzeigen** holt sie zurück. Mit der
+  Option **Ausgeblendete Besorgungen am Bezugsort zeigen** (standardmäßig an) kommt
+  eine ausgeblendete Besorgung zurück, solange du in einer Zone bist, in der ein
+  erfasster Händler, ein Sammelort oder eine Kreatur etwas liefert, das ihr noch fehlt:
+  den Gegenstand selbst oder eines seiner Reagenzien. Sie trägt dann den Hinweis
+  „Ausgeblendet, hier erhältlich“ und verschwindet in einer anderen Zone wieder.
 - **In Gruppe verschieben** legt eine Besorgung ohne Quest in eine eigene Gruppe, die
   sagt, wofür sie gedacht ist, oder in eine **Neue Gruppe …** mit selbst gewähltem
   Namen. Derselbe Gegenstand in derselben Gruppe wird zusammengezählt. Eine Gruppe zeigt,
@@ -349,9 +373,11 @@ Das Zahnrad im Titel filtert das Fenster wie im Questlog: erledigte und ausgeble
 Besorgungen; Quests, eigene Gruppen und Besorgungen ohne Gruppe; und wie eine offene
 Besorgung beschafft wird (Herstellen, Händler, Sammeln, Beute, Rezepte zum Erlernen, nie
 gesehene Gegenstände oder unbekannte Quellen). **Filter zurücksetzen** zeigt wieder alles
-außer ausgeblendeten Besorgungen. Die oberste Zeile nennt, wie viele Besorgungen der
-Filter ausblendet. Die Optionsseite **Besorgungen** beschränkt Quests auf die im Questlog
-verfolgten und blendet das Fenster im Kampf aus oder lässt Klicks hindurch.
+außer ausgeblendeten Besorgungen. Ausgeblendete Besorgungen, die der Filter zeigt, haben
+einen grauen Hintergrund und graue Schrift, ebenso die Zeilen darunter. Die oberste
+Zeile nennt, wie viele Besorgungen der Filter ausblendet. Die Optionsseite **Besorgungen** beschränkt Quests auf die im Questlog
+verfolgten, zeigt ausgeblendete Besorgungen am Bezugsort und blendet das Fenster im Kampf
+aus oder lässt Klicks hindurch.
 
 ## Angeln
 
@@ -400,6 +426,11 @@ nicht.
 Gespeichert werden nur die Namen in deinen SavedVariables; Flüster- und Emote-Texte
 werden gar nicht gespeichert. Der Einheitentooltip eines bekannten Spielers zeigt die
 Begegnungen.
+
+Die Liste filtert nach Klasse, Art der Interaktion und Datum, sortiert nach der
+letzten Begegnung, A–Z oder den meisten Begegnungen und gruppiert nach Klasse oder
+Gilde; das Suchfeld findet auch Gilden. **Vergessen** löscht nach einer Rückfrage alle
+Begegnungen mit einem Spieler.
 
 Ein Rechtsklick auf einen Spieler in der Liste öffnet das Spielermenü des Spiels wie
 bei einem Namen im Chat: Anflüstern, Einladen, als Freund hinzufügen, Ignorieren und

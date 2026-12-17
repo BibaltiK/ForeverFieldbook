@@ -17,8 +17,10 @@ There are no libraries to install and no external services involved.
 
 1. Copy the `ForeverFieldbook` folder into `Interface\AddOns\` of your WoW installation.
 2. Start the client and enable **Forever Fieldbook** in the addon list.
-3. Open the window with `/ff` (or `/fieldbook`), the addon compartment icon, or the
-   **Open Forever Fieldbook** button in the options.
+3. Open the window with `/ff` (or `/fieldbook`), the button at the minimap, the addon
+   compartment icon, or the **Open Forever Fieldbook** button in the options. A
+   right-click on the minimap button opens the options, and dragging it moves it
+   around the minimap.
 
 ![Overview](../../Artwork/Screen/01_Overview.png)
 
@@ -30,8 +32,9 @@ creatures, resources, fishing places and merchants of your current place, and th
 latest entries of all tabs. A menu lets you switch to any other place with records.
 
 Clicking a tile opens its tab. If something was added today, the tab opens with the
-newest entries first until you open the tab in some other way. Clicking any other
-entry opens its detail view. **Back** returns to the entry that was open before.
+newest entries first until you open the tab in some other way. Hovering a tile names
+today's new entries; the goals tile lists your open goals. Clicking any other entry
+opens its detail view. **Back** returns to the entry that was open before.
 
 The tabs on the left are grouped by topic. A green number beside a tab tells you how
 many entries were added since you last opened it in this session.

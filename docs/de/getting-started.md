@@ -18,8 +18,10 @@ Daten. Es gibt keine Bibliotheken zu installieren und keine externen Dienste.
 1. Kopiere den Ordner `ForeverFieldbook` nach `Interface\AddOns\` deiner
    WoW-Installation.
 2. Starte den Client und aktiviere **Forever Fieldbook** in der Addon-Liste.
-3. Öffne das Fenster mit `/ff` (oder `/fieldbook`), über das Addon-Symbol oder die
-   Schaltfläche **Forever Fieldbook öffnen** in den Optionen.
+3. Öffne das Fenster mit `/ff` (oder `/fieldbook`), über die Schaltfläche an der
+   Minimap, das Addon-Symbol oder die Schaltfläche **Forever Fieldbook öffnen** in den
+   Optionen. Ein Rechtsklick auf die Minimap-Schaltfläche öffnet die Optionen, durch
+   Ziehen verschiebst du sie am Rand der Minimap.
 
 ![Übersicht](../../Artwork/Screen/01_Overview.png)
 
@@ -33,7 +35,8 @@ jedem anderen Ort mit Einträgen.
 
 Ein Klick auf eine Kachel öffnet den zugehörigen Tab. Wurde heute etwas hinzugefügt,
 öffnet er mit den neuesten Einträgen zuerst, bis du ihn auf andere Weise öffnest.
-Ein Klick auf einen Eintrag öffnet seine Detailansicht. **Zurück** führt zu dem
+Fährst du mit der Maus über eine Kachel, nennt sie die heutigen neuen Einträge; die
+Kachel der Ziele listet deine offenen Ziele. Ein Klick auf einen Eintrag öffnet seine Detailansicht. **Zurück** führt zu dem
 Eintrag, der vorher offen war.
 
 Die Tabs links sind nach Themen gruppiert. Eine grüne Zahl neben einem Tab zeigt, wie

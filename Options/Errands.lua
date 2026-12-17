@@ -29,6 +29,11 @@ local sections = {
             description = "Shows the errands of a quest only while the quest log tracks the quest, like the objective tracker.",
         },
         {
+            key = "errandsShowNearby",
+            label = "Show hidden errands where they can be obtained",
+            description = "A hidden errand shows again while you are in a zone where a recorded merchant sells, a gathering place yields or a creature drops something it still needs.",
+        },
+        {
             key = "confirmErrandRemove",
             label = "Ask before removing an errand",
             description = "Removing an errand, a quest or a group from the menu of a right-click asks first. When off, it is removed at once.",

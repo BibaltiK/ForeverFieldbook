@@ -238,12 +238,17 @@ local function addModeChoice(mode, label, anchor)
     return check
 end
 
-local function resetAll()
-    if Backup.ResetAll() then
-        Theme.ApplyFonts()
-        print(L["Data has been reset."])
-        refresh()
-    end
+local function confirmResetAll()
+    Widgets.ConfirmChoice({
+        text = L["Delete the entries of every data set? Options and errands stay."],
+        check = L["Also in the other mode"],
+        onAccept = function(both)
+            if Backup.ResetAll(both) then
+                print(L["Data has been reset."])
+                refresh()
+            end
+        end,
+    })
 end
 
 function DataOptions.Build()
@@ -275,9 +280,7 @@ function DataOptions.Build()
         y = y - ROW_STEP
     end
 
-    local resetAllButton = createButton(panel, 180, L["Reset all data"], function()
-        Widgets.Confirm(L["Delete all notes, writings, bestiary entries, encounters and recorded items?"], resetAll)
-    end)
+    local resetAllButton = createButton(panel, 180, L["Reset all data"], confirmResetAll)
     resetAllButton:SetPoint("TOPLEFT", 0, y - 12)
 
     local hint = Theme.CreateMutedText(
