@@ -16,8 +16,14 @@ local FOLD_WIDTH = 16
 local FOLD_ARROW = "common-dropdown-icon-next"
 -- The arrow points right while folded in and is turned to point down.
 local FOLD_ROTATION = { collapsed = 0, expanded = -math.pi / 2 }
+-- Lists with `foldSigns` show a plus or a minus instead, like group headers,
+-- in the proportions of their art and somewhat smaller, centred in the column.
+local FOLD_SIGNS = { collapsed = "common-button-list-plus", expanded = "common-button-list-minus" }
+local FOLD_SIGN_SCALE = 0.75
 -- Distance of the two text lines from the center of the row.
 local LINE_OFFSET = 8
+-- The least share of the room between text and value an aside keeps.
+local ASIDE_SHARE = 0.4
 
 local function setTextColor(label, color)
     label:SetTextColor(color[1], color[2], color[3])
@@ -62,10 +68,26 @@ end
 local function setFold(row, entry)
     local rotation = entry.fold and FOLD_ROTATION[entry.fold]
     row.foldArrow:SetShown(rotation ~= nil)
-    if rotation then
-        row.foldArrow:SetRotation(rotation)
-        row.foldArrow:SetPoint("LEFT", 2 + (entry.indent or 0), 0)
+    if not rotation then
+        return
     end
+
+    local indent = entry.indent or 0
+    row.foldArrow:ClearAllPoints()
+    if not row.foldSigns then
+        row.foldArrow:SetPoint("LEFT", 2 + indent, 0)
+        row.foldArrow:SetRotation(rotation)
+        return
+    end
+
+    row.foldArrow:SetAtlas(FOLD_SIGNS[entry.fold], true)
+    row.foldArrow:SetSize(row.foldArrow:GetWidth() * FOLD_SIGN_SCALE, row.foldArrow:GetHeight() * FOLD_SIGN_SCALE)
+    row.foldArrow:SetPoint("CENTER", row, "LEFT", 1 + indent + FOLD_WIDTH / 2, 0)
+end
+
+-- An entry may ask for an icon of its own size, such as the head of a tree.
+local function iconSizeOf(row, entry)
+    return entry.iconSize or row.iconSize
 end
 
 local function setIcon(row, entry)
@@ -81,12 +103,17 @@ local function setIcon(row, entry)
 
     Widgets.SetEntryIcon(row.icon, entry)
 
-    local size = row.iconSize - 2 * (entry.iconInset or 0)
+    local frameSize = iconSizeOf(row, entry)
+    local size = frameSize - 2 * (entry.iconInset or 0)
     row.icon:SetSize(size, size)
+    row.iconBorder:SetSize(frameSize + 2, frameSize + 2)
     row.iconBorder:SetPoint("LEFT", 4 + (entry.indent or 0) + foldWidth(entry), 0)
 
+    -- A plain icon stands alone, without the border and the dark square.
+    local plain = entry.iconPlain == true
+    row.iconBack:SetShown(not plain)
     local border = not (entry.unknown or entry.dimmed) and (entry.borderColor or entry.color) or Theme.colors.border
-    row.iconBorder:SetColorTexture(border[1], border[2], border[3], 1)
+    row.iconBorder:SetColorTexture(border[1], border[2], border[3], plain and 0 or 1)
 end
 
 local function setBar(row, entry)
@@ -100,10 +127,32 @@ local function setBar(row, entry)
     end
 
     row.bar:SetPoint("RIGHT", row, "RIGHT", -(8 + valueWidth + 6), 0)
+    local width = entry.barWidth or BAR_WIDTH
+    row.bar:SetWidth(width)
 
-    local color = entry.valueColor or Theme.colors.muted
-    row.barFill:SetWidth(math.max(1, share * BAR_WIDTH))
+    local color = entry.barColor or entry.valueColor or Theme.colors.muted
+    row.barFill:SetWidth(math.max(1, share * width))
     row.barFill:SetColorTexture(color[1], color[2], color[3], 0.85)
+end
+
+-- The aside sits on the line of the text, right before the value. The text
+-- keeps its whole width where it can; the aside takes the rest, but never less
+-- than ASIDE_SHARE of the room, and is cut off beyond that.
+local function setAside(row, left, rightOf, rightPoint)
+    -- What the value and its bar take at the right edge.
+    local reserved = 0
+    if rightOf == row.bar then
+        reserved = row.value:GetWidth() + 6 + row.bar:GetWidth() + 8
+    elseif rightOf == row.value then
+        reserved = row.value:GetUnboundedStringWidth() + 8
+    end
+    local room = row:GetWidth() - left - reserved - 16
+    local wanted = row.aside:GetUnboundedStringWidth()
+    local width =
+        math.max(math.min(wanted, room - row.text:GetUnboundedStringWidth()), math.min(wanted, room * ASIDE_SHARE))
+    row.aside:ClearAllPoints()
+    row.aside:SetPoint("RIGHT", rightOf, rightPoint, -8, 0)
+    row.aside:SetWidth(math.max(1, width))
 end
 
 local function setEntry(row, entry)
@@ -113,6 +162,7 @@ local function setEntry(row, entry)
     row.headerBar:SetShown(header)
     row.headerIcon:SetShown(header)
     row.divider:SetShown(not header)
+    row.band:SetShown(entry.band == true)
 
     local dimmed = entry.dimmed == true
     row.dimmedTexture:SetShown(dimmed)
@@ -130,6 +180,10 @@ local function setEntry(row, entry)
     local hasSubtitle = not header and subtitle ~= nil and subtitle ~= ""
     row.subtitle:SetText(hasSubtitle and subtitle or "")
     row.subtitle:SetShown(hasSubtitle)
+    local aside = not header and entry.aside or nil
+    row.aside:SetText(aside or "")
+    row.aside:SetShown(aside ~= nil)
+    setTextColor(row.aside, dimmed and Theme.colors.dimmed or Theme.colors.muted)
 
     setFold(row, entry)
     setIcon(row, entry)
@@ -145,7 +199,7 @@ local function setEntry(row, entry)
 
     local left = 6 + (entry.indent or 0) + foldWidth(entry)
     if entry.icon or entry.iconAtlas then
-        left = left + row.iconSize + 8
+        left = left + iconSizeOf(row, entry) + 8
     end
 
     -- The text ends where the value or its bar starts, whatever their width.
@@ -155,6 +209,11 @@ local function setEntry(row, entry)
         rightOf, rightPoint = row.bar, "LEFT"
     elseif entry.value then
         rightOf, rightPoint = row.value, "LEFT"
+    end
+
+    if aside then
+        setAside(row, left, rightOf, rightPoint)
+        rightOf, rightPoint = row.aside, "LEFT"
     end
 
     local y = hasSubtitle and LINE_OFFSET or 0
@@ -224,12 +283,15 @@ local function restorePortrait(row)
 end
 
 -- One row of a list. `SetEntry` takes a table with these optional fields:
--- text, subtitle (second line), value and valueColor (right side), color,
--- icon or iconAtlas, portrait (creature id, shown instead of the icon),
--- mapSpot (a place whose piece of the map is shown instead of the icon),
+-- text, subtitle (second line), aside (a note on the line of the text, right
+-- before the value), value and valueColor (right side), color, icon or
+-- iconAtlas, iconSize (instead of the list's), iconPlain (without border),
+-- band (a background band),
+-- portrait (creature id, shown instead of the icon), mapSpot (a place whose piece of the map is shown instead of the icon),
 -- iconInset, borderColor, unknown (greyed out), dimmed (grey text and a grey
 -- background, for entries that are hidden but shown on request), questKind,
--- bar (share from 0 to 1 next to the value), indent, fold ("expanded" or
+-- bar (share from 0 to 1 next to the value) with barWidth and barColor,
+-- height (instead of the list's row height), indent, fold ("expanded" or
 -- "collapsed" shows an arrow left of the icon, "none" only keeps its column)
 -- for trees, and header with collapsed for group headers. `fontGroup` names the size option of its texts.
 function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
@@ -282,6 +344,13 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     row.divider:SetPoint("BOTTOMRIGHT")
     row.divider:SetColorTexture(border[1], border[2], border[3], 0.3)
 
+    -- A band behind rows that head a tree, such as a quest among the errands.
+    local band = Theme.colors.border
+    row.band = row:CreateTexture(nil, "BACKGROUND")
+    row.band:SetAllPoints()
+    row.band:SetColorTexture(band[1], band[2], band[3], 0.22)
+    row.band:Hide()
+
     row.headerBar = row:CreateTexture(nil, "BACKGROUND")
     row.headerBar:SetPoint("BOTTOMRIGHT", 0, 1)
     row.headerBar:SetAtlas("common-button-list-collapseExpand")
@@ -325,6 +394,10 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     row.subtitle:SetJustifyH("LEFT")
     row.subtitle:SetWordWrap(false)
 
+    row.aside = Theme.CreateMutedText(row, "", fontGroup)
+    row.aside:SetJustifyH("RIGHT")
+    row.aside:SetWordWrap(false)
+
     row.value = Theme.CreateMutedText(row, "", fontGroup)
     row.value:SetJustifyH("RIGHT")
     row.value:SetWordWrap(false)
@@ -352,7 +425,9 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
 end
 
 -- `onSelect` receives the entry of a clicked row and `onRightClick` the entry
--- and the row of a right-clicked one. With `selectable`, every row reacts to the mouse, not
+-- and the row of a right-clicked one. `iconSize` overrides the size of the icons
+-- that follows from `rowHeight`; `foldSigns` shows a plus or a minus instead of
+-- the arrow of rows that fold. With `selectable`, every row reacts to the mouse, not
 -- only those that open another entry.
 function Widgets.CreateScrollList(parent, options)
     local rowHeight = options.rowHeight or 30
@@ -383,8 +458,9 @@ function Widgets.CreateScrollList(parent, options)
     local function ensureSlots()
         local needed = math.ceil(scroll:GetHeight() / math.min(rowHeight, HEADER_HEIGHT)) + 2
         while #list.slots < needed do
-            local row = Widgets.CreateListRow(content, rowHeight)
+            local row = Widgets.CreateListRow(content, rowHeight, options.iconSize)
             row.selectable = options.selectable == true
+            row.foldSigns = options.foldSigns == true
             row:Hide()
             row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             row:SetScript("OnClick", function(self, button)
@@ -408,7 +484,7 @@ function Widgets.CreateScrollList(parent, options)
     end
 
     local function heightOf(entry)
-        return entry.header and HEADER_HEIGHT or rowHeight
+        return entry.height or entry.header and HEADER_HEIGHT or rowHeight
     end
 
     local function measure()

@@ -155,8 +155,8 @@ there and its arrow shows the way; otherwise the game's own map pin is used.
 
 Two small windows stay on the screen outside the Fieldbook: the abilities window for
 the targeted mob, described under [Abilities](tabs.md#abilities), and the window of the
-[errands](tabs.md#errands). Both can be moved, locked and set up on the
-[Windows](options.md#windows) options page.
+[errands](tabs.md#errands). Both are open from the start and can be moved, locked
+and set up on the [Windows](options.md#windows) options page.
 
 With these tools in hand, the tabs themselves are next.
 

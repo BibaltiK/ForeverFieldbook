@@ -170,8 +170,8 @@ Abschnitt **Fieldbook**:
 Zwei kleine Fenster bleiben außerhalb des Feldbuchs auf dem Bildschirm: das
 Fähigkeitenfenster für die anvisierte Kreatur, beschrieben unter
 [Fähigkeiten](tabs.md#fähigkeiten), und das Fenster der
-[Besorgungen](tabs.md#besorgungen). Beide lassen sich verschieben, sperren und auf der
-Optionsseite [Fenster](options.md#fenster) einstellen.
+[Besorgungen](tabs.md#besorgungen). Beide sind von Anfang an offen und lassen sich
+verschieben, sperren und auf der Optionsseite [Fenster](options.md#fenster) einstellen.
 
 Mit diesen Werkzeugen kannst du die Tabs selbst lesen.
 

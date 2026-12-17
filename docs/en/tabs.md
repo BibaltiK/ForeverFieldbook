@@ -123,8 +123,8 @@ turns this off.
 Mobs also record their spells, debuffs and buffs with their effects (control, combat)
 and dispel type. The abilities window shows them for the targeted mob. It can be
 dragged unless the lock in its bottom right corner is closed. `/ff target` keeps it open
-without a target until it is closed again, also after a reload, and the option
-**Show abilities of the target** turns it off.
+without a target until it is closed again, also after a reload; it starts kept open
+this way. The option **Show abilities of the target** turns it off.
 
 The client closes the combat log to addons and hides creature casts and auras during
 combat, so there are several sources:
@@ -193,9 +193,12 @@ becomes a normal errand with stock and sources as soon as it is in the items tab
 soon as a recipe of that name is recorded: crafted once you know it, learned first
 otherwise. The
 errands of a quest are grouped below its name, which tells how many of them are done
-and opens the quest; its right-click menu hides or removes all of them. Adding a quest
+and opens the quest. The window shows only quests for which you craft something or
+learn a recipe, with everything they need, as the objective tracker shows the others;
+the option **Show quests without crafting** shows all of them. Its right-click menu hides or removes all of them. Adding a quest
 that is already on the list asks first, as its amounts add up. With the option **Add
-errands of accepted quests**, accepting a quest adds its needs by itself; turning a
+errands of accepted quests** (on by default), accepting a quest adds its needs by
+itself; turning a
 quest in or abandoning it always removes its errands.
 
 ![Quests](../../Artwork/Screen/05_Quests.png)
@@ -208,8 +211,12 @@ on later visits. You can list them, search the page text and read all pages of a
 writing on one sheet of parchment; each page shows its number.
 
 **Show** in the Filter menu lists all writings, only books, only single-page documents or the
-writings that are only partially recorded. The list sorts A-Z or by the last read and
-groups by zone. Documents with a single page show a scroll icon, books with several
+writings that are only partially recorded. The list sorts A-Z or by the last read. By
+default it groups by continent and zone, like Azeroth's Compendium of Spoken Readables:
+each continent folds open into its zones, and writings without a zone come last. **Group
+by** also offers zone alone or no grouping. A search opens every group, so no hit stays
+hidden below a folded header. The reset button next to **Filter** returns the library to
+all writings, A-Z and continent and zone. Documents with a single page show a scroll icon, books with several
 pages a book, also in links from other tabs and in the chronicle. **Forget** deletes a
 writing after a question.
 
@@ -291,8 +298,8 @@ adds it with **Add** or Enter. For a learned recipe it plans the result, for a r
 you have not learned yet the recipe itself. The quests tab adds what a quest needs.
 
 A recipe to learn is an errand of its own: it shows where the recipe is learned and,
-when its recipe item is recorded, that item with its merchant or the creatures that
-drop it below. It counts as done once you learned the recipe.
+when its recipe item is recorded, that item below with its merchant or the creature
+that drops it best. It counts as done once you learned the recipe.
 
 The errands open in a small window whose height fits its content and that can be moved and locked like the abilities
 window and, while unlocked, resized with the grip in its lower right corner;
@@ -303,24 +310,34 @@ it closes it. Every errand is a tree:
   many crafts are left,
 - below it its reagents, and below a reagent you can craft yourself its own reagents,
 - for everything else where it comes from: the cheapest merchant with the price of what
-  is missing, a gathering place, or the creatures that drop it. These are listed below
-  the item with their drop chance, best first; a click opens a creature in the
-  bestiary. Beyond five, a last row opens the item with all of them.
+  is missing, a gathering place, or the creature with the best drop chance and how many
+  others drop it ("Stonetusk Boar (+7)"); the item's page lists all of them.
+
+Each item takes one line. Instead of its own icon it shows a plain mark of how it is
+obtained: a hammer for crafting, a coin for buying, a pick for gathering, a skull for
+loot, a book for a recipe to learn, a question mark for an item never seen or without a
+known source, and a tick once it is done. Then come its name, its source and the
+amount. The tooltip of an item tells its source in words. Quests and groups head their
+errands without an icon on a band, in gold, with a short bar of how many are done. A
+done amount is green; red marks only what blocks an errand, an item never seen or one
+without a known source.
 
 Stock is counted once for all errands, so what one errand uses is not counted again for
 another. Crafted reagents count on the items one craft surely makes, without extra items
 from multicraft. The top line adds up the merchant prices.
 
-An item with reagents or creatures below it has an arrow left of its icon; a click on it
+An item with reagents below it has a plus or a minus left of its mark; a click on it
 folds them in or out, Ctrl-click opens it in the Fieldbook, and the two small buttons
-in the row below the top line fold all of them. What you fold in stays folded per character,
+at the right end of the top line fold all of them. What you fold in stays folded per character,
 also after a reload; new errands start folded out. The big button in the title minimizes the window to its title, like the quest
 tracker; it stays so until you click the button again. A click on any other
-entry opens it, a creature in the bestiary. The errands update when your
+entry opens it. The errands update when your
 bags change.
 
-Like the quest tracker, the window has two sections, **Quests** and **Own errands** with
-your groups and the errands without one. Hovering a quest shows its summary from the
+Like the quest tracker, the window has sections, **Quests** and **Own errands** with
+your groups and the errands without one. Hidden errands that the filter shows follow
+grey in a section **Hidden** at the end; a quest with shown and hidden errands heads
+its rows in both. Hovering a quest shows its summary from the
 quest log and its objectives with their progress. A click on a section header folds it, and it
 stays folded after a reload. A folded quest or group tells in its line how many errands
 it keeps below ("2 folded in"). When a filter behind the gear brings errands to show
@@ -333,7 +350,8 @@ A right-click on an errand, a quest or a group of your own opens a menu:
   hidden errands where they can be obtained** (on by default), a hidden errand comes
   back while you are in a zone where a recorded merchant sells, a gathering place
   yields or a creature drops something it still needs, the item itself or one of its
-  reagents. It is marked "Hidden, obtainable here" and leaves again in another zone.
+  reagents. It shows among the others, marked "Obtainable here", and leaves again in
+  another zone.
   A hidden errand that is done shows with the done errands, even while hidden errands
   are filtered out.
 - **Move to group** puts an errand of no quest into a group of your own, which says
@@ -347,11 +365,13 @@ The gear in the title filters the window like the quest log: done and hidden err
 quests, own groups and errands without a group; and how an open errand is obtained
 (crafting, merchants, gathering, loot, recipes to learn, items never seen or unknown
 sources). **Reset filters** shows everything except hidden errands again. Hidden errands
-that the filter shows have a grey background and grey letters, together with the rows
-below them. Done amounts such as 1/1 stay green on them. The top line
-tells how many errands the filter hides. The options page **Errands** can limit quests to
-those the quest log tracks, show hidden errands where they can be obtained, and hide the
-window in combat or let clicks through it.
+that the filter shows gather in the section **Hidden** with a grey background and grey
+letters, together with the rows below them. Done amounts such as 1/1 stay green on them.
+The top line tells how many errands the filter hides; errands of quests the window
+leaves to the objective tracker do not count. The options page **Errands** limits quests
+to those the quest log tracks (on by default), can show quests without crafting, shows
+hidden errands where they can be obtained, and hides the window in combat and lets
+clicks through it (both on by default).
 
 ## Fishing
 

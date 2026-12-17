@@ -133,7 +133,8 @@ Mobs speichern auch ihre Zauber, Schwächungen und Stärkungen mit ihren Effekte
 (Kontrolle, Kampf) und Bannart. Das Fähigkeitenfenster zeigt sie für die anvisierte
 Kreatur. Es lässt sich verschieben, solange das Schloss unten rechts offen ist.
 `/ff target` hält es auch ohne Ziel offen, bis es wieder geschlossen wird, auch nach
-einem Neuladen, und die Option **Fähigkeiten des Ziels anzeigen** schaltet es ab.
+einem Neuladen; so ist es von Anfang an offen. Die Option **Fähigkeiten des Ziels
+anzeigen** schaltet es ab.
 
 Der Client verschließt das Kampflog für Addons und verbirgt Zauber und Auren von
 Kreaturen während des Kampfes. Daher gibt es mehrere Quellen:
@@ -206,10 +207,13 @@ Gegenstände-Tab liegt oder ein Rezept dieses Namens erfasst ist, wird daraus ei
 Besorgung mit Bestand und Quellen: hergestellt, sobald du das Rezept kennst, sonst erst
 gelernt. Die
 Besorgungen einer Quest stehen gruppiert unter ihrem Namen, der zeigt, wie viele davon
-erledigt sind, und die Quest öffnet; ihr Rechtsklickmenü blendet alle aus oder entfernt
+erledigt sind, und die Quest öffnet. Das Fenster zeigt nur Quests, für die du etwas
+herstellst oder ein Rezept lernst, mit allem, was sie brauchen, denn die anderen zeigt
+die Zielverfolgung; die Option **Auch Quests ohne Herstellung zeigen** zeigt alle. Ihr
+Rechtsklickmenü blendet alle aus oder entfernt
 sie. Steht die Quest schon auf der Liste, fragt das Feldbuch vor dem erneuten Hinzufügen
 nach, da sich die Mengen addieren. Mit der Option **Besorgungen angenommener Quests
-hinzufügen** kommt der Bedarf beim Annehmen von selbst dazu; Abgeben oder Abbrechen
+hinzufügen** (standardmäßig an) kommt der Bedarf beim Annehmen von selbst dazu; Abgeben oder Abbrechen
 einer Quest entfernt ihre Besorgungen immer.
 
 ![Quests](../../Artwork/Screen/05_Quests.png)
@@ -224,7 +228,12 @@ Pergamentblatt lesen; jede Seite zeigt ihre Nummer.
 
 **Anzeigen** im Filtermenü listet alle Schriftstücke, nur Bücher, nur einseitige
 Schriftstücke oder die nur teilweise erfassten. Die Liste sortiert A–Z oder nach dem
-zuletzt Gelesenen und gruppiert nach Zone. Einseitige Schriftstücke tragen ein
+zuletzt Gelesenen. Standardmäßig gruppiert sie nach Kontinent und Zone, wie das
+„Kompendium von Azeroth“ von Spoken Readables: Jeder Kontinent klappt zu seinen Zonen
+auf, Schriftstücke ohne Zone stehen am Ende. **Gruppieren nach** bietet auch nur Zone oder
+keine Gruppierung. Eine Suche klappt alle Gruppen auf, damit kein Treffer unter einer
+eingeklappten Überschrift verborgen bleibt. Der Zurücksetzen-Knopf neben **Filter** stellt
+alle Schriftstücke, A–Z und Kontinent und Zone wieder her. Einseitige Schriftstücke tragen ein
 Schriftrollen-Symbol, Bücher mit mehreren Seiten ein Buch, auch in Links aus anderen
 Tabs und in der Chronik. **Vergessen** löscht ein Schriftstück nach einer Rückfrage.
 
@@ -319,8 +328,8 @@ einem noch nicht erlernten das Rezept selbst. Der Quests-Tab nimmt auf, was eine
 braucht.
 
 Ein Rezept zum Lernen ist eine eigene Besorgung: Sie zeigt, wo das Rezept gelernt wird,
-und darunter, wenn das Rezeptitem erfasst ist, dieses mit Händler oder den Kreaturen, die
-es fallen lassen. Sie gilt als erledigt, sobald du das Rezept gelernt hast.
+und darunter, wenn das Rezeptitem erfasst ist, dieses mit Händler oder der Kreatur, die
+es am ehesten fallen lässt. Sie gilt als erledigt, sobald du das Rezept gelernt hast.
 
 Die Besorgungen öffnen sich in einem kleinen Fenster, dessen Höhe sich nach dem Inhalt
 richtet und das sich wie das
@@ -334,24 +343,35 @@ schließt es. Jede Besorgung ist ein Baum:
 - darunter seine Reagenzien und unter einem Reagenz, das du selbst herstellen kannst,
   dessen eigene Reagenzien,
 - für alles andere die Bezugsquelle: der günstigste Händler mit dem Preis der fehlenden
-  Menge, ein Sammelort oder die Kreaturen, die es fallen lassen. Sie stehen mit ihrer
-  Dropchance unter dem Gegenstand, die beste zuerst; ein Klick öffnet eine Kreatur im
-  Bestiarium. Ab der sechsten öffnet eine letzte Zeile den Gegenstand mit allen.
+  Menge, ein Sammelort oder die Kreatur mit der besten Dropchance und wie viele andere es
+  fallen lassen („Felsenhauer (+7)“); die Seite des Gegenstands nennt alle.
+
+Jeder Gegenstand steht in einer Zeile. Statt seines eigenen Symbols zeigt er ein
+schlichtes Zeichen für die Beschaffung: einen Hammer für Herstellen, eine Münze für
+Kaufen, eine Spitzhacke für Sammeln, einen Schädel für Beute, ein Buch für ein Rezept
+zum Lernen, ein Fragezeichen für einen nie gesehenen Gegenstand oder einen ohne bekannte
+Quelle und einen Haken, sobald er erledigt ist. Danach folgen Name, Quelle und Menge. Der
+Tooltip eines Gegenstands nennt die Quelle in Worten. Quests und Gruppen stehen ohne
+Symbol in Gold auf einem Band über ihren Besorgungen, mit einem kurzen Balken, wie viele
+erledigt sind. Eine erledigte Menge ist grün; Rot markiert nur, was eine Besorgung
+blockiert: einen nie gesehenen Gegenstand oder einen ohne bekannte Quelle.
 
 Der Bestand zählt für alle Besorgungen nur einmal, was eine Besorgung verbraucht, steht
 einer anderen nicht mehr zur Verfügung. Hergestellte Reagenzien rechnen mit der Menge,
 die eine Herstellung sicher ergibt, ohne Zusatzgegenstände durch Multicraft. Die oberste
 Zeile summiert die Händlerpreise.
 
-Ein Gegenstand mit Reagenzien oder Kreaturen darunter hat links neben seinem Symbol einen
-Pfeil; ein Klick darauf klappt sie ein oder aus, Strg+Klick öffnet ihn im Feldbuch, und
-die beiden kleinen Knöpfe in der Zeile unter der obersten Zeile klappen alle. Was du
+Ein Gegenstand mit Reagenzien darunter hat links neben seinem Zeichen ein Plus
+oder Minus; ein Klick darauf klappt sie ein oder aus, Strg+Klick öffnet ihn im Feldbuch, und
+die beiden kleinen Knöpfe am rechten Ende der obersten Zeile klappen alle. Was du
 einklappst, bleibt pro Charakter eingeklappt, auch nach einem Reload; neue Besorgungen
 starten ausgeklappt. Der große Knopf im Titel minimiert das Fenster
-wie die Zielverfolgung auf seinen Titel; so bleibt es, bis du den Knopf erneut klickst. Ein Klick auf einen anderen Eintrag öffnet ihn, eine Kreatur im Bestiarium. Die Besorgungen aktualisieren sich, wenn sich deine Taschen ändern.
+wie die Zielverfolgung auf seinen Titel; so bleibt es, bis du den Knopf erneut klickst. Ein Klick auf einen anderen Eintrag öffnet ihn. Die Besorgungen aktualisieren sich, wenn sich deine Taschen ändern.
 
-Wie die Zielverfolgung hat das Fenster zwei Abschnitte, **Quests** und **Eigene
-Besorgungen** mit deinen Gruppen und den Besorgungen ohne Gruppe. Fährst du mit der Maus
+Wie die Zielverfolgung hat das Fenster Abschnitte, **Quests** und **Eigene
+Besorgungen** mit deinen Gruppen und den Besorgungen ohne Gruppe. Ausgeblendete
+Besorgungen, die der Filter zeigt, folgen grau im Abschnitt **Ausgeblendet** am Ende;
+eine Quest mit gezeigten und ausgeblendeten Besorgungen steht in beiden. Fährst du mit der Maus
 über eine Quest, zeigt der Tooltip ihre Zusammenfassung aus dem Questlog und ihre Ziele
 mit Fortschritt. Ein Klick auf eine Abschnittsüberschrift klappt sie ein, und sie bleibt auch nach einem Reload eingeklappt.
 Eine eingeklappte Quest oder Gruppe nennt in ihrer Zeile, wie viele Besorgungen darunter
@@ -365,8 +385,8 @@ Ein Rechtsklick auf eine Besorgung, eine Quest oder eine eigene Gruppe öffnet e
   Option **Ausgeblendete Besorgungen am Bezugsort zeigen** (standardmäßig an) kommt
   eine ausgeblendete Besorgung zurück, solange du in einer Zone bist, in der ein
   erfasster Händler, ein Sammelort oder eine Kreatur etwas liefert, das ihr noch fehlt:
-  den Gegenstand selbst oder eines seiner Reagenzien. Sie trägt dann den Hinweis
-  „Ausgeblendet, hier erhältlich“ und verschwindet in einer anderen Zone wieder.
+  den Gegenstand selbst oder eines seiner Reagenzien. Sie steht dann zwischen den
+  anderen mit dem Hinweis „Hier erhältlich“ und verschwindet in einer anderen Zone wieder.
   Eine ausgeblendete Besorgung, die erledigt ist, erscheint mit den erledigten, auch
   wenn ausgeblendete Besorgungen weggefiltert sind.
 - **In Gruppe verschieben** legt eine Besorgung ohne Quest in eine eigene Gruppe, die
@@ -382,12 +402,15 @@ Das Zahnrad im Titel filtert das Fenster wie im Questlog: erledigte und ausgeble
 Besorgungen; Quests, eigene Gruppen und Besorgungen ohne Gruppe; und wie eine offene
 Besorgung beschafft wird (Herstellen, Händler, Sammeln, Beute, Rezepte zum Erlernen, nie
 gesehene Gegenstände oder unbekannte Quellen). **Filter zurücksetzen** zeigt wieder alles
-außer ausgeblendeten Besorgungen. Ausgeblendete Besorgungen, die der Filter zeigt, haben
-einen grauen Hintergrund und graue Schrift, ebenso die Zeilen darunter. Fertige Mengen
-wie 1/1 bleiben darauf grün. Die oberste
-Zeile nennt, wie viele Besorgungen der Filter ausblendet. Die Optionsseite **Besorgungen** beschränkt Quests auf die im Questlog
-verfolgten, zeigt ausgeblendete Besorgungen am Bezugsort und blendet das Fenster im Kampf
-aus oder lässt Klicks hindurch.
+außer ausgeblendeten Besorgungen. Ausgeblendete Besorgungen, die der Filter zeigt,
+stehen im Abschnitt **Ausgeblendet** mit grauem Hintergrund und grauer Schrift, ebenso
+die Zeilen darunter. Fertige Mengen wie 1/1 bleiben darauf grün. Die oberste Zeile
+nennt, wie viele Besorgungen der Filter ausblendet; Besorgungen von Quests, die das
+Fenster der Zielverfolgung überlässt, zählen nicht mit. Die Optionsseite
+**Besorgungen** beschränkt Quests auf die im Questlog verfolgten (standardmäßig an),
+kann auch Quests ohne Herstellung zeigen, zeigt ausgeblendete Besorgungen am Bezugsort
+und blendet das Fenster im Kampf aus und lässt Klicks hindurch (beides standardmäßig
+an).
 
 ## Angeln
 

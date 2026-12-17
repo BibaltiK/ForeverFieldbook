@@ -29,6 +29,11 @@ local sections = {
             description = "Shows the errands of a quest only while the quest log tracks the quest, like the objective tracker.",
         },
         {
+            key = "errandsAllQuests",
+            label = "Show quests without crafting",
+            description = "Also shows quests that need nothing you craft, such as items to loot or buy only. When off, only quests for which you craft something or learn a recipe show, with everything they need; the objective tracker shows the others.",
+        },
+        {
             key = "errandsShowNearby",
             label = "Show hidden errands where they can be obtained",
             description = "A hidden errand shows again while you are in a zone where a recorded merchant sells, a gathering place yields or a creature drops something it still needs.",

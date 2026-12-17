@@ -25,11 +25,13 @@ local sortDefinitions = {
 }
 
 local groupDefinitions = {
-    { id = "none", label = "No grouping" },
+    { id = "continent", label = "Continent and zone" },
     { id = "zone", label = "Zone" },
+    { id = "none", label = "No grouping" },
 }
 
 local LIST_WIDTH = 380
+local ZONE_INDENT = 14
 local keyBuffer = {}
 
 local function definitionFor(list, id)
@@ -86,9 +88,9 @@ function BooksBrowser.Build(parent)
                     object:SetFilter(id)
                 end,
             },
+            -- Unlike other lists, the reset returns the library to A-Z as well.
             {
                 title = L["Sort"],
-                isSort = true,
                 items = sortDefinitions,
                 getValue = function()
                     return sortMode
@@ -166,6 +168,22 @@ function BooksBrowser.Build(parent)
             and Search.MatchesRelations("books", entry, key, query)
     end
 
+    -- Groups without a zone or continent come last, the others by title.
+    local function compareGroups(left, right)
+        return left.sort < right.sort
+    end
+
+    -- A search opens every group, so no hit hides below a folded header.
+    local function newGroup(key, title, query)
+        return {
+            key = key,
+            title = title,
+            sort = key == "none" and "~" or title,
+            open = not Search.IsEmpty(query),
+            rows = {},
+        }
+    end
+
     -- Groups keep the order of the sorted keys inside each zone.
     local function appendGrouped(data, query)
         local groups = {}
@@ -177,8 +195,7 @@ function BooksBrowser.Build(parent)
                 local zoneKey, zoneTitle = Grouping.ZoneGroup(entry.maps)
                 local group = groups[zoneKey]
                 if not group then
-                    group =
-                        { key = zoneKey, title = zoneTitle, sort = zoneKey == "none" and "~" or zoneTitle, rows = {} }
+                    group = newGroup(zoneKey, zoneTitle, query)
                     groups[zoneKey] = group
                     ordered[#ordered + 1] = group
                 end
@@ -186,10 +203,75 @@ function BooksBrowser.Build(parent)
             end
         end
 
-        table.sort(ordered, function(left, right)
-            return left.sort < right.sort
-        end)
+        table.sort(ordered, compareGroups)
         ns.Widgets.AppendGroups(data, ordered, "zone:", true)
+    end
+
+    -- The continent group of a writing: writings without a zone have one of
+    -- their own after the continents, zones outside a continent before it.
+    local function continentOf(maps)
+        local _, mapID = Grouping.PrimaryZone(maps)
+        if not mapID then
+            return "none", L["No zone"], "~~"
+        end
+
+        local key, title = Grouping.ContinentGroup(mapID)
+        if key == "none" then
+            return "nocontinent", title, "~"
+        end
+
+        return key, title, title
+    end
+
+    -- Continents hold one nested group per zone, as Azeroth's Compendium
+    -- lists its readables. Writings without a zone sit directly below theirs.
+    local function appendNested(data, query)
+        local continents = {}
+        local ordered = {}
+        for index = 1, #keyBuffer do
+            local key = keyBuffer[index]
+            local entry = Books.Get(key)
+            if entry and matches(key, entry, query) then
+                local continentKey, continentTitle, continentSort = continentOf(entry.maps)
+                local continent = continents[continentKey]
+                if not continent then
+                    continent = newGroup(continentKey, continentTitle, query)
+                    continent.sort = continentSort
+                    continent.count = 0
+                    continent.zones = {}
+                    continent.zoneList = {}
+                    continents[continentKey] = continent
+                    ordered[#ordered + 1] = continent
+                end
+
+                local row = rowFor(key, entry)
+                continent.count = continent.count + 1
+                if continentKey == "none" then
+                    continent.rows[#continent.rows + 1] = row
+                else
+                    local zoneKey, zoneTitle = Grouping.ZoneGroup(entry.maps)
+                    local zone = continent.zones[zoneKey]
+                    if not zone then
+                        zone = newGroup(zoneKey, zoneTitle, query)
+                        zone.indent = ZONE_INDENT
+                        continent.zones[zoneKey] = zone
+                        continent.zoneList[#continent.zoneList + 1] = zone
+                    end
+                    row.indent = ZONE_INDENT
+                    zone.rows[#zone.rows + 1] = row
+                end
+            end
+        end
+
+        table.sort(ordered, compareGroups)
+        for index = 1, #ordered do
+            local continent = ordered[index]
+            if #continent.zoneList > 0 then
+                table.sort(continent.zoneList, compareGroups)
+                ns.Widgets.AppendGroups(continent.rows, continent.zoneList, "continent:" .. continent.key .. ":", true)
+            end
+        end
+        ns.Widgets.AppendGroups(data, ordered, "continent:", true)
     end
 
     function object:Rebuild()
@@ -197,7 +279,9 @@ function BooksBrowser.Build(parent)
         Books.SortedKeys(filter, keyBuffer, sortMode)
         local data = {}
 
-        if grouping == "zone" then
+        if grouping == "continent" then
+            appendNested(data, query)
+        elseif grouping == "zone" then
             appendGrouped(data, query)
         else
             for index = 1, #keyBuffer do

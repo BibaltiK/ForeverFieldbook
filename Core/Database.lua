@@ -13,18 +13,20 @@ local function accountDefaults()
             -- Removing an errand from its menu asks first.
             confirmErrandRemove = true,
             -- Accepted quests add what they need to the errands.
-            autoQuestErrands = false,
+            autoQuestErrands = true,
             -- Errands of quests show only while the quest log tracks the quest.
-            errandsFollowTracker = false,
+            errandsFollowTracker = true,
             -- Hidden errands show while the player is in a zone where they can be obtained.
             errandsShowNearby = true,
+            -- Quests list every errand, not only what the character crafts for them.
+            errandsAllQuests = false,
             debug = false,
             -- Reports how long opening a tab and drawing portraits take.
             timing = false,
             trackNameplates = false,
             captureAllPages = true,
             pinSize = 22,
-            useTomTom = true,
+            useTomTom = false,
             announceRares = true,
             showNotePins = true,
             -- Zone filters start from the zone the player is in instead of every zone.
@@ -52,8 +54,8 @@ local function accountDefaults()
             relativePoint = "CENTER",
             x = 0,
             y = 0,
-            width = 940,
-            height = 620,
+            width = 1184,
+            height = 790,
         },
         minimap = {
             angle = 220,
@@ -63,11 +65,11 @@ local function accountDefaults()
             x = 340,
             y = 120,
             -- Opened with /ff target: stays open without a target until closed.
-            shown = false,
+            shown = true,
             -- The lock in the corner of the window stops it from being moved.
             locked = false,
             -- Opacity of the background in percent, and whether it has a border.
-            opacity = 94,
+            opacity = 100,
             border = true,
         },
         -- The window of the errands; opened with /ff errands or when
@@ -76,21 +78,21 @@ local function accountDefaults()
             relativePoint = "CENTER",
             x = -340,
             y = 120,
-            shown = false,
+            shown = true,
             locked = false,
-            opacity = 94,
+            opacity = 100,
             border = true,
-            width = 330,
-            height = 400,
+            width = 494,
+            height = 560,
             -- The height follows the content until the user sizes the window;
             -- then it follows within that size, or with autoGrow off not at all.
             sized = false,
-            autoGrow = true,
+            autoGrow = false,
             -- Minimized to its title, like the quest tracker.
             minimized = false,
             -- Hidden during combat, or shown but letting clicks through.
-            hideInCombat = false,
-            clickThroughInCombat = false,
+            hideInCombat = true,
+            clickThroughInCombat = true,
             -- What the filter menu of the window shows; hidden errands stay
             -- out unless asked for.
             filters = {
@@ -114,7 +116,7 @@ local function accountDefaults()
             collectionGroup = "none",
             bestiary = "mob",
             bestiaryStatus = "all",
-            bestiarySort = "name",
+            bestiarySort = "total_value",
             bestiaryGroup = "none",
             -- Filters with several choices keep a set of the chosen ids.
             bestiaryTypes = {},
@@ -123,9 +125,9 @@ local function accountDefaults()
             bestiaryServices = {},
             books = "all",
             booksSort = "name",
-            booksGroup = "none",
+            booksGroup = "continent",
             booksZones = {},
-            compendium = "name_asc",
+            compendium = "newest",
             compendiumGroup = "none",
             compendiumQualities = {},
             compendiumOrigins = {},
@@ -133,7 +135,7 @@ local function accountDefaults()
             recipesSort = "name",
             recipesGroup = "profession",
             recipesProfessions = {},
-            questsStatus = "all",
+            questsStatus = "active",
             questsSort = "name",
             questsGroup = "none",
             questsZones = {},
@@ -163,9 +165,9 @@ local function accountDefaults()
             gatheringZones = {},
             encountersKind = "all",
             encountersSort = "recent",
-            encountersGroup = "none",
+            encountersGroup = "guild",
             encountersClasses = {},
-            craftingStatus = "crafted",
+            craftingStatus = "all",
             craftingSort = "name",
             craftingGroup = "profession",
             craftingProfessions = {},

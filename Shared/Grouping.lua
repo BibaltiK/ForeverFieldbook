@@ -7,21 +7,22 @@ ns.Grouping = Grouping
 
 local NO_ZONE = "none"
 
--- The alphabetically first zone of a record, or nil when no zone is known.
+-- The alphabetically first zone of a record and its map id, or nil when no
+-- zone is known.
 function Grouping.PrimaryZone(maps)
     if not maps then
         return nil
     end
 
-    local first
+    local first, firstID
     for mapID in pairs(maps) do
         local name = ns.Compat.MapName(mapID)
         if name and (not first or name < first) then
-            first = name
+            first, firstID = name, mapID
         end
     end
 
-    return first
+    return first, firstID
 end
 
 function Grouping.ZoneGroup(maps)
@@ -31,6 +32,17 @@ function Grouping.ZoneGroup(maps)
     end
 
     return NO_ZONE, ns.L["No zone"]
+end
+
+-- The continent a zone lies on; zones outside any continent share one group.
+function Grouping.ContinentGroup(mapID)
+    local continentID = ns.Compat.ContinentOf(mapID)
+    local name = continentID and ns.Compat.MapName(continentID)
+    if name then
+        return tostring(continentID), name
+    end
+
+    return NO_ZONE, ns.L["No continent"]
 end
 
 -- Creatures are bucketed into bands of five levels.

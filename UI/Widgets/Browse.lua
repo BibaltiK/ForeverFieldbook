@@ -255,8 +255,9 @@ end
 -- list of { key, title, rows }; nested groups also set `indent`.
 -- Collapsed state lives in ns.db.collapsed. `data.groupKeys` collects the keys
 -- of all groups, including nested ones below a collapsed header. With
--- `showCount` the headers show the number of rows; titles that already name a
--- count leave it out.
+-- `showCount` the headers show the number of rows, or `count` where a group's
+-- rows hold nested groups; titles that already name a count leave it out. A
+-- group with `open` shows its rows even while folded, as a search does.
 function Widgets.AppendGroups(data, groups, prefix, showCount)
     local groupKeys = data.groupKeys or {}
     data.groupKeys = groupKeys
@@ -264,7 +265,7 @@ function Widgets.AppendGroups(data, groups, prefix, showCount)
     for index = 1, #groups do
         local group = groups[index]
         local groupKey = prefix .. group.key
-        local collapsed = ns.db ~= nil and ns.db.collapsed[groupKey] == true
+        local collapsed = not group.open and ns.db ~= nil and ns.db.collapsed[groupKey] == true
 
         data[#data + 1] = {
             key = "group:" .. groupKey,
@@ -274,7 +275,7 @@ function Widgets.AppendGroups(data, groups, prefix, showCount)
             indent = group.indent,
             color = { Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3] },
             collapsed = collapsed,
-            value = showCount and tostring(#group.rows) or nil,
+            value = showCount and tostring(group.count or #group.rows) or nil,
         }
 
         groupKeys[#groupKeys + 1] = groupKey

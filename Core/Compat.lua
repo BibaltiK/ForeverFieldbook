@@ -666,6 +666,40 @@ function Compat.MapName(mapID)
     return name
 end
 
+-- The continent a map lies on, found by walking up its parent maps. Maps
+-- outside any continent map to false in the cache and return nil.
+local continents = {}
+
+function Compat.ContinentOf(mapID)
+    if not mapID then
+        return nil
+    end
+
+    local cached = continents[mapID]
+    if cached ~= nil then
+        return cached or nil
+    end
+
+    local continentType = Enum.UIMapType.Continent
+    local found = false
+    local current = mapID
+    -- A depth limit guards against a parent chain that loops.
+    for _ = 1, 10 do
+        local info = current and C_Map.GetMapInfo(current)
+        if not info then
+            break
+        end
+        if info.mapType == continentType then
+            found = current
+            break
+        end
+        current = info.parentMapID
+    end
+
+    continents[mapID] = found
+    return found or nil
+end
+
 -- The name of the flight point the open flight map belongs to.
 function Compat.CurrentTaxiNode()
     local mapID = Compat.CurrentMapID()

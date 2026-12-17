@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- New defaults for fresh settings: accepted quests add their errands and only quests
+  tracked in the quest log show; TomTom is off; the errands window and the abilities
+  of the target start open and opaque; the errands window is 494×560, keeps its size
+  and hides and lets clicks through in combat; the book opens at 1184×790. Lists start
+  with the bestiary by total value per kill, items newest first, active quests, all
+  crafts and encounters grouped by guild. Existing settings stay as they are. The
+  in-game help and the guides name the new defaults; the tests check them and keep
+  their own neutral settings.
+- Errands: a clearer window. Every item takes one compact line with its source on the
+  same line; instead of the item's icon it shows a plain mark for crafting, buying,
+  gathering, loot, a recipe to learn, an unknown item or source, or a tick once done.
+  The tooltip tells the source in words. Quests and groups head their errands without
+  an icon, in gold on a band with a short progress bar. Done amounts are green, and
+  red marks only what blocks an errand (never seen, no known source) instead of every
+  open amount. Hidden errands the filter shows gather in a foldable section **Hidden**
+  at the end instead of greying rows between the others; one obtainable in the current
+  zone stays in place, marked "Obtainable here". An item that drops names only the
+  creature with the best drop chance and how many others drop it ("Boar (+7)") instead
+  of listing up to five creature rows. List rows can now take their own height, icon
+  size, a note on the line of the text, a plain icon, a band and a bar of their own
+  width and colour. Items with reagents fold with a plus or a minus like the section
+  headers instead of an arrow; the two buttons that fold all moved to the right end of
+  the top line with the merchant prices, which saves a row. Help, guides and tests
+  follow.
+- Errands: the window now shows only quests for which you craft something or learn a
+  recipe, with everything they need; the objective tracker already shows the others,
+  and their errands do not count as hidden. The new option **Show quests without
+  crafting** on the options page Errands (off by default) shows all quests as before.
+  Help, guides and a new test cover it.
 - Errands: hovering a quest shows its summary from the quest log and its objectives
   with their progress, like the tooltip of the quest tracker; finished objectives are
   grey. A quest no longer in the log says so. Covered by a new test.
@@ -9,6 +38,14 @@
   recipe of the same name, such as a recipe learned at a trainer: it is crafted once
   you know the recipe, or the recipe is learned first. Before, it stayed "Never seen"
   until the item itself was recorded. Covered by a new test.
+- Library: the list groups by continent and zone by default, like Azeroth's Compendium
+  of Spoken Readables. Each continent folds open into its zones with their writings,
+  zones outside a continent and writings without a zone come last; **Group by** still
+  offers zone alone or no grouping. A search opens every group of the library, so no
+  hit stays hidden below a folded header. The reset button next to the filter returns
+  the library to all writings, A-Z and continent and zone; unlike other lists it resets
+  the sort order too. Lists can now count nested rows and keep a
+  group open. Help, guides and a new test cover it.
 - Guides in English and German describe the quest tooltip in the errands window and
   errands that follow a recipe of the same name.
 

@@ -199,7 +199,7 @@ ns.UI.Help.topics = {
                 },
                 {
                     "/ff target",
-                    "Keeps the window open without a target, also after a reload, until you right-click it or type /ff target again.",
+                    "Keeps the window open without a target, also after a reload, until you right-click it or type /ff target again. It starts open this way.",
                 },
                 {
                     "Show abilities of the target",
@@ -228,25 +228,25 @@ ns.UI.Help.topics = {
                 },
                 {
                     "Add errands of accepted quests",
-                    "With this option, accepting a quest adds what it needs by itself.",
+                    "With this option, on by default, accepting a quest adds what it needs by itself.",
                 },
             },
             {
                 title = "The errands window",
                 { "/ff errands", "Opens or closes the window. Show errands in the options does the same." },
-                "Every errand is a tree: the amount in your bags and bank against the amount wanted, the crafts left, the reagents you craft yourself, and for the rest the cheapest merchant, a gathering place or the creatures that drop it with their drop chance. Stock counts once for all errands; the top line adds up the merchant prices.",
+                "Every errand is a tree: the amount in your bags and bank against the amount wanted, the crafts left, the reagents you craft yourself, and for the rest the cheapest merchant, a gathering place or the creature with the best drop chance and how many others drop it. Each item takes one line. Instead of its icon it shows a mark of how it is obtained (hammer, coin, pick, skull, book, question mark) or a tick once it is done; its tooltip tells the source in words. Quests and groups head their errands in gold with a bar of how many are done. Stock counts once for all errands; the top line adds up the merchant prices.",
                 {
-                    "Click the arrow of an item",
-                    "Folds what is below it in or out. The two small buttons below the top line fold all.",
+                    "Click the plus or minus of an item",
+                    "Folds what is below it in or out. The two small buttons at the right end of the top line fold all.",
                 },
                 { "Ctrl-click an item", "Opens it in the Fieldbook." },
-                { "Click another entry", "Opens it; a creature opens in the bestiary." },
-                { "Click a section header", "Folds Quests or Own errands." },
+                { "Click another entry", "Opens it, such as a quest or a recipe to learn." },
+                { "Click a section header", "Folds Quests, Own errands or Hidden." },
                 "A folded quest or group tells how many errands it keeps below. A filter that brings errands to show below it unfolds it.",
                 { "Big button in the title", "Minimizes the window to its title, like the quest tracker." },
                 {
                     "Gear in the title",
-                    "Filters by done and hidden errands, quests and groups, and how an errand is obtained. Hidden errands it shows are grey. The top line counts what the filter hides.",
+                    "Filters by done and hidden errands, quests and groups, and how an errand is obtained. Hidden errands it shows gather grey in the section Hidden at the end. The top line counts what the filter hides.",
                 },
                 {
                     "Drag the window or its lower right corner",
@@ -259,8 +259,8 @@ ns.UI.Help.topics = {
                     "Hide or Show",
                     "Takes an errand, a quest or a group out of the window, or brings it back.",
                 },
-                "With the option Show hidden errands where they can be obtained, a hidden errand comes back while you are in a zone where a recorded merchant, gathering place or creature has something it still needs. It is marked Hidden, obtainable here.",
-                "A done errand shows with the done ones even when it is hidden. Done amounts such as 1/1 are green, also on grey rows.",
+                "With the option Show hidden errands where they can be obtained, a hidden errand comes back among the shown ones while you are in a zone where a recorded merchant, gathering place or creature has something it still needs. It is marked Obtainable here.",
+                "A done errand shows with the done ones even when it is hidden. It has a tick, and its amount such as 1/1 is green, also on grey rows. Red marks only an item never seen or without a known source.",
                 {
                     "Move to group",
                     "Puts an errand of no quest into a group of your own, or into a new group you name.",
@@ -273,7 +273,7 @@ ns.UI.Help.topics = {
                     "Remove",
                     "Removes the errand, quest or group after asking. The option Ask before removing an errand turns the question off.",
                 },
-                "The options page Errands also shows only quests tracked in the quest log, fits the window to its content, and hides it in combat or lets clicks through it.",
+                "Only quests for which you craft something or learn a recipe show, with everything they need, as the objective tracker shows the others; the option Show quests without crafting shows all. By default only quests tracked in the quest log show; the options page Errands turns that off, fits the window to its content, and hides it in combat or lets clicks through it, both on by default.",
             },
         },
     },
@@ -330,7 +330,7 @@ ns.UI.Help.topics = {
                 },
                 {
                     "Errands",
-                    "Adds the errands of accepted quests by itself, shows only quests tracked in the quest log, fits the height of the errands window to its content, and hides it in combat or lets clicks through it.",
+                    "Adds the errands of accepted quests by itself, shows only quests tracked in the quest log or also quests without crafting, fits the height of the errands window to its content, and hides it in combat or lets clicks through it.",
                 },
                 { "Language", "Client language, English or German. The change needs a reload of the interface." },
             },
@@ -500,7 +500,10 @@ ns.UI.Help.topics = {
             {
                 "Every book and writing you opened, with all its pages on one sheet.",
                 { "Show in the Filter menu", "All, books, documents, or writings that are only partially recorded." },
-                { "Sort and Group by", "A-Z or recently read; grouped by zone." },
+                {
+                    "Sort and Group by",
+                    "A-Z or recently read; grouped by continent and zone or by zone. A search opens every group.",
+                },
                 { "Search box", "Also searches the text of the pages." },
                 { "Scroll the pages", "Reads the writing. Each page shows its number." },
                 {

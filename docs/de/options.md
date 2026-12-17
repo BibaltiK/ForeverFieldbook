@@ -41,6 +41,7 @@ Tooltip. Hier stellst du ein, was angezeigt und erfasst wird.
 - **TomTom-Pfeil verwenden** — setzt Feldbuch-Waypoints in TomTom, dessen Pfeil den Weg
   zeigt. Ohne TomTom oder bei ausgeschalteter Option wird die normale Kartenmarkierung
   verwendet. Die Option ist deaktiviert, wenn TomTom nicht installiert ist.
+  Standardmäßig aus.
 - **Größe der Kartenmarkierungen** — Größe der Feldbuch-Markierungen auf der Weltkarte,
   von 14 bis 40 Pixel in Schritten von 2.
 
@@ -86,7 +87,7 @@ setzt alle Gruppen zurück.
 Die Seite **Fenster** legt das Aussehen der kleinen Fenster auf dem Bildschirm fest,
 getrennt für die Besorgungen und die Fähigkeiten des Ziels. **Deckkraft des
 Hintergrunds** bestimmt, wie stark der Hintergrund verdeckt, was dahinter liegt, von 0
-bis 100 Prozent (Standard 94); **Rahmen anzeigen** zieht eine Linie um das Fenster.
+bis 100 Prozent (Standard 100); **Rahmen anzeigen** zieht eine Linie um das Fenster.
 Offene Fenster übernehmen die Änderung sofort.
 
 ## Besorgungen
@@ -96,9 +97,13 @@ Fenster verhält. Ihr Aussehen steht auf der Seite **Fenster**.
 
 - **Besorgungen angenommener Quests hinzufügen** — beim Annehmen einer Quest kommt ihr
   Bedarf auf die Liste, gruppiert unter der Quest, ohne das Fenster zu öffnen.
-  Standardmäßig aus.
+  Standardmäßig an.
 - **Nur im Questlog verfolgte Quests** — die Besorgungen einer Quest erscheinen nur,
-  solange das Questlog die Quest verfolgt, wie die Zielverfolgung. Standardmäßig aus.
+  solange das Questlog die Quest verfolgt, wie die Zielverfolgung. Standardmäßig an.
+- **Auch Quests ohne Herstellung zeigen** — zeigt auch Quests, für die du nichts
+  herstellst, etwa nur mit Beute oder Gekauftem. Ausgeschaltet erscheinen nur Quests, für
+  die du etwas herstellst oder ein Rezept lernst, mit allem, was sie brauchen, denn die
+  anderen zeigt die Zielverfolgung. Standardmäßig aus.
 - **Ausgeblendete Besorgungen am Bezugsort zeigen** — eine ausgeblendete Besorgung
   erscheint wieder, solange du in einer Zone bist, in der ein erfasster Händler,
   Sammelort oder eine Kreatur etwas hat, das ihr noch fehlt. Standardmäßig an.
@@ -108,12 +113,12 @@ Fenster verhält. Ihr Aussehen steht auf der Seite **Fenster**.
 - **Eigene Größe an den Inhalt anpassen** — das Fenster passt seine Höhe bis zu einer
   Grenze an die Besorgungen an. Hast du es an der unteren rechten Ecke selbst in der
   Größe geändert, passt es sich weiter an, wird aber nicht größer als deine Größe;
-  ausgeschaltet behält es deine Größe. Standardmäßig an. **Automatische Größe** vergisst
+  ausgeschaltet behält es deine Größe. Standardmäßig aus. **Automatische Größe** vergisst
   deine Größe, sodass wieder allein der Inhalt die Höhe bestimmt.
 - **Im Kampf ausblenden** — blendet das Fenster während eines Kampfes aus und danach
-  wieder ein.
+  wieder ein. Standardmäßig an.
 - **Im Kampf nicht klickbar** — während eines Kampfes gehen Klicks durch das Fenster
-  hindurch in die Welt dahinter.
+  hindurch in die Welt dahinter. Standardmäßig an.
 
 **Besorgungen zeigen** öffnet und schließt das Fenster, wie `/ff errands`. Die
 Besorgungen einer Quest verlassen die Liste immer, sobald du die Quest abgibst oder

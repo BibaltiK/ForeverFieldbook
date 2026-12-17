@@ -10,12 +10,13 @@ local LinkRows = ns.Widgets.LinkRows
 
 -- A small movable window like the abilities of the target: what the character
 -- wants to have, and below each errand the tree of reagents with what is in the
--- bags, what has to be crafted and where the rest comes from; below an item
--- that drops, the creatures it drops from. A click on an item with reagents or
--- creatures folds them in or out, Ctrl-click opens it; the buttons at the top
--- fold all. The
--- gear at the top filters what is shown, like the quest log; a right-click on
--- an errand, a quest or an own group opens a menu to hide, group or remove it.
+-- bags, what has to be crafted and where the rest comes from, each on one line
+-- with a mark of how it is obtained. Quests and groups head their trees; hidden
+-- errands the filter shows gather in a section of their own at the end. A click
+-- on an item with reagents folds them in or out, Ctrl-click opens it; the
+-- buttons at the top fold all. The gear at the top filters what is shown, like
+-- the quest log; a right-click on an errand, a quest or an own group opens a
+-- menu to hide, group or remove it.
 -- It opens when something is added to the list; /ff errands opens and closes it.
 local ErrandsWindow = {}
 ns.UI.Errands = ErrandsWindow
@@ -28,18 +29,44 @@ local AUTO_MAX_HEIGHT = 600
 local PADDING = 10
 -- Room at the bottom for the lock and the grip.
 local FOOTER_HEIGHT = 22
-local ROW_HEIGHT = 30
-local INDENT = 14
-local MISSING_COLOR = { 1, 0.35, 0.3 }
+local ROW_HEIGHT = 22
+local ICON_SIZE = 16
+-- Quests and groups head their trees with a taller row without an icon, a band
+-- and a short bar of their progress.
+local HEAD_HEIGHT = 28
+local HEAD_BAR_WIDTH = 40
+local INDENT = 18
+-- Red only marks what blocks an errand: an item never seen or without a source.
+local BLOCKED_COLOR = { 1, 0.35, 0.3 }
+-- Instead of the icon of the item, a row shows a tick when it is done and
+-- otherwise how it is obtained, by the keys of kindOf.
+local DONE_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
+local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+local KIND_ICONS = {
+    craft = "Interface\\Icons\\Trade_BlackSmithing",
+    buy = "Interface\\Icons\\INV_Misc_Coin_01",
+    gather = "Interface\\Icons\\Trade_Mining",
+    loot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+    learn = "Interface\\Icons\\INV_Misc_Book_09",
+    unseen = UNKNOWN_ICON,
+    unknown = UNKNOWN_ICON,
+}
 local FOLD_BUTTON_SIZE = 16
+local FOLD_BUTTON_GAP = 4
+-- Room right of the list for its scroll bar, and where its rows end: the
+-- scroll list leaves 20 more of its width to the bar.
+local SCROLL_RIGHT_INSET = 28
+local ROWS_RIGHT_INSET = SCROLL_RIGHT_INSET + 20
 local MINIMIZE_BUTTON_SIZE = 18
 -- Height of the window minimized to its title.
 local MINIMIZED_HEIGHT = 32
-local UNSEEN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
-local GROUP_ICON = "Interface\\Icons\\INV_Misc_Note_01"
 -- The sections of the window, like those of the quest tracker: the errands of
 -- quests, and the player's own ones with their groups.
-local QUEST_SECTION, OWN_SECTION = "section:quests", "section:own"
+-- Hidden errands the filter shows follow in a third one.
+local QUEST_SECTION, OWN_SECTION, HIDDEN_SECTION = "section:quests", "section:own", "section:hidden"
+-- Rows of hidden errands start with a key of their own, apart from those of
+-- the same quest or group in the other sections.
+local SHOWN_PREFIX, HIDDEN_PREFIX = "errand:", "hidden:"
 -- The radio entry of the group menu for errands without a group.
 local NO_GROUP = 0
 -- The filter menu: keys of settings().filters by section. Hidden errands stay
@@ -60,9 +87,6 @@ local FILTER_SECTIONS = {
         },
     },
 }
--- Creatures shown below an item that drops; the item's own page lists all.
-local MAX_DROPPERS = 5
-
 local window
 -- Row keys of the items the character folded in, kept across reloads; new
 -- items start folded out.
@@ -74,53 +98,86 @@ local function settings()
     return ns.db.errands
 end
 
--- Where an item that is not crafted comes from, with the price of what is missing.
-local function sourceText(node)
+-- The creature with the best drop chance and how many others drop the item.
+local function dropText(node)
+    local droppers = LinkRows.Drops(node.itemID)
+    local first = droppers[1] and droppers[1].text or LinkRows.Creature(node.from[1]).text
+    local more = math.max(#droppers, #node.from) - 1
+    if more == 0 then
+        return first
+    end
+
+    return ("%s (+%d)"):format(first, more)
+end
+
+-- Where an item that is not crafted comes from, with the price of what is
+-- missing; `labelled` puts the kind of source in words in front, as the tooltip
+-- does, while the row shows its mark instead.
+local function sourceText(node, labelled)
     if node.source == "buy" then
         local merchant = LinkRows.Creature(node.from.creatureID).text
         local price = node.from.price
-        if not price or price == 0 then
-            return L["Buy: %s"]:format(merchant)
+        if price and price > 0 then
+            merchant = merchant .. " · " .. Vendor.FormatPrice(price * node.missing)
         end
-        return L["Buy: %s · %s"]:format(merchant, Vendor.FormatPrice(price * node.missing))
+        return labelled and L["Buy: %s"]:format(merchant) or merchant
     elseif node.source == "gather" then
         local place = ns.Services.Gathering.Get(node.from.key)
-        return L["Gather: %s"]:format(place and ns.Services.Gathering.Title(place) or L["Unknown place"])
+        local name = place and ns.Services.Gathering.Title(place) or L["Unknown place"]
+        return labelled and L["Gather: %s"]:format(name) or name
     elseif node.source == "loot" then
-        local creatures = node.from
-        local first = LinkRows.Creature(creatures[1]).text
-        if #creatures == 1 then
-            return L["Loot: %s"]:format(first)
-        end
-        return L["Loot: %s (+%d)"]:format(first, #creatures - 1)
+        local text = dropText(node)
+        return labelled and L["Loot: %s"]:format(text) or text
     end
 
     return L["Unknown source"]
 end
 
-local function subtitleOf(node)
-    if node.quest then
-        return L["Quest: %d of %d errands done"]:format(node.have, node.need)
-    elseif node.group then
-        return L["%d of %d errands done"]:format(node.have, node.need)
-    elseif node.name then
+local function recipeSource(node)
+    local recipe = ns.recipesDB.recipes[node.recipeID]
+    return recipe and ns.Services.Recipes.SourceText(recipe) or L["Unknown source"]
+end
+
+-- The whole of how an item is obtained, for its tooltip.
+local function noteOf(node)
+    if node.name then
         return L["Never seen"]
     elseif node.learn then
-        if node.missing == 0 then
-            return L["Learned"]
-        end
-        local recipe = ns.recipesDB.recipes[node.recipeID]
-        return L["Learn: %s"]:format(recipe and ns.Services.Recipes.SourceText(recipe) or L["Unknown source"])
+        return node.missing == 0 and L["Learned"] or L["Learn: %s"]:format(recipeSource(node))
     elseif node.missing == 0 then
         return node.depth == 0 and L["Done"] or L["In your bags"]
     elseif node.crafts then
         return L["Craft %dx: %s"]:format(node.crafts, Crafting.Name(node.recipeID))
     end
 
-    return sourceText(node)
+    return sourceText(node, true)
 end
 
--- Done amounts stay green, also on the grey rows of a hidden errand.
+-- The short source on the line of an item that is still missing, next to the
+-- icon of its kind; nothing for one that is done, whose tick shows it.
+local function asideOf(node)
+    if node.name then
+        return L["Never seen"]
+    elseif node.missing == 0 then
+        return nil
+    elseif node.learn then
+        return recipeSource(node)
+    elseif node.crafts then
+        return node.crafts .. "x"
+    elseif node.source then
+        return sourceText(node, false)
+    end
+
+    return L["Unknown source"]
+end
+
+-- Whether nothing on the list tells how to obtain the item.
+local function blocked(node)
+    return node.name ~= nil or not (node.crafts or node.learn or node.source or node.quest or node.group)
+end
+
+-- Done amounts stay green, also on the grey rows of a hidden errand; red marks
+-- only what blocks an errand.
 local function valueColor(node, dimmed)
     if node.missing == 0 then
         return Theme.colors.positive
@@ -128,46 +185,9 @@ local function valueColor(node, dimmed)
         return Theme.colors.dimmed
     end
 
-    return node.crafts and Theme.colors.accent or MISSING_COLOR
+    return blocked(node) and BLOCKED_COLOR or Theme.colors.text
 end
 
--- The creatures an item drops from, best chance first; a click opens one in the
--- bestiary. More than MAX_DROPPERS end in a row that opens the item.
-local function addDropperRows(rows, node, key, dimmed)
-    local indent = (node.depth + 1) * INDENT
-    local droppers = LinkRows.Drops(node.itemID)
-    for index = 1, math.min(#droppers, MAX_DROPPERS) do
-        local row = droppers[index]
-        row.key = key .. ">" .. row.key
-        row.indent = indent
-        row.fold = "none"
-        row.dimmed = dimmed
-        if dimmed then
-            row.valueColor = Theme.colors.dimmed
-        end
-        rows[#rows + 1] = row
-    end
-
-    local more = #droppers - MAX_DROPPERS
-    if more > 0 then
-        rows[#rows + 1] = {
-            key = key .. ">drops",
-            moduleID = "compendium",
-            target = Items.Get(node.itemID) and node.itemID or nil,
-            text = L["%d more |4creature:creatures;"]:format(more),
-            indent = indent,
-            fold = "none",
-            unknown = true,
-            dimmed = dimmed,
-        }
-    end
-end
-
--- Rows of a node and, unless it is folded in, of its reagents or the creatures
--- it drops from. `foldKeys` collects the keys of all nodes that fold, also of
--- folded-in ones, so that folding all out reaches them; `rows` is nil below a
--- folded-in node. `dimmed` greys the rows of a hidden errand that the filter
--- shows, down to its reagents and creatures.
 -- What tells a node from its siblings in the keys of the rows.
 local function nodeKey(node)
     if node.quest then
@@ -183,22 +203,39 @@ local function nodeKey(node)
     return tostring(node.itemID)
 end
 
--- Whether every errand a quest or group shows is hidden and greyed.
-local function allDimmed(children)
-    for _, child in ipairs(children) do
-        if not child.errand.h or child.nearby then
-            return false
-        end
+-- How an errand that is still open is obtained, as a key of the filters.
+local function kindOf(node)
+    if node.learn then
+        return "learn"
+    elseif node.name then
+        return "unseen"
+    elseif node.crafts then
+        return "craft"
     end
 
-    return true
+    return node.source or "unknown"
 end
 
-local function addRows(rows, foldKeys, node, key, dimmed)
-    -- Quests and groups list only the errands the filter shows.
-    local children = node.shown or node.children
-    local drops = node.source == "loot"
-    local foldable = children ~= nil or drops
+-- The head of a quest or group: a taller row on a band, the title in gold and
+-- a short bar of the errands done.
+local function setHead(row, node)
+    row.height = HEAD_HEIGHT
+    row.icon = nil
+    row.band = true
+    row.color = node.missing == 0 and Theme.colors.muted or Theme.colors.accent
+    row.bar = node.need > 0 and node.have / node.need or 0
+    row.barWidth = HEAD_BAR_WIDTH
+    row.barColor = node.missing == 0 and Theme.colors.positive or Theme.colors.accent
+end
+
+-- Rows of a node and, unless it is folded in, of its reagents, or of
+-- `children` for a quest or group: those the filter shows in the section.
+-- `foldKeys` collects the keys of all nodes that fold, also of folded-in ones,
+-- so that folding all out reaches them; `rows` is nil below a folded-in node.
+-- `dimmed` greys the rows of hidden errands, down to their reagents.
+local function addRows(rows, foldKeys, node, key, dimmed, children)
+    children = children or node.children
+    local foldable = children ~= nil
     if foldable then
         foldKeys[#foldKeys + 1] = key
     end
@@ -213,61 +250,48 @@ local function addRows(rows, foldKeys, node, key, dimmed)
             row.questErrands = node.quest
             row.questSummary = node.quest
         elseif node.group then
-            row = { text = node.title, icon = GROUP_ICON, errandGroup = node.group }
+            row = { text = node.title, errandGroup = node.group }
         elseif node.learn then
             row = LinkRows.Recipe(node.recipeID)
         elseif node.name then
-            row = { text = node.name, icon = UNSEEN_ICON }
+            row = { text = node.name }
         else
             row = LinkRows.Item(node.itemID)
         end
         row.key = key
         row.errand = node.errand
-        row.groupErrands = node.errands
+        -- The menu of a quest or group hides or shows the errands of its section.
+        row.groupErrands = node.errands and (dimmed and node.hiddenErrands or node.errands)
         row.foldKey = foldable and key or nil
         row.fold = not foldable and "none" or collapsed and "collapsed" or "expanded"
-        row.subtitle = subtitleOf(node)
         row.indent = node.depth * INDENT
         row.value = ("%d/%d"):format(node.have, node.need)
         -- The quality colour and the greying of unknown items stay in the item
-        -- tab; here grey marks a hidden errand that the filter shows. One shown
-        -- because it can be obtained in this zone keeps its colour.
-        row.color, row.unknown = nil, nil
+        -- tab; here done rows are muted.
+        row.color, row.unknown = node.missing == 0 and Theme.colors.muted or nil, nil
+        if node.quest or node.group then
+            setHead(row, node)
+            -- A folded quest or group tells how many errands it keeps below.
+            row.aside = collapsed and L["%d folded in"]:format(#children) or nil
+        else
+            row.icon = node.missing == 0 and DONE_ICON or KIND_ICONS[kindOf(node)]
+            row.iconAtlas, row.portrait, row.iconPlain = nil, nil, true
+            row.aside = asideOf(node)
+            row.note, row.noteColor = noteOf(node), Theme.colors.muted
+        end
+        -- A hidden errand shown because it can be obtained in this zone is marked.
         if node.nearby then
-            row.subtitle = L["Hidden, obtainable here"] .. "  ·  " .. row.subtitle
-        elseif node.errand and node.errand.h or node.shown and allDimmed(node.shown) then
-            row.subtitle = L["Hidden"] .. "  ·  " .. row.subtitle
-            dimmed = true
+            row.aside = row.aside and L["Obtainable here"] .. "  ·  " .. row.aside or L["Obtainable here"]
         end
         row.dimmed = dimmed
         row.valueColor = valueColor(node, dimmed)
-        -- A folded quest or group tells how many errands it keeps below.
-        if collapsed and node.shown then
-            row.subtitle = row.subtitle .. "  ·  " .. L["%d folded in"]:format(#node.shown)
-        end
         rows[#rows + 1] = row
     end
 
     local childRows = not collapsed and rows or nil
-    if drops and childRows then
-        addDropperRows(childRows, node, key, dimmed)
-    end
     for _, child in ipairs(children or {}) do
         addRows(childRows, foldKeys, child, key .. ">" .. nodeKey(child), dimmed)
     end
-end
-
--- How an errand that is still open is obtained, as a key of the filters.
-local function kindOf(node)
-    if node.learn then
-        return "learn"
-    elseif node.name then
-        return "unseen"
-    elseif node.crafts then
-        return "craft"
-    end
-
-    return node.source or "unknown"
 end
 
 -- A hidden errand also shows in `zone`, the zone the player is in while the
@@ -300,33 +324,109 @@ local function originShown(root, filters)
     return filters[root.group and "group" or "loose"]
 end
 
--- The roots the filter shows, quests and groups with only their shown
--- errands in `shown`, and the number of errands it hides.
-local function filterRoots(roots, filters, zone)
-    local visible, hidden = {}, 0
-    for _, root in ipairs(roots) do
-        local origin = originShown(root, filters)
-        if root.quest or root.group then
-            root.errands, root.shown = {}, {}
-            for _, child in ipairs(root.children) do
-                root.errands[#root.errands + 1] = child.errand
-                if origin and errandShown(child, filters, zone) then
-                    root.shown[#root.shown + 1] = child
-                else
-                    hidden = hidden + 1
-                end
-            end
-            if #root.shown > 0 then
-                visible[#visible + 1] = root
-            end
-        elseif origin and errandShown(root, filters, zone) then
-            visible[#visible + 1] = root
-        else
-            hidden = hidden + 1
+-- Whether the character crafts the errand, or learns the recipe to craft it,
+-- also once it is done and its node no longer tells.
+local function isCrafted(node)
+    if node.learn or node.recipeID or node.errand.r then
+        return true
+    end
+
+    return node.itemID ~= nil and Crafting.KnownRecipeFor(node.itemID) ~= nil
+end
+
+-- Quests show in the window only when the character crafts something for them,
+-- as the objective tracker shows the others, unless the option asks for all
+-- quests. A quest that shows lists every errand it needs.
+local function listed(root)
+    if not root.quest or ns.db.options.errandsAllQuests then
+        return true
+    end
+    for _, child in ipairs(root.children) do
+        if isCrafted(child) then
+            return true
         end
     end
 
-    return visible, hidden
+    return false
+end
+
+-- Whether an errand the filter shows belongs to the hidden ones: hidden, and
+-- not shown because it can be obtained in this zone.
+local function isDimmed(node)
+    return node.errand.h and not node.nearby
+end
+
+-- Puts a root, or the errands of a quest or group, into the sections they show
+-- in; returns how many errands the filter hides.
+local function sortRoot(sections, root, filters, zone)
+    local origin = originShown(root, filters)
+    local list = root.quest and sections.quests or sections.own
+    if not (root.quest or root.group) then
+        if not (origin and errandShown(root, filters, zone)) then
+            return 1
+        end
+        local section = isDimmed(root) and sections.hidden or list
+        section[#section + 1] = root
+        return 0
+    end
+
+    local hidden = 0
+    root.errands, root.shown, root.hidden, root.hiddenErrands = {}, {}, {}, {}
+    for _, child in ipairs(root.children) do
+        root.errands[#root.errands + 1] = child.errand
+        if not (origin and errandShown(child, filters, zone)) then
+            hidden = hidden + 1
+        elseif isDimmed(child) then
+            root.hidden[#root.hidden + 1] = child
+            root.hiddenErrands[#root.hiddenErrands + 1] = child.errand
+        else
+            root.shown[#root.shown + 1] = child
+        end
+    end
+    if #root.shown > 0 then
+        list[#list + 1] = root
+    end
+    if #root.hidden > 0 then
+        sections.hidden[#sections.hidden + 1] = root
+    end
+
+    return hidden
+end
+
+-- The roots the filter shows by section, and the number of errands it hides;
+-- errands of quests the window does not list count neither.
+-- Quests and groups keep their shown errands in `shown` and the hidden ones in
+-- `hidden`, so that one can head rows in both sections.
+---@return table<string, table[]> sections
+---@return integer hidden
+local function filterRoots(roots, filters, zone)
+    local sections, hidden = { quests = {}, own = {}, hidden = {} }, 0
+    for _, root in ipairs(roots) do
+        if listed(root) then
+            hidden = hidden + sortRoot(sections, root, filters, zone)
+        end
+    end
+
+    return sections, hidden
+end
+
+-- The sections of the window in their order: the key of their header, the
+-- list of filterRoots and whether its rows are greyed.
+local SECTIONS = {
+    { key = QUEST_SECTION, title = "Quests", list = "quests" },
+    { key = OWN_SECTION, title = "Own errands", list = "own" },
+    { key = HIDDEN_SECTION, title = "Hidden", list = "hidden", dimmed = true },
+}
+
+-- The errands of a quest or group in a section, or nil for an errand of no group.
+local function childrenIn(root, dimmed)
+    if root.quest or root.group then
+        return dimmed and root.hidden or root.shown
+    end
+end
+
+local function rootKeyOf(root, dimmed)
+    return (dimmed and HIDDEN_PREFIX or SHOWN_PREFIX) .. nodeKey(root)
 end
 
 local function filterChecked(key)
@@ -342,17 +442,19 @@ end
 -- Row keys of the errands the filter shows, each with the keys of what folds
 -- above it: its section and its quest or group.
 local function shownErrands()
-    local visible = filterRoots(Errands.Tree(), settings().filters, nearbyZone())
+    local sections = filterRoots(Errands.Tree(), settings().filters, nearbyZone())
     local shown = {}
-    for _, root in ipairs(visible) do
-        local rootKey = "errand:" .. nodeKey(root)
-        local section = root.quest and QUEST_SECTION or OWN_SECTION
-        if root.shown then
-            for _, child in ipairs(root.shown) do
-                shown[rootKey .. ">" .. nodeKey(child)] = { section, rootKey }
+    for _, section in ipairs(SECTIONS) do
+        for _, root in ipairs(sections[section.list]) do
+            local rootKey = rootKeyOf(root, section.dimmed)
+            local children = childrenIn(root, section.dimmed)
+            if children then
+                for _, child in ipairs(children) do
+                    shown[rootKey .. ">" .. nodeKey(child)] = { section.key, rootKey }
+                end
+            else
+                shown[rootKey] = { section.key }
             end
-        else
-            shown[rootKey] = { section }
         end
     end
 
@@ -406,9 +508,13 @@ end
 -- Folds below errands that left the list are forgotten. A row key starts with
 -- the key of its errand, quest or group up to the first ">".
 local function forgetRemovedFolds(roots)
-    local present = { [QUEST_SECTION] = true, [OWN_SECTION] = true }
+    local present = {}
+    for _, section in ipairs(SECTIONS) do
+        present[section.key] = true
+    end
     for _, root in ipairs(roots) do
-        present["errand:" .. nodeKey(root)] = true
+        present[rootKeyOf(root, false)] = true
+        present[rootKeyOf(root, true)] = true
     end
     local state = folded()
     for key in pairs(state) do
@@ -419,32 +525,32 @@ local function forgetRemovedFolds(roots)
 end
 
 -- A section header with the number of its entries and, unless it is folded
--- in, the rows of the roots of quests (`quests`) or of the player's own. The
--- fold keys of a folded-in section are still collected for folding all.
-local function addSection(rows, key, title, roots, quests)
-    local count = 0
-    for _, root in ipairs(roots) do
-        if (root.quest ~= nil) == quests then
-            count = count + 1
-        end
-    end
-    if count == 0 then
+-- in, the rows of its roots. The fold keys of a folded-in section are still
+-- collected for folding all.
+---@param roots table[]
+local function addSection(rows, section, roots)
+    if #roots == 0 then
         return
     end
 
-    local collapsed = folded()[key] == true
+    local collapsed = folded()[section.key] == true
     rows[#rows + 1] = {
-        key = key,
+        key = section.key,
         header = true,
-        sectionKey = key,
-        text = title,
-        value = tostring(count),
+        sectionKey = section.key,
+        text = L[section.title],
+        value = tostring(#roots),
         collapsed = collapsed,
     }
     for _, root in ipairs(roots) do
-        if (root.quest ~= nil) == quests then
-            addRows(not collapsed and rows or nil, window.foldKeys, root, "errand:" .. nodeKey(root))
-        end
+        addRows(
+            not collapsed and rows or nil,
+            window.foldKeys,
+            root,
+            rootKeyOf(root, section.dimmed),
+            section.dimmed == true,
+            childrenIn(root, section.dimmed)
+        )
     end
 end
 
@@ -630,12 +736,14 @@ local function build()
 
     window.status = Theme.CreateMutedText(window, "", "details")
     window.status:SetPoint("TOPLEFT", window.title, "BOTTOMLEFT", 0, -3)
-    window.status:SetPoint("RIGHT", window, "RIGHT", -PADDING, 0)
+    -- The status ends where the two buttons that fold all begin; they end where
+    -- the rows of the list end.
+    window.status:SetPoint("RIGHT", window, "RIGHT", -(ROWS_RIGHT_INSET + 2 * (FOLD_BUTTON_SIZE + FOLD_BUTTON_GAP)), 0)
     window.status:SetJustifyH("LEFT")
     window.status:SetWordWrap(false)
 
-    -- The small buttons of the tracker's sections fold all items, in a row of
-    -- their own below the status.
+    -- The small buttons of the tracker's sections fold all items, at the right
+    -- end of the line of the status.
     window.collapseAll = createButton(
         FOLD_BUTTON_SIZE,
         "ui-questtrackerbutton-secondary-collapse",
@@ -644,7 +752,7 @@ local function build()
             foldAll(true)
         end
     )
-    window.collapseAll:SetPoint("TOPLEFT", window.status, "BOTTOMLEFT", 0, -4)
+    window.collapseAll:SetPoint("LEFT", window.status, "RIGHT", FOLD_BUTTON_GAP, 0)
     window.expandAll = createButton(
         FOLD_BUTTON_SIZE,
         "ui-questtrackerbutton-secondary-expand",
@@ -653,11 +761,13 @@ local function build()
             foldAll(false)
         end
     )
-    window.expandAll:SetPoint("LEFT", window.collapseAll, "RIGHT", 4, 0)
+    window.expandAll:SetPoint("LEFT", window.collapseAll, "RIGHT", FOLD_BUTTON_GAP, 0)
     window.foldButtons = { window.collapseAll, window.expandAll }
 
     window.list = ns.Widgets.CreateScrollList(window, {
         rowHeight = ROW_HEIGHT,
+        iconSize = ICON_SIZE,
+        foldSigns = true,
         -- A click folds an item with something below it; with Ctrl it opens the
         -- item, creature, recipe or quest in the Fieldbook like any other row.
         onSelect = function(entry)
@@ -677,8 +787,8 @@ local function build()
         end,
         onRightClick = openMenu,
     })
-    window.list.scroll:SetPoint("TOPLEFT", window.collapseAll, "BOTTOMLEFT", -4, -4)
-    window.list.scroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -28, FOOTER_HEIGHT + 4)
+    window.list.scroll:SetPoint("TOPLEFT", window.status, "BOTTOMLEFT", -4, -6)
+    window.list.scroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -SCROLL_RIGHT_INSET, FOOTER_HEIGHT + 4)
 
     -- Only an empty list explains the window; the lock and the grip sit right of it.
     window.hint = Theme.CreateMutedText(window, "", "details")
@@ -701,13 +811,7 @@ local function fitHeight()
         return
     end
 
-    local top = PADDING
-        + window.title:GetStringHeight()
-        + 3
-        + window.status:GetStringHeight()
-        + 4
-        + FOLD_BUTTON_SIZE
-        + 4
+    local top = PADDING + window.title:GetStringHeight() + 3 + window.status:GetStringHeight() + 6
     local wanted = math.ceil(top + math.max(window.list.totalHeight, ROW_HEIGHT) + FOOTER_HEIGHT + 4)
     local limit = position.sized and position.height or AUTO_MAX_HEIGHT
     window:SetContentHeight(math.max(MIN_HEIGHT, math.min(limit, wanted)))
@@ -756,11 +860,12 @@ function ErrandsWindow.Refresh()
 
     local roots, totals = Errands.Tree()
     forgetRemovedFolds(roots)
-    local visible, hidden = filterRoots(roots, settings().filters, nearbyZone())
+    local sections, hidden = filterRoots(roots, settings().filters, nearbyZone())
     local rows = {}
     wipe(window.foldKeys)
-    addSection(rows, QUEST_SECTION, L["Quests"], visible, true)
-    addSection(rows, OWN_SECTION, L["Own errands"], visible, false)
+    for _, section in ipairs(SECTIONS) do
+        addSection(rows, section, sections[section.list])
+    end
 
     local foldable = #window.foldKeys > 0
     for _, button in ipairs(window.foldButtons) do

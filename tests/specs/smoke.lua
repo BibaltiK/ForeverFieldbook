@@ -75,6 +75,26 @@ helpers.test("All TOC files load and initialize the databases", function()
     helpers.assertEqual(ns.charDB.nextNoteID, 1)
     helpers.assertEqual(next(ns.db.filters.manualZones), nil, "no zone filter is chosen by hand")
     helpers.assertFalse(ns.db.options.zoneFiltersFollow, "zone filters show every zone")
+
+    -- The defaults follow the settings the author plays with.
+    local options, filters, errands, target = ns.db.options, ns.db.filters, ns.db.errands, ns.db.targetInfo
+    helpers.assertTrue(options.autoQuestErrands and options.errandsFollowTracker, "quests add and follow the tracker")
+    helpers.assertFalse(options.useTomTom, "the game's own map pin")
+    helpers.assertTrue(errands.shown and target.shown, "both small windows open")
+    helpers.assertEqual(errands.opacity, 100, "opaque errands")
+    helpers.assertTrue(errands.hideInCombat and errands.clickThroughInCombat, "out of the way in combat")
+    helpers.assertFalse(errands.autoGrow or errands.filters.hidden, "own size, no hidden errands")
+    helpers.assertEqual(filters.questsStatus, "active", "active quests")
+    helpers.assertEqual(ns.db.window.width, 1184, "a large book")
+
+    -- The specs below are written for neutral settings: every entry of a list,
+    -- closed small windows that fit their content, and TomTom when installed.
+    options.autoQuestErrands, options.errandsFollowTracker, options.useTomTom = false, false, true
+    filters.bestiarySort, filters.compendium, filters.questsStatus = "name", "name_asc", "all"
+    filters.encountersGroup, filters.craftingStatus = "none", "crafted"
+    errands.shown, errands.opacity, errands.width, errands.height = false, 94, 330, 400
+    errands.autoGrow, errands.hideInCombat, errands.clickThroughInCombat = true, false, false
+    target.shown, target.opacity = false, 94
 end)
 
 local frame
@@ -3687,6 +3707,7 @@ helpers.test("Every list filters by its own choices", function()
     helpers.assertEqual(resources.scroll.data[1].text, "Bergbau", "resources by profession")
     mock.MenuItem("Gruppieren nach", "zone").setSelected("zone")
     local library = check("BooksBrowser", "Zone", "Westfall", 2, "booksZones")
+    mock.MenuItem("Gruppieren nach", "none").setSelected("none")
     mock.MenuItem("Sortieren", "newest").setSelected("newest")
     helpers.assertEqual(library.scroll.data[1].text, "B", "last read writing first")
     mock.MenuItem("Sortieren", "name").setSelected("name")
@@ -3708,6 +3729,87 @@ helpers.test("Every list filters by its own choices", function()
     data.quests, data.fishing, data.gathering, data.encounters, data.books = unpack(saved)
     ns.itemsDB.items, ns.recipesDB.recipes = savedItems, savedRecipes
     mock.mapNames[2] = nil
+    ns.DataChanged()
+end)
+
+helpers.test("The library groups writings by continent and zone", function()
+    local data = ns.charDB
+    local saved = data.books
+    local filters = ns.db.filters
+    local savedGroup, savedSort, savedFilter = filters.booksGroup, filters.booksSort, filters.books
+    local continentType, zoneType = Enum.UIMapType.Continent, Enum.UIMapType.Zone
+    mock.mapNames[710], mock.mapNames[720] = "Kalimdor", "Eastern Kingdoms"
+    mock.mapNames[701], mock.mapNames[702], mock.mapNames[703] = "Durotar", "Mulgore", "Dun Morogh"
+    mock.mapNames[704] = "Nowhere"
+    mock.mapInfo[710] = { mapType = continentType }
+    mock.mapInfo[720] = { mapType = continentType }
+    mock.mapInfo[701] = { mapType = zoneType, parentMapID = 710 }
+    mock.mapInfo[702] = { mapType = zoneType, parentMapID = 710 }
+    mock.mapInfo[703] = { mapType = zoneType, parentMapID = 720 }
+    mock.mapInfo[704] = { mapType = zoneType }
+    data.books = {
+        a = { title = "Alpha", pages = { "orc" }, maps = { [701] = true }, lastRead = 1 },
+        b = { title = "Beta", pages = { "kodo" }, maps = { [702] = true }, lastRead = 1 },
+        c = { title = "Gamma", pages = { "dwarf" }, maps = { [703] = true }, lastRead = 1 },
+        d = { title = "Delta", pages = { "void" }, maps = { [704] = true }, lastRead = 1 },
+        e = { title = "Epsilon", pages = { "lost" }, maps = {}, lastRead = 1 },
+    }
+    filters.booksGroup, filters.booksSort, filters.books = "continent", "name", "all"
+    ns.DataChanged()
+
+    helpers.assertEqual(ns.Compat.ContinentOf(701), 710, "zone walks up to its continent")
+    helpers.assertEqual(ns.Compat.ContinentOf(704), nil, "zone outside a continent")
+
+    local view = ns.Modules.BooksBrowser.Build(CreateFrame("Frame", nil, frame))
+    view:Refresh()
+    local function layout()
+        local parts = {}
+        for _, row in ipairs(view.scroll.data) do
+            parts[#parts + 1] = (row.header and "#" or "") .. row.text .. (row.value and row.header and row.value or "")
+        end
+        return table.concat(parts, ",")
+    end
+    helpers.assertEqual(
+        layout(),
+        "#Eastern Kingdoms1,#Dun Morogh1,Gamma,#Kalimdor2,#Durotar1,Alpha,#Mulgore1,Beta,"
+            .. "#Ohne Kontinent1,#Nowhere1,Delta,#Ohne Zone1,Epsilon",
+        "continents, then zones, then writings"
+    )
+    helpers.assertEqual(view.scroll.data[2].indent, 14, "zones are indented")
+    helpers.assertEqual(view.scroll.data[3].indent, 14, "writings are indented")
+
+    ns.db.collapsed["continent:710"] = true
+    view:Refresh()
+    helpers.assertEqual(
+        layout(),
+        "#Eastern Kingdoms1,#Dun Morogh1,Gamma,#Kalimdor2,#Ohne Kontinent1,#Nowhere1,Delta,#Ohne Zone1,Epsilon",
+        "a folded continent hides its zones"
+    )
+
+    view.search:SetText("kodo")
+    view:Rebuild()
+    helpers.assertEqual(layout(), "#Kalimdor1,#Mulgore1,Beta", "a search opens folded groups")
+
+    view.search:SetText("")
+    ns.db.collapsed["continent:710"] = nil
+
+    -- The reset returns the library to all writings, A-Z, continent and zone.
+    local sortItem, filterMenu = mock.MenuItem("Sortieren", "newest")
+    sortItem.setSelected("newest")
+    mock.MenuItem("Anzeigen", "books").setSelected("books")
+    local groupItem, groupMenu = mock.MenuItem("Gruppieren nach", "none")
+    groupItem.setSelected("none")
+    helpers.assertFalse(filterMenu.__isDefault(), "a changed sort offers the reset")
+    filterMenu.__resetFilters()
+    groupMenu.__resetFilters()
+    helpers.assertEqual(filters.books, "all", "reset filter")
+    helpers.assertEqual(filters.booksSort, "name", "reset sort")
+    helpers.assertEqual(filters.booksGroup, "continent", "reset grouping")
+    data.books = saved
+    filters.booksGroup, filters.booksSort, filters.books = savedGroup, savedSort, savedFilter
+    for _, mapID in ipairs({ 701, 702, 703, 704, 710, 720 }) do
+        mock.mapNames[mapID], mock.mapInfo[mapID] = nil, nil
+    end
     ns.DataChanged()
 end)
 
@@ -4675,6 +4777,8 @@ helpers.test("The professions tab lists crafts, known recipes and the reagents t
 end)
 
 helpers.test("The errands show a tree of what to craft and to buy", function()
+    -- Every quest shows here, also without anything to craft.
+    ns.db.options.errandsAllQuests = true
     local Errands = ns.Services.Errands
     local recipes, known = ns.characterScope.recipes.recipes, ns.characterDB.meta.recipesKnown
     -- The reagent 777 of recipe 9001 is crafted from 888 by recipe 9100.
@@ -4724,35 +4828,54 @@ helpers.test("The errands show a tree of what to craft and to buy", function()
     ns.DataChanged()
     helpers.assertTrue(shownRow("errand:12345") ~= nil, "errand row")
     helpers.assertTrue(shownRow("errand:12345>777>888") ~= nil, "tree rows")
-    helpers.assertEqual(shownRow("errand:12345>777>888").entry.indent, 28, "indented by depth")
+    helpers.assertEqual(shownRow("errand:12345>777>888").entry.indent, 36, "indented by depth")
+    helpers.assertEqual(shownRow("errand:12345>777>888").entry.aside, "Unbekannte Quelle", "its source on its line")
+    helpers.assertEqual(
+        shownRow("errand:12345>777>888").entry.valueColor[1],
+        1,
+        "red, as nothing tells how to obtain it"
+    )
+    helpers.assertTrue(shownRow("errand:12345>777").entry.aside:find("^%d+x$") ~= nil, "crafts on the line")
+    helpers.assertTrue(
+        shownRow("errand:12345>777").entry.icon:find("BlackSmithing", 1, true) ~= nil,
+        "marked as crafted instead of its icon"
+    )
+    helpers.assertTrue(shownRow("errand:12345>777").entry.iconPlain, "without a border")
+    helpers.assertEqual(
+        shownRow("errand:12345>777").entry.valueColor,
+        ns.UI.Theme.colors.text,
+        "an item to craft is not red"
+    )
+    helpers.assertTrue(
+        shownRow("errand:12345>777").entry.note:find("herstellen", 1, true) ~= nil,
+        "in words in the tooltip"
+    )
 
-    -- Below an item that drops are the creatures it drops from, best chance first.
+    -- An item that drops names the creature with the best chance and how many
+    -- others drop it, on its own line.
     local mobs = ns.bestiaryDB.mobs
     mobs[4001] = { name = "Erzgolem", kills = 10, sightings = 10, loot = "888:4", maps = {} }
     mobs[4002] = { name = "Steinwurm", kills = 0, sightings = 1, loot = "888:1", maps = {} }
     ns.DataChanged()
-    local golem = shownRow("errand:12345>777>888>drop:4001")
-    helpers.assertTrue(golem ~= nil, "the creature is listed below the item")
-    helpers.assertEqual(golem.entry.value, "40.0%", "with its drop chance")
-    helpers.assertEqual(golem.entry.indent, 42, "one level deeper")
-    helpers.assertTrue(shownRow("errand:12345>777>888>drop:4002") ~= nil, "a creature without kills too")
-    helpers.assertTrue(shownRow("errand:12345>777>888").foldArrow:IsShown(), "the item folds")
-    golem:GetScript("OnClick")(golem, "LeftButton")
+    local drops = shownRow("errand:12345>777>888")
+    helpers.assertTrue(drops.entry.aside:find("Erzgolem (+1)", 1, true) ~= nil, "the best creature and the others")
+    helpers.assertTrue(drops.entry.note:find("Beute: Erzgolem (+1)", 1, true) == 1, "in words in the tooltip")
+    helpers.assertEqual(shownRow("errand:12345>777>888>drop:4001"), nil, "no rows of creatures")
+    helpers.assertFalse(drops.foldArrow:IsShown(), "the item does not fold")
     local tabs = mock.Find(frame, function(widget)
         return rawget(widget, "totalHeight") ~= nil
     end)
-    helpers.assertEqual(tabs:GetActive(), "bestiary", "a click opens the creature")
     mobs[4001], mobs[4002] = nil, nil
     ns.DataChanged()
-    helpers.assertEqual(shownRow("errand:12345>777>888>drop:4001"), nil, "gone with the creature")
 
     -- A click folds the reagents of an item in and out; the buttons fold all.
     local middle = shownRow("errand:12345>777")
-    helpers.assertTrue(middle.foldArrow:IsShown() and middle.foldArrow:GetRotation() < 0, "open by default, arrow down")
-    helpers.assertFalse(shownRow("errand:12345>777>888").foldArrow:IsShown(), "no arrow without reagents")
+    helpers.assertTrue(middle.foldArrow:IsShown(), "open by default")
+    helpers.assertEqual(middle.foldArrow:GetAtlas(), "common-button-list-minus", "with a minus")
+    helpers.assertFalse(shownRow("errand:12345>777>888").foldArrow:IsShown(), "no sign without reagents")
     middle:GetScript("OnClick")(middle, "LeftButton")
     helpers.assertEqual(shownRow("errand:12345>777>888"), nil, "folded in")
-    helpers.assertEqual(shownRow("errand:12345>777").foldArrow:GetRotation(), 0, "arrow points right")
+    helpers.assertEqual(shownRow("errand:12345>777").foldArrow:GetAtlas(), "common-button-list-plus", "with a plus")
     helpers.assertTrue(shownRow("errand:12345") ~= nil, "the errand stays")
     middle = shownRow("errand:12345>777")
     middle:GetScript("OnClick")(middle, "LeftButton")
@@ -4869,7 +4992,15 @@ helpers.test("The errands show a tree of what to craft and to buy", function()
     local unseen = shownRow("errand:quest:9300>name:Sprengpulver")
     helpers.assertTrue(unseen ~= nil, "a row for the item never seen")
     helpers.assertEqual(unseen.entry.value, "0/16", "nothing of it yet")
-    helpers.assertEqual(unseen.entry.indent, 14, "below the quest")
+    helpers.assertEqual(unseen.entry.indent, 18, "below the quest")
+    helpers.assertEqual(unseen.entry.aside, "Noch nie gesehen", "marked on its line")
+    helpers.assertEqual(unseen.entry.valueColor[1], 1, "red, as it blocks the quest")
+    helpers.assertEqual(group.entry.color, ns.UI.Theme.colors.accent, "the quest heads its errands in gold")
+    helpers.assertEqual(group.entry.icon, nil, "without an icon")
+    helpers.assertTrue(
+        unseen.entry.icon:find("QuestionMark", 1, true) ~= nil,
+        "a question mark for the item never seen"
+    )
     -- Once found, the item is recorded and the errand counts it.
     ns.itemsDB.items[4600] = { n = "Sprengpulver", f = 1, s = 1 }
     ns.DataChanged()
@@ -4883,7 +5014,9 @@ helpers.test("The errands show a tree of what to craft and to buy", function()
     helpers.assertEqual(learn.entry.moduleID, "recipes", "opens the recipe")
     known[9200] = true
     ns.DataChanged()
-    helpers.assertEqual(shownRow("errand:quest:9300>learn:9200").entry.value, "1/1", "learned")
+    local learned = shownRow("errand:quest:9300>learn:9200").entry
+    helpers.assertEqual(learned.value, "1/1", "learned")
+    helpers.assertTrue(learned.icon:find("ReadyCheck-Ready", 1, true) ~= nil, "ticked instead of its icon")
     helpers.assertEqual(shownRow("errand:quest:9300").entry.value, "1/3", "one errand of the quest done")
     helpers.assertEqual(Errands.QuestNeeds(9300)[2].i, 999, "a learned recipe is crafted")
 
@@ -4918,6 +5051,7 @@ helpers.test("The errands show a tree of what to craft and to buy", function()
     C_Item.GetItemCount = originalCount
     recipes[9100], known[9100] = nil, nil
     ns.UI.Book:Select("dashboard")
+    ns.db.options.errandsAllQuests = false
 end)
 
 helpers.test("Background and border can be set for each small window", function()
@@ -5003,7 +5137,9 @@ helpers.test("Errands can be grouped, hidden and filtered", function()
     local key = "errand:group:" .. groupID
     helpers.assertEqual(shownErrandRow(key).entry.text, "Rüstungsset", "a row for the group")
     helpers.assertEqual(shownErrandRow(key).entry.value, "0/1", "none of its errands done")
-    helpers.assertEqual(shownErrandRow(key .. ">888").entry.indent, 14, "the errand below its group")
+    helpers.assertEqual(shownErrandRow(key .. ">888").entry.indent, 18, "the errand below its group")
+    helpers.assertTrue(shownErrandRow(key).entry.band, "the group heads its tree")
+    helpers.assertEqual(shownErrandRow(key).entry.bar, 0, "with a bar of its progress")
 
     -- The same item moved into the group adds up there.
     Errands.Add(888, 3)
@@ -5024,20 +5160,24 @@ helpers.test("Errands can be grouped, hidden and filtered", function()
     helpers.assertEqual(shownErrandRow("errand:12345"), nil, "gone from the window")
     helpers.assertTrue(window.status:GetText():find("1 ausgeblendet", 1, true) ~= nil, "counted in the status")
     mock.MenuItem("Anzeigen", "hidden").setSelected("hidden")
-    local row = shownErrandRow("errand:12345")
+    helpers.assertEqual(shownErrandRow("errand:12345"), nil, "not among the shown errands")
+    local hiddenSection = shownErrandRow("section:hidden")
+    helpers.assertEqual(hiddenSection.entry.text, "Ausgeblendet", "a section of the hidden errands")
+    helpers.assertEqual(hiddenSection.entry.value, "1", "with their number")
+    local row = shownErrandRow("hidden:12345")
+    helpers.assertTrue(row ~= nil, "in that section")
     helpers.assertTrue(row.entry.dimmed, "grey while hidden")
     helpers.assertTrue(row.dimmedTexture:IsShown(), "on a grey background")
     helpers.assertEqual(select(1, row.text:GetTextColor()), ns.UI.Theme.colors.dimmed[1], "in grey letters")
     local below = 0
     for _, widget in ipairs(mock.frames) do
         local entry = rawget(widget, "entry")
-        if entry and widget:IsShown() and entry.key and entry.key:find("^errand:12345>") then
+        if entry and widget:IsShown() and entry.key and entry.key:find("^hidden:12345>") then
             below = below + 1
             helpers.assertTrue(entry.dimmed, "its reagents are grey as well")
         end
     end
     helpers.assertTrue(below > 0, "rows below the hidden errand")
-    helpers.assertTrue(row.entry.subtitle:find("Ausgeblendet", 1, true) == 1, "marked as hidden")
     rightClick(row)["Anzeigen"].run()
     helpers.assertEqual(Errands.Entries()[1].h, nil, "shown again")
 
@@ -5111,7 +5251,7 @@ helpers.test("Hidden errands show in a zone where they can be obtained", functio
     mock.RunTimers()
     local row = shownErrandRow("errand:888")
     helpers.assertTrue(row ~= nil, "shown where it is sold")
-    helpers.assertTrue(row.entry.subtitle:find("Ausgeblendet, hier erhältlich", 1, true) == 1, "marked")
+    helpers.assertTrue(row.entry.aside:find("Hier erhältlich", 1, true) == 1, "marked")
     helpers.assertFalse(row.entry.dimmed, "not greyed")
     helpers.assertFalse(row.dimmedTexture:IsShown(), "no grey background")
     helpers.assertTrue(errandsWindow().status:GetText():find("ausgeblendet", 1, true) == nil, "not counted as hidden")
@@ -5120,14 +5260,12 @@ helpers.test("Hidden errands show in a zone where they can be obtained", functio
     ns.db.errands.filters.hidden = true
     ns.UI.Errands.Refresh()
     row = shownErrandRow("errand:888")
-    helpers.assertTrue(
-        row.entry.subtitle:find("Ausgeblendet, hier erhältlich", 1, true) == 1,
-        "marked with the filter"
-    )
+    helpers.assertTrue(row.entry.aside:find("Hier erhältlich", 1, true) == 1, "marked with the filter")
     helpers.assertFalse(row.entry.dimmed, "not greyed with the filter")
     C_Map.GetBestMapForUnit = originalMap
     ns.UI.Errands.Refresh()
-    helpers.assertTrue(shownErrandRow("errand:888").entry.dimmed, "grey in another zone")
+    helpers.assertEqual(shownErrandRow("errand:888"), nil, "not among the shown ones in another zone")
+    helpers.assertTrue(shownErrandRow("hidden:888").entry.dimmed, "but grey among the hidden ones")
     ns.db.errands.filters.hidden = false
     C_Map.GetBestMapForUnit = function()
         return 2
@@ -5146,6 +5284,8 @@ helpers.test("Hidden errands show in a zone where they can be obtained", functio
 end)
 
 helpers.test("A filter unfolds the quest under which errands come to show", function()
+    -- Every quest shows here, also without anything to craft.
+    ns.db.options.errandsAllQuests = true
     local meta = ns.characterDB.meta
     local originalCount = C_Item.GetItemCount
     C_Item.GetItemCount = function(itemID)
@@ -5161,7 +5301,7 @@ helpers.test("A filter unfolds the quest under which errands come to show", func
     ns.UI.Errands.Refresh()
 
     local quest = shownErrandRow("errand:quest:7025")
-    helpers.assertTrue(quest.entry.subtitle:find("1 eingeklappt", 1, true) ~= nil, "a folded quest counts its errands")
+    helpers.assertTrue(quest.entry.aside:find("1 eingeklappt", 1, true) ~= nil, "a folded quest counts its errands")
     helpers.assertEqual(shownErrandRow("errand:quest:7025>1179"), nil, "the done errand is filtered out")
 
     mock.MenuItem("Anzeigen", "done").setSelected("done")
@@ -5170,7 +5310,7 @@ helpers.test("A filter unfolds the quest under which errands come to show", func
     helpers.assertEqual(meta.errandsFolded["errand:quest:7025"], nil, "the quest stays unfolded")
     helpers.assertTrue(meta.errandsFolded["errand:quest:1578"], "other quests stay folded")
     helpers.assertTrue(
-        shownErrandRow("errand:quest:1578").entry.subtitle:find("1 eingeklappt", 1, true) ~= nil,
+        shownErrandRow("errand:quest:1578").entry.aside:find("1 eingeklappt", 1, true) ~= nil,
         "the other quest still counts its errands"
     )
 
@@ -5179,23 +5319,62 @@ helpers.test("A filter unfolds the quest under which errands come to show", func
     meta.errands[2].h = true
     ns.db.errands.filters.hidden = false
     ns.UI.Errands.Refresh()
-    local done = shownErrandRow("errand:quest:7025>1179")
-    helpers.assertTrue(done ~= nil, "hidden but done")
+    local done = shownErrandRow("hidden:quest:7025>1179")
+    helpers.assertTrue(done ~= nil, "hidden but done, among the hidden ones")
+    helpers.assertTrue(shownErrandRow("errand:quest:7025") ~= nil, "the quest heads its shown errands")
+    local hiddenQuest = shownErrandRow("hidden:quest:7025")
+    helpers.assertTrue(hiddenQuest ~= nil, "and its hidden ones in their section")
+    helpers.assertTrue(rightClick(hiddenQuest)["Anzeigen"] ~= nil, "whose menu shows them again")
     helpers.assertTrue(done.entry.dimmed, "grey as a hidden errand")
     helpers.assertEqual(done.entry.valueColor, ns.UI.Theme.colors.positive, "the amount is green")
     helpers.assertEqual(select(2, done.value:GetTextColor()), ns.UI.Theme.colors.positive[2], "drawn green")
     ns.db.errands.filters.done = false
     ns.UI.Errands.Refresh()
-    helpers.assertEqual(shownErrandRow("errand:quest:7025>1179"), nil, "gone without the done filter")
+    helpers.assertEqual(shownErrandRow("hidden:quest:7025>1179"), nil, "gone without the done filter")
     ns.db.errands.filters.done = true
 
     wipe(meta.errands)
     meta.errandsFolded["errand:quest:1578"] = nil
     ns.UI.Errands.ToggleShown()
     C_Item.GetItemCount = originalCount
+    ns.db.options.errandsAllQuests = false
+end)
+
+helpers.test("Only quests with something to craft show unless the option asks for all", function()
+    local meta = ns.characterDB.meta
+    local recipes, known = ns.characterScope.recipes.recipes, meta.recipesKnown
+    recipes[9100] = { n = "Zwischenstufe", p = "Kräuterkunde", o = 777, r = "888:3", s = 1 }
+    known[9100] = true
+    local originalCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function()
+        return 0
+    end
+    meta.errands[1] = { q = 7025, i = 777, n = 2, r = 9100 }
+    meta.errands[2] = { q = 7025, t = "Gekräftigter Balg", n = 4 }
+    meta.errands[3] = { q = 1578, t = "Makelloser Pelz", n = 6 }
+    ns.db.errands.shown = true
+    ns.UI.Errands.Refresh()
+
+    helpers.assertTrue(shownErrandRow("errand:quest:7025>777") ~= nil, "a quest with something to craft shows")
+    helpers.assertTrue(shownErrandRow("errand:quest:7025>name:Gekräftigter Balg") ~= nil, "with all it needs")
+    helpers.assertEqual(shownErrandRow("errand:quest:1578"), nil, "a quest with nothing to craft is left out")
+    helpers.assertEqual(shownErrandRow("section:quests").entry.value, "1", "and not counted")
+    helpers.assertTrue(errandsWindow().status:GetText():find("ausgeblendet", 1, true) == nil, "nor counted as hidden")
+
+    ns.db.options.errandsAllQuests = true
+    ns.DataChanged()
+    helpers.assertTrue(shownErrandRow("errand:quest:1578") ~= nil, "the option shows every quest")
+    ns.db.options.errandsAllQuests = false
+
+    wipe(meta.errands)
+    recipes[9100], known[9100] = nil, nil
+    C_Item.GetItemCount = originalCount
+    ns.UI.Errands.ToggleShown()
 end)
 
 helpers.test("Accepted quests add their errands and take them along when they end", function()
+    -- Every quest shows here, also without anything to craft.
+    ns.db.options.errandsAllQuests = true
     local Errands = ns.Services.Errands
     mock.questLog = {
         {
@@ -5240,6 +5419,7 @@ helpers.test("Accepted quests add their errands and take them along when they en
         scope.bundle.quests[9400] = nil
     end
     ns.DataChanged()
+    ns.db.options.errandsAllQuests = false
 end)
 
 helpers.test("The errands window can hide or let clicks through in combat", function()
@@ -5338,7 +5518,7 @@ helpers.test("The errands window fits its height to the content", function()
     local window = errandsWindow()
     local one = window:GetHeight()
     Errands.Add(889, 1)
-    helpers.assertEqual(window:GetHeight(), one + 30, "one row more, the window grows by it")
+    helpers.assertEqual(window:GetHeight(), one + 22, "one row more, the window grows by it")
     Errands.Remove(Errands.Entries()[2])
     helpers.assertEqual(window:GetHeight(), one, "and shrinks again")
 
@@ -5366,6 +5546,8 @@ helpers.test("The errands window fits its height to the content", function()
 end)
 
 helpers.test("Errands of quests and your own ones have sections of their own", function()
+    -- Every quest shows here, also without anything to craft.
+    ns.db.options.errandsAllQuests = true
     local Errands = ns.Services.Errands
     ns.UI.Errands.Add(888, 1)
     helpers.assertEqual(shownErrandRow("section:quests"), nil, "no quest section without quests")
@@ -5394,9 +5576,12 @@ helpers.test("Errands of quests and your own ones have sections of their own", f
     Errands.Remove(Errands.Entries()[1])
     ns.charDB.quests[9500] = nil
     ns.UI.Errands.ToggleShown()
+    ns.db.options.errandsAllQuests = false
 end)
 
 helpers.test("Quests among the errands show their summary in the tooltip", function()
+    -- Every quest shows here, also without anything to craft.
+    ns.db.options.errandsAllQuests = true
     local Errands = ns.Services.Errands
     ns.charDB.quests[9600] = { n = "Pelze", turnins = 0, o = { { text = "Leopardenpelz", count = 6, item = true } } }
     mock.questLog = {
@@ -5427,9 +5612,12 @@ helpers.test("Quests among the errands show their summary in the tooltip", funct
     Errands.RemoveQuest(9600)
     ns.charDB.quests[9600] = nil
     ns.UI.Errands.ToggleShown()
+    ns.db.options.errandsAllQuests = false
 end)
 
 helpers.test("An item named by a quest follows a recipe of that name", function()
+    -- Every quest shows here, also without anything to craft.
+    ns.db.options.errandsAllQuests = true
     local Errands = ns.Services.Errands
     local known = ns.characterDB.meta.recipesKnown
     local list = ns.characterDB.meta.errands
@@ -5463,4 +5651,5 @@ helpers.test("An item named by a quest follows a recipe of that name", function(
     end
     known[2738] = nil
     ns.DataChanged()
+    ns.db.options.errandsAllQuests = false
 end)

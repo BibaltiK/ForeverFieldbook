@@ -39,7 +39,7 @@ shown and recorded.
 - **Show notes on the world map** — shows notes with a stored place as pins.
 - **Use the TomTom arrow** — sets Fieldbook waypoints in TomTom, whose arrow shows
   the way. Without TomTom, or when turned off, the game's own map pin is used. The
-  option is disabled when TomTom is not installed.
+  option is disabled when TomTom is not installed. Off by default.
 - **Map pin size** — size of the Fieldbook pins on the world map, from 14 to 40
   pixels in steps of 2.
 
@@ -83,7 +83,7 @@ resets all groups.
 
 The **Windows** page sets the look of the small windows on the screen, separately for
 the errands and the abilities of the target. **Background opacity** sets how much the
-background covers what is behind it, from 0 to 100 percent (standard 94); **Show
+background covers what is behind it, from 0 to 100 percent (standard 100); **Show
 border** draws a line around the window. Open windows follow at once.
 
 ## Errands
@@ -92,9 +92,13 @@ The **Errands** page sets what the errands do by themselves and how their window
 behaves. Its look is set on the **Windows** page.
 
 - **Add errands of accepted quests** — accepting a quest adds what it needs, grouped
-  below the quest, without opening the window. Off by default.
+  below the quest, without opening the window. On by default.
 - **Only quests tracked in the quest log** — the errands of a quest show only while the
-  quest log tracks the quest, like the objective tracker. Off by default.
+  quest log tracks the quest, like the objective tracker. On by default.
+- **Show quests without crafting** — also shows quests that need nothing you craft,
+  such as items to loot or buy only. When off, only quests for which you craft something
+  or learn a recipe show, with everything they need, as the objective tracker shows the
+  others. Off by default.
 - **Show hidden errands where they can be obtained** — a hidden errand shows again
   while you are in a zone where a recorded merchant, gathering place or creature has
   something it still needs. On by default.
@@ -102,11 +106,12 @@ behaves. Its look is set on the **Windows** page.
   right-click menu asks first; when off, it is removed at once.
 - **Fit a size of your own to the content** — the window fits its height to the
   errands, up to a limit. Once you resize it at its lower right corner, it keeps fitting
-  but grows no larger than your size; when off, it keeps your size. On by default.
+  but grows no larger than your size; when off, it keeps your size. Off by default.
   **Automatic size** forgets your size, so the content alone sets the height again.
 - **Hide in combat** — hides the window while you fight and shows it again afterwards.
+  On by default.
 - **Not clickable in combat** — while you fight, clicks go through the window to the
-  world behind it.
+  world behind it. On by default.
 
 **Show errands** opens and closes the window, like `/ff errands`. The errands of a
 quest always leave the list when you turn the quest in or abandon it.

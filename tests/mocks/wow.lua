@@ -8,6 +8,8 @@ local mock = {
     timers = {},
     unknownMethods = {},
     mapNames = {},
+    -- { mapType, parentMapID } of a map, for tests that walk up to its continent.
+    mapInfo = {},
     displayIDs = {},
     popups = {},
 }
@@ -467,6 +469,11 @@ function Widget:SetSpacing() end
 
 function Widget:GetStringHeight()
     return 100
+end
+
+-- Six pixels per byte are enough to tell short texts from long ones.
+function Widget:GetUnboundedStringWidth()
+    return #self.__text * 6
 end
 
 function Widget:SetText(text)
@@ -1168,7 +1175,13 @@ function mock.Install()
             return 1
         end,
         GetMapInfo = function(mapID)
-            return { mapID = mapID, name = mock.mapNames[mapID] or "Elwynn Forest" }
+            local extra = mock.mapInfo[mapID]
+            return {
+                mapID = mapID,
+                name = mock.mapNames[mapID] or "Elwynn Forest",
+                mapType = extra and extra.mapType,
+                parentMapID = extra and extra.parentMapID,
+            }
         end,
         GetPlayerMapPosition = function()
             local position = mock.playerPosition
@@ -1567,6 +1580,7 @@ function mock.Install()
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },
         DamageMeterType = { HealingDone = 2, DamageTaken = 7, EnemyDamageTaken = 10 },
         FlightPathState = { Current = 0, Reachable = 1, Unreachable = 2 },
+        UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 },
     }
 
     mock.tooltipCallbacks = {}
