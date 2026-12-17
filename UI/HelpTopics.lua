@@ -242,6 +242,7 @@ ns.UI.Help.topics = {
                 { "Ctrl-click an item", "Opens it in the Fieldbook." },
                 { "Click another entry", "Opens it; a creature opens in the bestiary." },
                 { "Click a section header", "Folds Quests or Own errands." },
+                "A folded quest or group tells how many errands it keeps below. A filter that brings errands to show below it unfolds it.",
                 { "Big button in the title", "Minimizes the window to its title, like the quest tracker." },
                 {
                     "Gear in the title",
@@ -259,6 +260,7 @@ ns.UI.Help.topics = {
                     "Takes an errand, a quest or a group out of the window, or brings it back.",
                 },
                 "With the option Show hidden errands where they can be obtained, a hidden errand comes back while you are in a zone where a recorded merchant, gathering place or creature has something it still needs. It is marked Hidden, obtainable here.",
+                "A done errand shows with the done ones even when it is hidden. Done amounts such as 1/1 are green, also on grey rows.",
                 {
                     "Move to group",
                     "Puts an errand of no quest into a group of your own, or into a new group you name.",

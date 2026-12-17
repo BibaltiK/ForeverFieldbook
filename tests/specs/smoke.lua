@@ -5145,6 +5145,56 @@ helpers.test("Hidden errands show in a zone where they can be obtained", functio
     mock.mapNames[2] = nil
 end)
 
+helpers.test("A filter unfolds the quest under which errands come to show", function()
+    local meta = ns.characterDB.meta
+    local originalCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function(itemID)
+        return itemID == 1179 and 1 or 0
+    end
+    meta.errands[1] = { q = 7025, i = 17197, n = 5 }
+    meta.errands[2] = { q = 7025, i = 1179, n = 1 }
+    meta.errands[3] = { q = 1578, t = "Kupferaxt", n = 6 }
+    ns.db.errands.filters.done = false
+    ns.db.errands.shown = true
+    meta.errandsFolded["errand:quest:7025"] = true
+    meta.errandsFolded["errand:quest:1578"] = true
+    ns.UI.Errands.Refresh()
+
+    local quest = shownErrandRow("errand:quest:7025")
+    helpers.assertTrue(quest.entry.subtitle:find("1 eingeklappt", 1, true) ~= nil, "a folded quest counts its errands")
+    helpers.assertEqual(shownErrandRow("errand:quest:7025>1179"), nil, "the done errand is filtered out")
+
+    mock.MenuItem("Anzeigen", "done").setSelected("done")
+    helpers.assertTrue(ns.db.errands.filters.done, "done errands show")
+    helpers.assertTrue(shownErrandRow("errand:quest:7025>1179") ~= nil, "its quest unfolds")
+    helpers.assertEqual(meta.errandsFolded["errand:quest:7025"], nil, "the quest stays unfolded")
+    helpers.assertTrue(meta.errandsFolded["errand:quest:1578"], "other quests stay folded")
+    helpers.assertTrue(
+        shownErrandRow("errand:quest:1578").entry.subtitle:find("1 eingeklappt", 1, true) ~= nil,
+        "the other quest still counts its errands"
+    )
+
+    -- A done errand shows with the done ones, also when it is hidden and hidden
+    -- errands are filtered out; its amount stays green on the grey row.
+    meta.errands[2].h = true
+    ns.db.errands.filters.hidden = false
+    ns.UI.Errands.Refresh()
+    local done = shownErrandRow("errand:quest:7025>1179")
+    helpers.assertTrue(done ~= nil, "hidden but done")
+    helpers.assertTrue(done.entry.dimmed, "grey as a hidden errand")
+    helpers.assertEqual(done.entry.valueColor, ns.UI.Theme.colors.positive, "the amount is green")
+    helpers.assertEqual(select(2, done.value:GetTextColor()), ns.UI.Theme.colors.positive[2], "drawn green")
+    ns.db.errands.filters.done = false
+    ns.UI.Errands.Refresh()
+    helpers.assertEqual(shownErrandRow("errand:quest:7025>1179"), nil, "gone without the done filter")
+    ns.db.errands.filters.done = true
+
+    wipe(meta.errands)
+    meta.errandsFolded["errand:quest:1578"] = nil
+    ns.UI.Errands.ToggleShown()
+    C_Item.GetItemCount = originalCount
+end)
+
 helpers.test("Accepted quests add their errands and take them along when they end", function()
     local Errands = ns.Services.Errands
     mock.questLog = {

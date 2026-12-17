@@ -351,6 +351,10 @@ wie die Zielverfolgung auf seinen Titel; so bleibt es, bis du den Knopf erneut k
 Wie die Zielverfolgung hat das Fenster zwei Abschnitte, **Quests** und **Eigene
 Besorgungen** mit deinen Gruppen und den Besorgungen ohne Gruppe; ein Klick auf eine
 Abschnittsüberschrift klappt sie ein, und sie bleibt auch nach einem Reload eingeklappt.
+Eine eingeklappte Quest oder Gruppe nennt in ihrer Zeile, wie viele Besorgungen darunter
+stecken („2 eingeklappt“). Bringt ein Filter hinter dem Zahnrad Besorgungen unter einem
+eingeklappten Abschnitt, einer Quest oder Gruppe zum Vorschein, klappt genau diese auf,
+damit der Filter nie scheinbar nichts tut; alles andere bleibt eingeklappt.
 
 Ein Rechtsklick auf eine Besorgung, eine Quest oder eine eigene Gruppe öffnet ein Menü:
 
@@ -360,6 +364,8 @@ Ein Rechtsklick auf eine Besorgung, eine Quest oder eine eigene Gruppe öffnet e
   erfasster Händler, ein Sammelort oder eine Kreatur etwas liefert, das ihr noch fehlt:
   den Gegenstand selbst oder eines seiner Reagenzien. Sie trägt dann den Hinweis
   „Ausgeblendet, hier erhältlich“ und verschwindet in einer anderen Zone wieder.
+  Eine ausgeblendete Besorgung, die erledigt ist, erscheint mit den erledigten, auch
+  wenn ausgeblendete Besorgungen weggefiltert sind.
 - **In Gruppe verschieben** legt eine Besorgung ohne Quest in eine eigene Gruppe, die
   sagt, wofür sie gedacht ist, oder in eine **Neue Gruppe …** mit selbst gewähltem
   Namen. Derselbe Gegenstand in derselben Gruppe wird zusammengezählt. Eine Gruppe zeigt,
@@ -374,7 +380,8 @@ Besorgungen; Quests, eigene Gruppen und Besorgungen ohne Gruppe; und wie eine of
 Besorgung beschafft wird (Herstellen, Händler, Sammeln, Beute, Rezepte zum Erlernen, nie
 gesehene Gegenstände oder unbekannte Quellen). **Filter zurücksetzen** zeigt wieder alles
 außer ausgeblendeten Besorgungen. Ausgeblendete Besorgungen, die der Filter zeigt, haben
-einen grauen Hintergrund und graue Schrift, ebenso die Zeilen darunter. Die oberste
+einen grauen Hintergrund und graue Schrift, ebenso die Zeilen darunter. Fertige Mengen
+wie 1/1 bleiben darauf grün. Die oberste
 Zeile nennt, wie viele Besorgungen der Filter ausblendet. Die Optionsseite **Besorgungen** beschränkt Quests auf die im Questlog
 verfolgten, zeigt ausgeblendete Besorgungen am Bezugsort und blendet das Fenster im Kampf
 aus oder lässt Klicks hindurch.

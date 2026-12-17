@@ -122,7 +122,8 @@ local function setEntry(row, entry)
         dimmed and Theme.colors.dimmed or entry.unknown and Theme.colors.muted or entry.color or Theme.colors.text
     )
     row.value:SetText(entry.value or "")
-    setTextColor(row.value, dimmed and Theme.colors.dimmed or entry.valueColor or Theme.colors.muted)
+    -- A value keeps its own colour on a dimmed row, such as the green of a done amount.
+    setTextColor(row.value, entry.valueColor or dimmed and Theme.colors.dimmed or Theme.colors.muted)
     setTextColor(row.subtitle, dimmed and Theme.colors.dimmed or Theme.colors.muted)
 
     local subtitle = entry.subtitle

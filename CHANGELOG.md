@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.6.1
 
+- Errands: a done errand shows with the done errands even when it is hidden and hidden
+  errands are filtered out. Done amounts such as 1/1 stay green, also on the grey rows
+  of hidden errands. Covered by tests.
+- Errands: a filter that brings errands to show below a folded quest, group or section
+  unfolds that one, so switching on, for example, done errands never seems to do
+  nothing; everything else stays folded. A folded quest or group tells in its line how
+  many errands it keeps below. Help, guides and a new test cover it.
 - Errands: hidden errands that the filter shows have a grey background and grey
   letters, together with their reagents and creatures, and a quest or group whose
   shown errands are all hidden is grey as well. Lists can grey any row this way.

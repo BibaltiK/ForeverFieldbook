@@ -319,7 +319,10 @@ bags change.
 
 Like the quest tracker, the window has two sections, **Quests** and **Own errands** with
 your groups and the errands without one; a click on a section header folds it, and it
-stays folded after a reload.
+stays folded after a reload. A folded quest or group tells in its line how many errands
+it keeps below ("2 folded in"). When a filter behind the gear brings errands to show
+below a folded section, quest or group, that one unfolds, so the filter never seems to do
+nothing; everything else stays folded.
 
 A right-click on an errand, a quest or a group of your own opens a menu:
 
@@ -328,6 +331,8 @@ A right-click on an errand, a quest or a group of your own opens a menu:
   back while you are in a zone where a recorded merchant sells, a gathering place
   yields or a creature drops something it still needs, the item itself or one of its
   reagents. It is marked "Hidden, obtainable here" and leaves again in another zone.
+  A hidden errand that is done shows with the done errands, even while hidden errands
+  are filtered out.
 - **Move to group** puts an errand of no quest into a group of your own, which says
   what it is for, or into a **New group...** that you name. The same item in the same
   group adds up. A group shows how many of its errands are done; its menu renames or
@@ -340,7 +345,7 @@ quests, own groups and errands without a group; and how an open errand is obtain
 (crafting, merchants, gathering, loot, recipes to learn, items never seen or unknown
 sources). **Reset filters** shows everything except hidden errands again. Hidden errands
 that the filter shows have a grey background and grey letters, together with the rows
-below them. The top line
+below them. Done amounts such as 1/1 stay green on them. The top line
 tells how many errands the filter hides. The options page **Errands** can limit quests to
 those the quest log tracks, show hidden errands where they can be obtained, and hide the
 window in combat or let clicks through it.

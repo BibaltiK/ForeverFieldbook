@@ -120,9 +120,12 @@ local function subtitleOf(node)
     return sourceText(node)
 end
 
-local function valueColor(node)
+-- Done amounts stay green, also on the grey rows of a hidden errand.
+local function valueColor(node, dimmed)
     if node.missing == 0 then
         return Theme.colors.positive
+    elseif dimmed then
+        return Theme.colors.dimmed
     end
 
     return node.crafts and Theme.colors.accent or MISSING_COLOR
@@ -139,6 +142,9 @@ local function addDropperRows(rows, node, key, dimmed)
         row.indent = indent
         row.fold = "none"
         row.dimmed = dimmed
+        if dimmed then
+            row.valueColor = Theme.colors.dimmed
+        end
         rows[#rows + 1] = row
     end
 
@@ -222,7 +228,6 @@ local function addRows(rows, foldKeys, node, key, dimmed)
         row.subtitle = subtitleOf(node)
         row.indent = node.depth * INDENT
         row.value = ("%d/%d"):format(node.have, node.need)
-        row.valueColor = valueColor(node)
         -- The quality colour and the greying of unknown items stay in the item
         -- tab; here grey marks a hidden errand that the filter shows. One shown
         -- because it can be obtained in this zone keeps its colour.
@@ -234,6 +239,11 @@ local function addRows(rows, foldKeys, node, key, dimmed)
             dimmed = true
         end
         row.dimmed = dimmed
+        row.valueColor = valueColor(node, dimmed)
+        -- A folded quest or group tells how many errands it keeps below.
+        if collapsed and node.shown then
+            row.subtitle = row.subtitle .. "  ·  " .. L["%d folded in"]:format(#node.shown)
+        end
         rows[#rows + 1] = row
     end
 
@@ -263,10 +273,12 @@ end
 -- option asks for it, when something it still needs can be obtained there.
 local function errandShown(node, filters, zone)
     -- Whether it can be obtained here is also asked when the filter shows
-    -- hidden errands, so such an errand is marked and not greyed there.
+    -- hidden errands, so such an errand is marked and not greyed there. A done
+    -- errand shows with the done ones, hidden or not.
     if node.errand.h then
         node.nearby = zone and Errands.ObtainableIn(node, zone) or false
-        if not node.nearby and not filters.hidden then
+        local done = node.missing == 0 and filters.done
+        if not (node.nearby or done or filters.hidden) then
             return false
         end
     end
@@ -320,20 +332,63 @@ local function filterChecked(key)
     return settings().filters[key] == true
 end
 
-local function toggleFilter(key)
-    local filters = settings().filters
-    filters[key] = not filters[key]
-    ErrandsWindow.Refresh()
+-- The zone where hidden errands show while the option asks for it, or nil.
+local function nearbyZone()
+    local mapID = ns.db.options.errandsShowNearby and ns.Compat.CurrentMapID()
+    return mapID and ns.Compat.MapName(mapID) or nil
 end
 
-local function resetFilters()
-    local filters = settings().filters
-    for _, section in ipairs(FILTER_SECTIONS) do
-        for _, item in ipairs(section.items) do
-            filters[item[1]] = item[1] ~= "hidden"
+-- Row keys of the errands the filter shows, each with the keys of what folds
+-- above it: its section and its quest or group.
+local function shownErrands()
+    local visible = filterRoots(Errands.Tree(), settings().filters, nearbyZone())
+    local shown = {}
+    for _, root in ipairs(visible) do
+        local rootKey = "errand:" .. nodeKey(root)
+        local section = root.quest and QUEST_SECTION or OWN_SECTION
+        if root.shown then
+            for _, child in ipairs(root.shown) do
+                shown[rootKey .. ">" .. nodeKey(child)] = { section, rootKey }
+            end
+        else
+            shown[rootKey] = { section }
+        end
+    end
+
+    return shown
+end
+
+-- Changes the filters with `change` and unfolds the sections, quests and
+-- groups under which errands come to show, so a filter never seems to do
+-- nothing behind a folded quest.
+local function changeFilters(change)
+    local before = shownErrands()
+    change(settings().filters)
+    local state = folded()
+    for key, above in pairs(shownErrands()) do
+        if not before[key] then
+            for _, foldKey in ipairs(above) do
+                state[foldKey] = nil
+            end
         end
     end
     ErrandsWindow.Refresh()
+end
+
+local function toggleFilter(key)
+    changeFilters(function(filters)
+        filters[key] = not filters[key]
+    end)
+end
+
+local function resetFilters()
+    changeFilters(function(filters)
+        for _, section in ipairs(FILTER_SECTIONS) do
+            for _, item in ipairs(section.items) do
+                filters[item[1]] = item[1] ~= "hidden"
+            end
+        end
+    end)
 end
 
 local function buildFilterMenu(_, rootDescription)
@@ -700,9 +755,7 @@ function ErrandsWindow.Refresh()
 
     local roots, totals = Errands.Tree()
     forgetRemovedFolds(roots)
-    local mapID = ns.db.options.errandsShowNearby and ns.Compat.CurrentMapID()
-    local zone = mapID and ns.Compat.MapName(mapID)
-    local visible, hidden = filterRoots(roots, settings().filters, zone)
+    local visible, hidden = filterRoots(roots, settings().filters, nearbyZone())
     local rows = {}
     wipe(window.foldKeys)
     addSection(rows, QUEST_SECTION, L["Quests"], visible, true)
