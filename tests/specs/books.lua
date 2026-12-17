@@ -9,27 +9,43 @@ helpers.loadFile("Core/Compat.lua", ns)
 helpers.loadFile("Core/Events.lua", ns)
 helpers.loadFile("Core/Database.lua", ns)
 helpers.loadFile("Services/Search.lua", ns)
+helpers.loadFile("Services/LootCodec.lua", ns)
+helpers.loadFile("Services/Locations.lua", ns)
+helpers.loadFile("Services/Items.lua", ns)
+helpers.loadFile("Services/QuestItems.lua", ns)
+helpers.loadFile("Services/Quests.lua", ns)
 
 ns.db = {
     options = { captureAllPages = true, recording = { books = true } },
     filters = { books = "all" },
 }
-ns.charDB = { books = {} }
-ns.recordScopes = { { character = true, bundle = ns.charDB } }
+ns.charDB = { books = {}, quests = {} }
+ns.itemsDB = { items = {} }
+ns.recordScopes = { { character = true, bundle = ns.charDB, items = ns.itemsDB } }
 ns.L["Untitled"] = "Untitled"
 ns.L["Page %d of %d"] = "Page %d of %d"
 ns.L["Page not recorded."] = "Page not recorded."
 
 helpers.loadFile("Services/Books.lua", ns)
+helpers.loadFile("Services/BookOrigins.lua", ns)
 helpers.loadFile("Services/BooksSpoken.lua", ns)
 helpers.loadFile("Services/BookMarks.lua", ns)
 
 local Books = ns.Services.Books
 local BooksSpoken = ns.Services.BooksSpoken
 local BookMarks = ns.Services.BookMarks
+local BookOrigins = ns.Services.BookOrigins
+
+mock.Fire("PLAYER_LOGIN")
 
 local function reset()
     wipe(ns.charDB.books)
+    wipe(ns.charDB.quests)
+    wipe(ns.itemsDB.items)
+    wipe(mock.bags)
+    mock.playerPosition = nil
+    mock.instanceType = "none"
+    mock.instanceName = nil
     ns.db.options.captureAllPages = true
     ns.db.options.recording.books = true
     _G.DUIBookFrame = nil
@@ -430,4 +446,84 @@ helpers.test("Marks follow their text when a page was recorded again", function(
     entry.pages[1] = "Ganz anders."
     helpers.assertEqual(BookMarks.Count(entry), 0, "lost text is dropped")
     helpers.assertEqual(entry.marks, nil)
+end)
+
+helpers.test("A writing read from a bag item keeps the item and the quest it starts", function()
+    reset()
+    mock.playerPosition = { 0.451, 0.672 }
+    mock.bags[0] = { [3] = { 4711, 1, 900 } }
+    mock.hooks.UseContainerItem(0, 3)
+    mock.OpenBook("Versiegelter Brief", { "Bringt dies nach Goldhain." })
+    mock.RunTimers()
+    mock.CloseBook()
+
+    local entry = Books.Get(keyOf("Versiegelter Brief", "Bringt dies nach Goldhain."))
+    helpers.assertEqual(entry.itemID, 4711)
+    helpers.assertEqual(entry.startsQuest, 900)
+    helpers.assertEqual(entry.spots, nil, "an item has no place of its own")
+
+    mock.OpenBook("Gedenktafel", { "Hier ruhen die Helden." })
+    mock.RunTimers()
+    mock.CloseBook()
+    local plaque = Books.Get(keyOf("Gedenktafel", "Hier ruhen die Helden."))
+    helpers.assertEqual(plaque.itemID, nil, "the item counts only for the text it opened")
+    helpers.assertEqual(plaque.spots, "1:451:672")
+end)
+
+helpers.test("A writing read in a dungeon keeps the instance", function()
+    reset()
+    mock.instanceType = "party"
+    mock.instanceName = "Die Todesminen"
+    mock.OpenBook("Zettel", { "Van Cleef war hier." })
+    mock.RunTimers()
+    mock.CloseBook()
+
+    local entry = Books.Get(keyOf("Zettel", "Van Cleef war hier."))
+    helpers.assertTrue(entry.instances["Die Todesminen"], "instance recorded")
+    helpers.assertEqual(entry.spots, nil, "dungeons have no coordinates")
+end)
+
+helpers.test("Quests of a writing name what the item or object has to do with them", function()
+    reset()
+    ns.itemsDB.items[4711] = { f = 1, u = "300:1" }
+    ns.charDB.quests[100] = { turnins = 0, i = 4711 }
+    ns.charDB.quests[200] = { turnins = 0, p = "4711:1", g = 55, e = 66 }
+    ns.charDB.quests[400] = { turnins = 1, items = "4711:1" }
+    ns.charDB.quests[500] = { turnins = 0, gn = "Gedenktafel" }
+    ns.charDB.quests[600] = { turnins = 0, en = "GEDENKTAFEL" }
+
+    local rows = BookOrigins.Quests({ itemID = 4711, startsQuest = 100 })
+    helpers.assertEqual(#rows, 4)
+    helpers.assertEqual(rows[1].questID, 100)
+    helpers.assertEqual(rows[1].role, "starts")
+    helpers.assertEqual(rows[2].role, "provides")
+    helpers.assertEqual(rows[3].role, "needs")
+    helpers.assertEqual(rows[4].role, "rewards")
+
+    rows = BookOrigins.Quests({ title = "Gedenktafel" })
+    helpers.assertEqual(#rows, 2)
+    helpers.assertEqual(rows[1].role, "starts")
+    helpers.assertEqual(rows[2].role, "ends", "object names are compared normalized")
+end)
+
+helpers.test("Items handed over when a quest is accepted are kept with the quest", function()
+    reset()
+    mock.quest.questID = 700
+    mock.bags[0] = { [1] = { 25, 2 } }
+    ns.Services.QuestItems.Offered()
+    mock.bags[0][1] = { 25, 3 }
+    mock.bags[0][2] = 4711
+    ns.Services.QuestItems.Accepted(700)
+    mock.RunTimers()
+
+    helpers.assertEqual(ns.Services.LootCodec.Decode(ns.charDB.quests[700].p)[4711], 1)
+    helpers.assertEqual(ns.Services.LootCodec.Decode(ns.charDB.quests[700].p)[25], 1, "stacks count the gain")
+    mock.quest.questID = 0
+end)
+
+helpers.test("Books show a book icon, single-page documents a scroll", function()
+    ns.Constants.icons = { books = "book", document = "scroll" }
+    helpers.assertEqual(Books.Icon({ pages = { "Eins", "Zwei" } }), "book")
+    helpers.assertEqual(Books.Icon({ pages = { "Eins" } }), "scroll")
+    helpers.assertEqual(Books.Icon({ pages = {} }), "scroll", "nothing recorded yet")
 end)

@@ -25,12 +25,13 @@ The **Recording** options page switches these categories on or off independently
 | Quests | Accepted and completed quests, their givers, objectives and rewards. |
 | Fishing | Your catches and the places where you fished. |
 | Resources | Herbs, ores and other resources you gather, and where. |
+| Professions | What you craft, how often and how many items it made. |
 | Encounters | Players you group, trade, whisper, duel, emote or exchange buffs with. Turning it off keeps no record of other players. |
 | Library | Books, letters and plaques you read. Without it, no pages are turned automatically. |
 
 A category that is off records nothing new but keeps everything already recorded.
 Notes, goals, the chronicle, recipes and collection are written independently of
-these seven switches but are covered by the global pause.
+these eight switches but are covered by the global pause.
 
 Two main-page options refine recording: **Track nameplates** also records creatures
 shown above their heads (more sightings, more memory), and **Capture all pages when

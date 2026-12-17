@@ -12,7 +12,7 @@ aufräumst.
 Die Optionsseite **Daten** listet jeden Datensatz mit seiner aktuellen Zahl:
 
 Notizen, Bestiarium, Bibliothek, Gegenstände, Quests, Rezepte, Angeln, Rohstoffe,
-Begegnungen, Chronik, Ziele und Sammlung.
+Berufe, Begegnungen, Chronik, Ziele und Sammlung.
 
 Oben auf der Seite wählst du, ob sich Operationen auf die **Accountdaten** oder die
 **Charakterdaten** beziehen. Das ist unabhängig vom
@@ -64,7 +64,7 @@ Das Addon verwendet diese SavedVariables:
 | --- | --- | --- |
 | `ForeverFieldbookDB` | Konto | Fensterposition und -größe, Filter und Optionen. |
 | `ForeverFieldbookItemsDB` | Konto | Gegenstandseinträge mit Namen, Qualität, Fundzahl, Questverknüpfungen und Fundorten. |
-| `ForeverFieldbookSharedDB` | Konto | Account-Notizen, Quests, Rohstoffe, Begegnungen und Chronik (`bundle`) sowie Konto-Bestiarium (`bestiary`). |
+| `ForeverFieldbookSharedDB` | Konto | Account-Notizen, Quests, Rohstoffe, Begegnungen und Chronik (`bundle`) sowie Konto-Bestiarium (`bestiary`). Dazu der Katalog aller Rezepte, die ein Berufefenster aufgelistet hat. |
 | `ForeverFieldbookRecipesDB` | Konto | Konto-Rezepte, im Account-Modus verwendet. |
 | `ForeverFieldbookCharDB` | Charakter | Notizen, verfolgte Gegenstände, gelesene Schriftstücke, Chronikereignisse, Quests, Rohstoffe, Begegnungen. |
 | `ForeverFieldbookBestiaryDB` | Charakter | Mob- und NPC-Einträge, Beute, Geld, Fähigkeiten, Dienste, Sichtungen und Orte. |

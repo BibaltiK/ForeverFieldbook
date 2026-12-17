@@ -36,6 +36,7 @@ local function bundle()
         books = {},
         fishing = {},
         gathering = {},
+        crafting = {},
         encounters = {},
         chronicle = {},
     }
@@ -209,6 +210,25 @@ helpers.test("Merge keeps the newer record and adds missing ones", function()
     helpers.assertEqual(account.bundle.fishing.a.lastSeen, 50, "older local record replaced")
     helpers.assertEqual(account.bundle.fishing.b.catches, 12, "newer local record kept")
     helpers.assertTrue(account.bundle.fishing.c ~= nil, "missing record added")
+end)
+
+helpers.test("Crafts are exported, merged and purged like other records", function()
+    local account, character = setUp()
+    local now = time()
+    account.bundle.crafting[7] = { c = 3, q = 6, o = 70, firstSeen = now - DAY, lastSeen = now, by = { Anna = 3 } }
+    account.bundle.crafting[8] = { c = 1, q = 1, firstSeen = now - 400 * DAY, lastSeen = now - 100 * DAY, by = {} }
+    local inspected = Backup.Inspect(Backup.Export({ "crafting" }))
+    helpers.assertEqual(inspected.counts.crafting, 2, "crafts counted")
+
+    wipe(account.bundle.crafting)
+    helpers.assertEqual(Backup.Import(inspected, { "crafting" }, "merge"), 2)
+    helpers.assertEqual(account.bundle.crafting[7].by.Anna, 3, "crafts per character restored")
+    helpers.assertEqual(character.bundle.crafting[7].q, 6, "imports write into both scopes")
+
+    helpers.assertEqual(Backup.Purge("crafting", 30, true), 1, "old craft deleted")
+    helpers.assertEqual(account.bundle.crafting[8], nil, "account scope")
+    helpers.assertEqual(character.bundle.crafting[8], nil, "character scope")
+    helpers.assertTrue(account.bundle.crafting[7] ~= nil, "recent craft kept")
 end)
 
 helpers.test("Imported notes get new ids and duplicates are skipped", function()

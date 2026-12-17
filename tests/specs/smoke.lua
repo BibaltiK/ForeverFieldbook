@@ -603,6 +603,41 @@ helpers.test("Only learned recipes and those with a found recipe item are record
     recipes[9002], items[4401], items[4402], mock.itemClasses[4401] = nil, nil, nil, nil
 end)
 
+helpers.test("A quest takes the unlearned recipe it names from the catalog", function()
+    local recipes = ns.recipesDB.recipes
+    mock.Fire("TRADE_SKILL_SHOW")
+    helpers.assertEqual(recipes[9003], nil, "an unlearned recipe is not recorded")
+    helpers.assertEqual(ns.sharedDB.recipeCatalog[9003].n, "Fremdtrank", "but listed in the catalog")
+
+    -- Accepted later: the window does not need to be opened again.
+    mock.activeQuests[9400] = true
+    mock.questLog = {
+        {
+            questID = 9400,
+            title = "Fremdes Gebräu",
+            level = 5,
+            objectives = { { type = "item", text = "0/2 Fremdtrank", numRequired = 2 } },
+        },
+    }
+    mock.Fire("QUEST_LOG_UPDATE")
+    mock.RunTimers()
+    helpers.assertTrue(recipes[9003] ~= nil, "named by the new quest")
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[9003], nil, "still not learned")
+    helpers.assertEqual(recipes[9002], nil, "other unlearned recipes are not")
+
+    ns.accountScope.bundle.quests[9400].turnins = 1
+    ns.characterDB.quests[9400].turnins = 1
+    ns.accountRecipesDB.recipes[9003], ns.characterRecipesDB.recipes[9003] = nil, nil
+    mock.Fire("TRADE_SKILL_SHOW")
+    helpers.assertEqual(recipes[9003], nil, "a handed in quest does not count")
+
+    mock.activeQuests[9400], mock.questLog = nil, {}
+    ns.accountScope.bundle.quests[9400], ns.characterDB.quests[9400] = nil, nil
+    ns.accountRecipesDB.recipes[9003], ns.characterRecipesDB.recipes[9003] = nil, nil
+    wipe(ns.sharedDB.recipeCatalog)
+    ns.DataChanged()
+end)
+
 helpers.test("Character mode only uses recipe items of the character", function()
     local accountItems = ns.accountItemsDB.items
     accountItems[4401] = { n = "Rezept: Fundtrank", f = 0, s = 1 }
@@ -677,6 +712,76 @@ helpers.test("Item tooltips list the recipes that need the item", function()
 
     GameTooltip.hooks.OnTooltipCleared(GameTooltip)
     GameTooltip.lines = {}
+end)
+
+helpers.test("Crafts are counted with their results, skill-ups and characters", function()
+    local Crafting = ns.Services.Crafting
+    local originalInfo = _G.GetProfessionInfo
+    local skill = 10
+    _G.GetProfessionInfo = function(index)
+        if index == 1 then
+            return "Kräuterkunde", 136245, skill, 75, 1, 0, 181, 0
+        end
+        return originalInfo(index)
+    end
+
+    mock.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 9001)
+    skill = 11
+    mock.Fire("SKILL_LINES_CHANGED")
+    mock.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 12345, quantity = 3 })
+    mock.RunTimers()
+
+    local craft = ns.accountScope.bundle.crafting[9001]
+    local who = ns.Compat.PlayerFullName()
+    helpers.assertEqual(craft.c, 1, "one craft")
+    helpers.assertEqual(craft.q, 3, "items of the result, with multicraft")
+    helpers.assertEqual(craft.o, 12345, "result item")
+    helpers.assertEqual(craft.by[who], 1, "craft of this character")
+    helpers.assertEqual(craft.ups, 1, "skill-up")
+    helpers.assertEqual(craft.upAt, 11, "skill reached")
+    helpers.assertEqual(ns.characterScope.bundle.crafting[9001].q, 3, "character scope")
+
+    mock.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-2", 9001)
+    mock.RunTimers()
+    helpers.assertEqual(craft.c, 2, "second craft")
+    helpers.assertEqual(craft.q, 4, "least amount of the recipe without a result")
+
+    mock.Fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "Cast-3", 9001)
+    mock.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-4", 9002)
+    mock.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 12345, quantity = 2, isEnchant = true })
+    ns.db.options.recording.crafting = false
+    mock.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-5", 9001)
+    ns.db.options.recording.crafting = true
+    mock.RunTimers()
+    helpers.assertEqual(craft.c, 2, "other units, unknown recipes and a stopped category are ignored")
+    helpers.assertEqual(craft.q, 4, "enchantments make no items")
+    helpers.assertEqual(ns.accountScope.bundle.crafting[9002], nil, "no record of an unknown recipe")
+
+    local herbalism
+    for _, profession in ipairs(Crafting.ProfessionSummary()) do
+        if profession.name == "Kräuterkunde" then
+            herbalism = profession
+        end
+    end
+    helpers.assertEqual(herbalism.skill, 11, "skill of the profession")
+    helpers.assertEqual(herbalism.crafts, 2, "crafts of the profession")
+    helpers.assertEqual(herbalism.known, 1, "known recipes of the profession")
+
+    local cost, unpriced = Crafting.Cost({ r = "999991:2" }, 3)
+    helpers.assertEqual(cost, 0, "no merchant price")
+    helpers.assertEqual(unpriced, 1, "reagent without a price")
+    helpers.assertEqual(Crafting.Value({}, 3), nil, "no result, no value")
+    helpers.assertEqual(Crafting.Yield(craft, {}), 2, "items per craft")
+
+    GameTooltip.hooks.OnTooltipCleared(GameTooltip)
+    GameTooltip.lines = {}
+    mock.tooltipCallbacks[0](GameTooltip, { id = 12345 })
+    helpers.assertEqual(GameTooltip.lines[1], "Fieldbook", "source heading")
+    helpers.assertTrue(GameTooltip.lines[2]:find("Von dir hergestellt: 4x", 1, true) ~= nil, "crafted line")
+    GameTooltip.hooks.OnTooltipCleared(GameTooltip)
+    GameTooltip.lines = {}
+
+    _G.GetProfessionInfo = originalInfo
 end)
 
 helpers.test("Tooltips of read writings show their state in the library", function()
@@ -1965,6 +2070,11 @@ helpers.test("Offered, accepted and finished quests fill the quest tab", functio
     mock.RunTimers()
     helpers.assertEqual(Quests.Status(880), "active")
     helpers.assertEqual(Quests.Get(880).l, 7, "level from the log")
+    helpers.assertTrue(Quests.Get(880).o[1].item, "an item objective is marked")
+    Quests.Get(880).o[1].item = nil
+    mock.Fire("QUEST_LOG_UPDATE")
+    mock.RunTimers()
+    helpers.assertTrue(Quests.Get(880).o[1].item, "older objectives are read again")
 
     local host = CreateFrame("Frame", nil, frame)
     local view = ns.Modules.QuestsBrowser.Build(host)
@@ -1975,6 +2085,22 @@ helpers.test("Offered, accepted and finished quests fill the quest tab", functio
     helpers.assertEqual(rowIn(links, "objective:1").value, "x3")
     helpers.assertEqual(rowIn(links, "item:8701").value, "x3", "needed item from the compendium")
     helpers.assertTrue(rowIn(links, "spot:1") ~= nil, "place of the starter")
+
+    -- An objective that names the result of a recorded recipe opens the recipe.
+    helpers.assertEqual(rowIn(links, "objective:1").target, nil, "no recipe yet")
+    local recipes, known = ns.recipesDB.recipes, ns.characterDB.meta.recipesKnown
+    recipes[9880] = { n = "Zahnkette", p = "Schmiedekunst", o = 8701, r = "", s = 1 }
+    recipes[9881] = { n = "Eberzahn", p = "Schmiedekunst", r = "", s = 1 }
+    known[9880] = true
+    ns.DataChanged()
+    view:Reveal(880)
+    local objective = rowIn(links, "objective:1")
+    helpers.assertEqual(objective.moduleID, "recipes", "objective links the recipe")
+    helpers.assertEqual(objective.target, 9880, "the learned one before one only seen")
+    helpers.assertEqual(objective.text, "Eberzahn", "keeps the objective text")
+    helpers.assertEqual(objective.value, "x3", "and its count")
+    recipes[9880], recipes[9881], known[9880] = nil, nil, nil
+    ns.DataChanged()
 
     mock.quest.rewards = { { name = "Eberzahn", count = 2, quality = 1, itemID = 8701 } }
     mock.Fire("QUEST_COMPLETE")
@@ -2244,6 +2370,29 @@ helpers.test("The library lists an opened writing and shows its pages", function
     helpers.assertEqual(view:CurrentPage(), 1, "starts at the first page")
     view.scroll:SetVerticalScroll(view.pages[3].top)
     helpers.assertEqual(view:CurrentPage(), 3, "page at the upper edge")
+end)
+
+helpers.test("The library shows where a writing was found on the map", function()
+    local position = mock.playerPosition
+    mock.playerPosition = { 0.25, 0.5 }
+    mock.OpenBook("Wegweiser", { "Nach Goldhain" })
+    mock.RunTimers()
+    mock.CloseBook()
+    mock.playerPosition = position
+
+    ns.UI.Book:Select("books")
+    mock.RunTimers()
+    local row = mock.FindRowByKey(frame, ns.Services.Books.KeyOf("Wegweiser", "Nach Goldhain"))
+    row.__scripts.OnClick(row)
+    mock.RunTimers()
+
+    local button = mock.FindButtonByText(frame, "Auf Karte zeigen")
+    helpers.assertTrue(button ~= nil and button:IsShown(), "map button below the origin")
+    button.__scripts.OnClick(button)
+    helpers.assertTrue(WorldMapFrame:IsShown(), "the map opens")
+    helpers.assertEqual(mock.worldMapID, 1, "map of the place")
+    WorldMapFrame:Hide()
+    ns.UI.Book:Select("books")
 end)
 
 helpers.test("Full reset clears notes, tracked items and options", function()
@@ -2871,7 +3020,7 @@ helpers.test("Tabs are grouped, fit the smallest window and count new entries", 
     end
     helpers.assertEqual(
         table.concat(order, " "),
-        "dashboard goals search bestiary quests encounters compendium gathering fishing recipes collection books notes chronicle"
+        "dashboard goals search bestiary quests encounters compendium collection gathering fishing recipes crafting books notes chronicle"
     )
     -- The smallest window leaves 600 - 58 - 50 pixels.
     helpers.assertTrue(tabs.totalHeight <= 492, "height")
@@ -4461,4 +4610,660 @@ helpers.test("Recording can be turned off by category and paused", function()
     end
     ns.DataChanged()
     mock.RunTimers()
+end)
+
+-- Runs last: the tab builds a sort menu, which tests of other menus would find first.
+helpers.test("The professions tab lists crafts, known recipes and the reagents to plan", function()
+    -- The first profession makes the recorded recipes; the others have none.
+    local originalInfo = _G.GetProfessionInfo
+    _G.GetProfessionInfo = function(index)
+        if index == 1 then
+            return "Kräuterkunde", 136245, 12, 75, 1, 0, 181, 0
+        end
+        return originalInfo(index)
+    end
+    mock.Fire("TRADE_SKILL_SHOW")
+    mock.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-UI", 9001)
+    mock.Fire("TRADE_SKILL_ITEM_CRAFTED_RESULT", { itemID = 12345, quantity = 2 })
+    mock.RunTimers()
+    local made = ns.Services.Crafting.Get(9001).q
+
+    ns.UI.Book:Select("crafting", 9001)
+    mock.RunTimers()
+
+    local row = mock.FindRowByKey(frame, "crafting:9001")
+    helpers.assertTrue(row ~= nil, "crafted recipe listed")
+    helpers.assertEqual(row.entry.value, "x" .. made, "items made")
+    local function professionLine(name)
+        return mock.Find(frame, function(widget)
+            local shown = rawget(widget, "profession")
+            return shown ~= nil and shown.name == name and widget:IsShown()
+        end)
+    end
+    local profession = professionLine("Kräuterkunde")
+    helpers.assertTrue(profession ~= nil, "profession with its skill above the list")
+    helpers.assertEqual(profession.value:GetText(), "12/75", "skill")
+    helpers.assertEqual(professionLine("Beruf 5"), nil, "professions without recipes are left out")
+    profession.__scripts.OnClick(profession)
+    helpers.assertTrue(ns.db.filters.craftingProfessions["Kräuterkunde"], "click filters by the profession")
+    profession.__scripts.OnClick(profession)
+    helpers.assertEqual(next(ns.db.filters.craftingProfessions), nil, "second click shows all again")
+
+    local reagent = mock.FindRowByKey(frame, "material:777")
+    helpers.assertTrue(reagent ~= nil, "reagent of the calculator")
+    helpers.assertEqual(reagent.entry.value, "2 / 2", "needed and owned")
+    helpers.assertTrue(mock.FindRowByKey(frame, "price:cost") ~= nil, "cost and profit")
+    helpers.assertTrue(mock.FindRowByKey(frame, "character:" .. ns.Compat.PlayerFullName()) ~= nil, "per character")
+
+    local function shownRow(key)
+        return mock.Find(frame, function(widget)
+            local entry = rawget(widget, "entry")
+            return entry ~= nil and entry.key == key and widget:IsShown()
+        end)
+    end
+    mock.MenuItem(ns.L["Status"], "never").setSelected("never")
+    helpers.assertEqual(ns.db.filters.craftingStatus, "never", "status saved")
+    helpers.assertEqual(shownRow("crafting:9001"), nil, "crafted recipes are hidden")
+    mock.MenuItem(ns.L["Status"], "crafted").setSelected("crafted")
+    helpers.assertTrue(shownRow("crafting:9001") ~= nil, "crafted recipes are back")
+    ns.UI.Book:Select("dashboard")
+    _G.GetProfessionInfo = originalInfo
+end)
+
+helpers.test("The errands show a tree of what to craft and to buy", function()
+    local Errands = ns.Services.Errands
+    local recipes, known = ns.characterScope.recipes.recipes, ns.characterDB.meta.recipesKnown
+    -- The reagent 777 of recipe 9001 is crafted from 888 by recipe 9100.
+    recipes[9100] = { n = "Zwischenstufe", p = "Kräuterkunde", o = 777, r = "888:3", s = 1 }
+    known[9100] = true
+    local originalCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function(itemID)
+        return ({ [12345] = 1, [888] = 4 })[itemID] or 0
+    end
+    local function shownRow(key)
+        for _, widget in ipairs(mock.frames) do
+            local entry = rawget(widget, "entry")
+            if entry and entry.key == key and widget:IsShown() then
+                return widget
+            end
+        end
+    end
+
+    ns.UI.Book:Select("crafting", 9001)
+    mock.RunTimers()
+    local add = mock.FindButtonByText(frame, "Zu den Besorgungen")
+    helpers.assertTrue(add ~= nil and add:IsShown(), "button in the detail view")
+    add:GetScript("OnClick")(add)
+    mock.RunTimers()
+
+    local perCraft = Errands.PerCraft(9001, recipes[9001])
+    helpers.assertEqual(Errands.Entries()[1].n, perCraft, "one craft planned")
+    helpers.assertTrue(ns.db.errands.shown, "the window opens")
+
+    Errands.Entries()[1].n = 5
+    local roots, totals = Errands.Tree()
+    local root = roots[1]
+    local crafts = math.ceil(4 / perCraft)
+    helpers.assertEqual(root.have, 1, "one in the bags")
+    helpers.assertEqual(root.crafts, crafts, "crafts for the rest")
+    local reagent = root.children[1]
+    helpers.assertEqual(reagent.itemID, 777, "reagent below the errand")
+    helpers.assertEqual(reagent.need, 2 * crafts, "reagents of all crafts")
+    helpers.assertEqual(reagent.recipeID, 9100, "a reagent the character can craft")
+    local base = reagent.children[1]
+    helpers.assertEqual(base.itemID, 888, "its own reagent")
+    helpers.assertEqual(base.need, 3 * reagent.crafts, "for every craft of the reagent")
+    helpers.assertEqual(base.have, 4, "taken from the bags")
+    helpers.assertEqual(base.missing, base.need - 4, "the rest is obtained")
+    helpers.assertEqual(totals.unpriced, 1, "no merchant sells it")
+
+    ns.DataChanged()
+    helpers.assertTrue(shownRow("errand:12345") ~= nil, "errand row")
+    helpers.assertTrue(shownRow("errand:12345>777>888") ~= nil, "tree rows")
+    helpers.assertEqual(shownRow("errand:12345>777>888").entry.indent, 28, "indented by depth")
+
+    -- Below an item that drops are the creatures it drops from, best chance first.
+    local mobs = ns.bestiaryDB.mobs
+    mobs[4001] = { name = "Erzgolem", kills = 10, sightings = 10, loot = "888:4", maps = {} }
+    mobs[4002] = { name = "Steinwurm", kills = 0, sightings = 1, loot = "888:1", maps = {} }
+    ns.DataChanged()
+    local golem = shownRow("errand:12345>777>888>drop:4001")
+    helpers.assertTrue(golem ~= nil, "the creature is listed below the item")
+    helpers.assertEqual(golem.entry.value, "40.0%", "with its drop chance")
+    helpers.assertEqual(golem.entry.indent, 42, "one level deeper")
+    helpers.assertTrue(shownRow("errand:12345>777>888>drop:4002") ~= nil, "a creature without kills too")
+    helpers.assertTrue(shownRow("errand:12345>777>888").foldArrow:IsShown(), "the item folds")
+    golem:GetScript("OnClick")(golem, "LeftButton")
+    local tabs = mock.Find(frame, function(widget)
+        return rawget(widget, "totalHeight") ~= nil
+    end)
+    helpers.assertEqual(tabs:GetActive(), "bestiary", "a click opens the creature")
+    mobs[4001], mobs[4002] = nil, nil
+    ns.DataChanged()
+    helpers.assertEqual(shownRow("errand:12345>777>888>drop:4001"), nil, "gone with the creature")
+
+    -- A click folds the reagents of an item in and out; the buttons fold all.
+    local middle = shownRow("errand:12345>777")
+    helpers.assertTrue(middle.foldArrow:IsShown() and middle.foldArrow:GetRotation() < 0, "open by default, arrow down")
+    helpers.assertFalse(shownRow("errand:12345>777>888").foldArrow:IsShown(), "no arrow without reagents")
+    middle:GetScript("OnClick")(middle, "LeftButton")
+    helpers.assertEqual(shownRow("errand:12345>777>888"), nil, "folded in")
+    helpers.assertEqual(shownRow("errand:12345>777").foldArrow:GetRotation(), 0, "arrow points right")
+    helpers.assertTrue(shownRow("errand:12345") ~= nil, "the errand stays")
+    middle = shownRow("errand:12345>777")
+    middle:GetScript("OnClick")(middle, "LeftButton")
+    helpers.assertTrue(shownRow("errand:12345>777>888") ~= nil, "folded out")
+    -- Ctrl-click opens the item instead of folding it, also in a closed Fieldbook.
+    ns.UI.Book:Close()
+    mock.controlDown = true
+    middle = shownRow("errand:12345>777")
+    middle:GetScript("OnClick")(middle, "LeftButton")
+    mock.controlDown = false
+    helpers.assertTrue(ns.UI.Book:IsOpen(), "the Fieldbook opens")
+    helpers.assertEqual(tabs:GetActive(), "compendium", "Ctrl-click opens the item")
+    helpers.assertTrue(shownRow("errand:12345>777>888") ~= nil, "without folding it")
+    local window = mock.Find(UIParent, function(widget)
+        return rawget(widget, "foldKeys") ~= nil
+    end)
+    window.collapseAll:GetScript("OnClick")(window.collapseAll)
+    helpers.assertEqual(shownRow("errand:12345>777"), nil, "all folded in")
+    window.expandAll:GetScript("OnClick")(window.expandAll)
+    helpers.assertTrue(shownRow("errand:12345>777>888") ~= nil, "all folded out")
+
+    local errandRow = shownRow("errand:12345")
+    errandRow:GetScript("OnClick")(errandRow, "RightButton")
+    helpers.assertEqual(mock.contextMenu.owner, errandRow, "a right-click opens the menu of the row")
+    mock.ContextMenu()["Entfernen"].run()
+    helpers.assertEqual(#Errands.Entries(), 1, "removing asks first")
+    local question = mock.popups[#mock.popups]
+    helpers.assertTrue(question.text:find(ns.Services.Items.Name(12345), 1, true) ~= nil, "the question names the item")
+    question.dialog.OnAccept()
+    helpers.assertEqual(#Errands.Entries(), 0, "right-click removes the errand")
+    -- Without the question the errand goes at once.
+    Errands.Add(12345, 1)
+    ns.db.options.confirmErrandRemove = false
+    errandRow = shownRow("errand:12345")
+    errandRow:GetScript("OnClick")(errandRow, "RightButton")
+    mock.ContextMenu()["Entfernen"].run()
+    helpers.assertEqual(#Errands.Entries(), 0, "removed without asking")
+    ns.db.options.confirmErrandRemove = true
+
+    -- The grip resizes the window and keeps its size.
+    window.grip:GetScript("OnMouseDown")(window.grip)
+    window:SetSize(400, 300)
+    window.grip:GetScript("OnMouseUp")(window.grip)
+    helpers.assertEqual(ns.db.errands.width, 400, "width is saved")
+    helpers.assertEqual(ns.db.errands.height, 300, "height is saved")
+    -- The lock keeps the size as well.
+    window.lock:GetScript("OnClick")(window.lock)
+    helpers.assertFalse(window.grip:IsShown(), "no grip while locked")
+    window.lock:GetScript("OnClick")(window.lock)
+    helpers.assertTrue(window.grip:IsShown(), "grip again when unlocked")
+
+    -- Items and recipes are added from their tabs with an amount.
+    ns.UI.Book:Select("compendium", 12345)
+    mock.RunTimers()
+    local cart = mock.Find(frame, function(widget)
+        return rawget(widget, "SetItem") ~= nil and widget:IsShown() and rawget(widget, "itemID") == 12345
+    end)
+    helpers.assertTrue(cart ~= nil, "cart button of a craftable item")
+    cart:GetScript("OnClick")(cart)
+    local popup = mock.Find(UIParent, function(widget)
+        return rawget(widget, "owner") == cart and widget:IsShown()
+    end)
+    helpers.assertTrue(popup ~= nil, "amount field opens")
+    helpers.assertEqual(rawget(popup, "__strata"), "FULLSCREEN_DIALOG", "above the Fieldbook window")
+    local amount = popup.amount
+    helpers.assertEqual(amount:GetText(), "1", "amount starts at one")
+    amount:SetText("3")
+    amount:GetScript("OnEnterPressed")(amount)
+    helpers.assertEqual(Errands.Entries()[1].i, 12345, "item added")
+    helpers.assertEqual(Errands.Entries()[1].n, 3, "with its amount")
+    Errands.Remove(Errands.Entries()[1])
+    helpers.assertEqual(#Errands.Entries(), 0, "removed")
+
+    -- A quest adds the result of a known recipe it names, and an unknown recipe
+    -- to learn first.
+    local active = ns.recipesDB.recipes
+    active[9100] = recipes[9100]
+    active[9200] = { n = "Geheimrezept", p = "Kräuterkunde", o = 999, r = "", s = 1 }
+    ns.charDB.quests[9300] = {
+        n = "Bestellung",
+        m = 1,
+        turnins = 0,
+        o = {
+            { text = "Zwischenstufe", count = 4 },
+            { text = "Geheimrezept", count = 1 },
+            { text = "Sprengpulver", count = 16, item = true },
+            { text = "Kobolde getötet", count = 5 },
+        },
+    }
+    ns.DataChanged()
+    local needs = Errands.QuestNeeds(9300)
+    helpers.assertEqual(#needs, 3, "three needs, no kills")
+    helpers.assertEqual(needs[1].i, 777, "the result of the known recipe")
+    helpers.assertEqual(needs[1].n, 4, "as often as the objective asks")
+    helpers.assertEqual(needs[1].r, 9100, "made by that recipe")
+    helpers.assertEqual(needs[2].l, 9200, "the unknown recipe to learn")
+    helpers.assertEqual(needs[3].t, "Sprengpulver", "an item never seen by its name")
+    helpers.assertEqual(needs[3].n, 16, "with its amount")
+
+    ns.UI.Book:Select("quests", 9300)
+    mock.RunTimers()
+    local questButton = mock.Find(frame, function(widget)
+        return rawget(widget, "SetQuest") ~= nil and widget:IsShown()
+    end)
+    helpers.assertTrue(questButton ~= nil, "errand button of the quest")
+    questButton:GetScript("OnClick")(questButton)
+    mock.RunTimers()
+    helpers.assertEqual(#Errands.Entries(), 3, "the quest's needs are added")
+    -- They are grouped below the quest.
+    local group = shownRow("errand:quest:9300")
+    helpers.assertTrue(group ~= nil, "a row for the quest")
+    helpers.assertEqual(group.entry.text, "Bestellung", "named after the quest")
+    helpers.assertEqual(group.entry.value, "0/3", "none of its errands done")
+    local unseen = shownRow("errand:quest:9300>name:Sprengpulver")
+    helpers.assertTrue(unseen ~= nil, "a row for the item never seen")
+    helpers.assertEqual(unseen.entry.value, "0/16", "nothing of it yet")
+    helpers.assertEqual(unseen.entry.indent, 14, "below the quest")
+    -- Once found, the item is recorded and the errand counts it.
+    ns.itemsDB.items[4600] = { n = "Sprengpulver", f = 1, s = 1 }
+    ns.DataChanged()
+    helpers.assertEqual(shownRow("errand:quest:9300>name:Sprengpulver"), nil, "no longer by name")
+    helpers.assertTrue(shownRow("errand:quest:9300>4600") ~= nil, "but as the recorded item")
+    ns.itemsDB.items[4600] = nil
+    ns.DataChanged()
+    local learn = shownRow("errand:quest:9300>learn:9200")
+    helpers.assertTrue(learn ~= nil, "a row to learn the recipe")
+    helpers.assertEqual(learn.entry.value, "0/1", "not learned yet")
+    helpers.assertEqual(learn.entry.moduleID, "recipes", "opens the recipe")
+    known[9200] = true
+    ns.DataChanged()
+    helpers.assertEqual(shownRow("errand:quest:9300>learn:9200").entry.value, "1/1", "learned")
+    helpers.assertEqual(shownRow("errand:quest:9300").entry.value, "1/3", "one errand of the quest done")
+    helpers.assertEqual(Errands.QuestNeeds(9300)[2].i, 999, "a learned recipe is crafted")
+
+    -- A quest already on the list is added again only after asking.
+    local asked = #mock.popups
+    questButton:GetScript("OnClick")(questButton)
+    helpers.assertEqual(#mock.popups, asked + 1, "asks first")
+    helpers.assertEqual(#Errands.Entries(), 3, "nothing added before the answer")
+    mock.popups[#mock.popups].dialog.OnAccept()
+    helpers.assertEqual(#Errands.Entries(), 4, "the learn errand is not added twice")
+    helpers.assertEqual(Errands.Entries()[3].n, 32, "an item by name is wanted more often")
+
+    -- An errand of your own stays apart from the quest.
+    Errands.Add(777, 1)
+    helpers.assertEqual(#Errands.Entries(), 5, "not merged into the quest")
+    helpers.assertTrue(shownRow("errand:777") ~= nil, "a row of its own")
+
+    -- The menu of the quest removes all of its errands.
+    ns.db.options.confirmErrandRemove = false
+    group = shownRow("errand:quest:9300")
+    group:GetScript("OnClick")(group, "RightButton")
+    helpers.assertEqual(mock.ContextMenu()["In Gruppe verschieben"], nil, "quest errands stay with their quest")
+    mock.ContextMenu()["Entfernen"].run()
+    ns.db.options.confirmErrandRemove = true
+    helpers.assertEqual(#Errands.Entries(), 1, "only your own errand is left")
+    Errands.Remove(Errands.Entries()[1])
+    ns.charDB.quests[9300], active[9100], active[9200], known[9200] = nil, nil, nil, nil
+
+    SlashCmdList.FOREVERFIELDBOOK("errands")
+    helpers.assertFalse(ns.db.errands.shown, "/ff errands closes it")
+
+    C_Item.GetItemCount = originalCount
+    recipes[9100], known[9100] = nil, nil
+    ns.UI.Book:Select("dashboard")
+end)
+
+helpers.test("Background and border can be set for each small window", function()
+    if not ns.db.errands.shown then
+        ns.UI.Errands.ToggleShown()
+    end
+    local function windowOf(settings)
+        for _, widget in ipairs(mock.frames) do
+            local get = rawget(widget, "settings")
+            if type(get) == "function" and get() == settings then
+                return widget
+            end
+        end
+    end
+    local errands, target = windowOf(ns.db.errands), windowOf(ns.db.targetInfo)
+    helpers.assertEqual(errands.__backdropColor[4], 0.94, "standard opacity")
+    helpers.assertEqual(errands.__borderColor[4], 1, "border by default")
+
+    local panel = mock.named.ForeverFieldbookWindowPanel
+    panel:Show()
+    local sliders = {}
+    for _, child in ipairs(panel.__children) do
+        if rawget(child, "onValueChanged") then
+            sliders[#sliders + 1] = child
+        end
+    end
+    helpers.assertEqual(#sliders, 2, "one slider per window")
+    sliders[1]:SetValue(40)
+    helpers.assertEqual(ns.db.errands.opacity, 40, "opacity is stored")
+    helpers.assertEqual(errands.__backdropColor[4], 0.4, "the window follows")
+    helpers.assertEqual(target.__backdropColor[4], 0.94, "the other window stays")
+
+    local check = mock.FindCheckBoxByText(panel, "Rahmen anzeigen")
+    helpers.assertTrue(check:GetChecked(), "the page shows the setting")
+    check:SetChecked(false)
+    check.__scripts.OnClick(check)
+    helpers.assertFalse(ns.db.errands.border, "border is stored")
+    helpers.assertEqual(errands.__borderColor[4], 0, "the border is gone")
+    helpers.assertEqual(target.__borderColor[4], 1, "the other window keeps its border")
+
+    ns.db.errands.opacity, ns.db.errands.border = 94, true
+    ns.Widgets.ApplyWindowStyles()
+    panel:Hide()
+    ns.UI.Errands.ToggleShown()
+end)
+
+local function errandsWindow()
+    return mock.Find(UIParent, function(widget)
+        return rawget(widget, "foldKeys") ~= nil
+    end)
+end
+
+local function shownErrandRow(key)
+    for _, widget in ipairs(mock.frames) do
+        local entry = rawget(widget, "entry")
+        if entry and entry.key == key and widget:IsShown() then
+            return widget
+        end
+    end
+end
+
+local function rightClick(row)
+    row:GetScript("OnClick")(row, "RightButton")
+    return mock.ContextMenu()
+end
+
+helpers.test("Errands can be grouped, hidden and filtered", function()
+    local Errands = ns.Services.Errands
+    -- Nothing in the bags, so every errand is still open.
+    local originalCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function()
+        return 0
+    end
+    ns.UI.Errands.Add(12345, 1)
+    Errands.Add(888, 2)
+    local window = errandsWindow()
+
+    -- A new group is named in a prompt and takes the errand.
+    rightClick(shownErrandRow("errand:888"))["In Gruppe verschieben>Neue Gruppe …"].run()
+    mock.AnswerPrompt("  Rüstungsset  ")
+    local groupID = Errands.Entries()[2].g
+    helpers.assertEqual(Errands.Groups()[groupID], "Rüstungsset", "named, without the spaces")
+    local key = "errand:group:" .. groupID
+    helpers.assertEqual(shownErrandRow(key).entry.text, "Rüstungsset", "a row for the group")
+    helpers.assertEqual(shownErrandRow(key).entry.value, "0/1", "none of its errands done")
+    helpers.assertEqual(shownErrandRow(key .. ">888").entry.indent, 14, "the errand below its group")
+
+    -- The same item moved into the group adds up there.
+    Errands.Add(888, 3)
+    local menu = rightClick(shownErrandRow("errand:888"))
+    helpers.assertTrue(menu["In Gruppe verschieben>Keine Gruppe"].selected, "in no group yet")
+    menu["In Gruppe verschieben>Rüstungsset"].run()
+    helpers.assertEqual(#Errands.Entries(), 2, "merged with the errand of the group")
+    helpers.assertEqual(Errands.Entries()[2].n, 5, "amounts add up")
+
+    rightClick(shownErrandRow(key))["Gruppe umbenennen …"].run()
+    mock.AnswerPrompt("Set")
+    helpers.assertEqual(shownErrandRow(key).entry.text, "Set", "renamed")
+    mock.AnswerPrompt("")
+
+    -- Hidden errands leave the window until the filter shows them.
+    rightClick(shownErrandRow("errand:12345"))["Ausblenden"].run()
+    helpers.assertTrue(Errands.Entries()[1].h, "hidden")
+    helpers.assertEqual(shownErrandRow("errand:12345"), nil, "gone from the window")
+    helpers.assertTrue(window.status:GetText():find("1 ausgeblendet", 1, true) ~= nil, "counted in the status")
+    mock.MenuItem("Anzeigen", "hidden").setSelected("hidden")
+    local row = shownErrandRow("errand:12345")
+    helpers.assertTrue(row.entry.unknown, "grey while hidden")
+    helpers.assertTrue(row.entry.subtitle:find("Ausgeblendet", 1, true) == 1, "marked as hidden")
+    rightClick(row)["Anzeigen"].run()
+    helpers.assertEqual(Errands.Entries()[1].h, nil, "shown again")
+
+    -- Filters by origin and by how an errand is obtained.
+    mock.MenuItem("Herkunft", "group").setSelected("group")
+    helpers.assertFalse(ns.db.errands.filters.group, "the filter is saved")
+    helpers.assertEqual(shownErrandRow(key), nil, "own groups are filtered out")
+    mock.MenuItem("Beschaffung", "unknown").setSelected("unknown")
+    mock.MenuItem("Beschaffung", "craft").setSelected("craft")
+    helpers.assertEqual(shownErrandRow("errand:12345"), nil, "crafted errands are filtered out")
+    helpers.assertEqual(window.list.emptyLabel:GetText(), "Der Filter blendet alle Besorgungen aus.")
+    local reset
+    window.filter.__menuGenerator(window.filter, {
+        CreateTitle = function() end,
+        CreateCheckbox = function() end,
+        CreateDivider = function() end,
+        CreateButton = function(_, text, callback)
+            if text == "Filter zurücksetzen" then
+                reset = callback
+            end
+        end,
+    })
+    reset()
+    helpers.assertTrue(ns.db.errands.filters.group and ns.db.errands.filters.craft, "all filters show again")
+    helpers.assertFalse(ns.db.errands.filters.hidden, "hidden errands stay out")
+    helpers.assertTrue(shownErrandRow(key) ~= nil and shownErrandRow("errand:12345") ~= nil, "everything is back")
+
+    -- A dissolved group leaves its errands; a removed one takes them along.
+    rightClick(shownErrandRow(key))["Gruppe auflösen"].run()
+    helpers.assertEqual(Errands.Entries()[2].g, nil, "the errand stays without a group")
+    helpers.assertEqual(next(Errands.Groups()), nil, "the group is gone")
+    rightClick(shownErrandRow("errand:888"))["In Gruppe verschieben>Neue Gruppe …"].run()
+    mock.AnswerPrompt("Weg")
+    ns.db.options.confirmErrandRemove = false
+    rightClick(shownErrandRow("errand:group:" .. Errands.Entries()[2].g))["Entfernen"].run()
+    ns.db.options.confirmErrandRemove = true
+    helpers.assertEqual(#Errands.Entries(), 1, "removed with its errands")
+    helpers.assertEqual(next(Errands.Groups()), nil, "and the group")
+
+    Errands.Remove(Errands.Entries()[1])
+    ns.UI.Errands.ToggleShown()
+    C_Item.GetItemCount = originalCount
+end)
+
+helpers.test("Accepted quests add their errands and take them along when they end", function()
+    local Errands = ns.Services.Errands
+    mock.questLog = {
+        {
+            questID = 9400,
+            title = "Pulver",
+            level = 10,
+            objectives = { { text = "0/6 Sprengpulver", numRequired = 6, type = "item" } },
+        },
+    }
+    mock.activeQuests[9400] = true
+
+    mock.Fire("QUEST_ACCEPTED", 9400)
+    mock.RunTimers()
+    helpers.assertFalse(Errands.HasQuest(9400), "only with the option")
+    ns.db.options.autoQuestErrands = true
+    mock.Fire("QUEST_ACCEPTED", 9400)
+    mock.RunTimers()
+    helpers.assertTrue(Errands.HasQuest(9400), "added once its objectives are read")
+    helpers.assertEqual(Errands.Entries()[1].t, "Sprengpulver", "what the quest needs")
+    helpers.assertFalse(ns.db.errands.shown, "without opening the window")
+    mock.Fire("QUEST_ACCEPTED", 9400)
+    mock.RunTimers()
+    helpers.assertEqual(#Errands.Entries(), 1, "not added twice")
+
+    -- The quests can follow the tracking of the quest log.
+    ns.UI.Errands.ToggleShown()
+    helpers.assertTrue(shownErrandRow("errand:quest:9400") ~= nil, "the quest is shown")
+    ns.db.options.errandsFollowTracker = true
+    mock.Fire("QUEST_WATCH_LIST_CHANGED", 9400, false)
+    helpers.assertEqual(shownErrandRow("errand:quest:9400"), nil, "hidden while not tracked")
+    mock.watchedQuests[9400] = 1
+    mock.Fire("QUEST_WATCH_LIST_CHANGED", 9400, true)
+    helpers.assertTrue(shownErrandRow("errand:quest:9400") ~= nil, "shown while tracked")
+
+    mock.Fire("QUEST_REMOVED", 9400, false)
+    helpers.assertFalse(Errands.HasQuest(9400), "a quest turned in or abandoned takes its errands along")
+
+    ns.UI.Errands.ToggleShown()
+    ns.db.options.autoQuestErrands, ns.db.options.errandsFollowTracker = false, false
+    mock.questLog, mock.activeQuests[9400], mock.watchedQuests[9400] = {}, nil, nil
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bundle.quests[9400] = nil
+    end
+    ns.DataChanged()
+end)
+
+helpers.test("The errands window can hide or let clicks through in combat", function()
+    ns.UI.Errands.ToggleShown()
+    local window = errandsWindow()
+    local panel = mock.named.ForeverFieldbookErrandPanel
+    panel:Show()
+    local hide = mock.FindCheckBoxByText(panel, "Im Kampf ausblenden")
+    hide:SetChecked(true)
+    hide.__scripts.OnClick(hide)
+    helpers.assertTrue(ns.db.errands.hideInCombat, "stored with the window")
+
+    mock.inCombat = true
+    mock.Fire("PLAYER_REGEN_DISABLED")
+    helpers.assertFalse(window:IsShown(), "hidden in combat")
+    ns.UI.Errands.Refresh()
+    helpers.assertFalse(window:IsShown(), "also after an update")
+    mock.inCombat = false
+    mock.Fire("PLAYER_REGEN_ENABLED")
+    helpers.assertTrue(window:IsShown(), "back after combat")
+
+    ns.db.errands.hideInCombat, ns.db.errands.clickThroughInCombat = false, true
+    mock.inCombat = true
+    mock.Fire("PLAYER_REGEN_DISABLED")
+    helpers.assertTrue(window:IsShown(), "shown in combat")
+    helpers.assertFalse(window:IsMouseEnabled(), "clicks go through the window")
+    helpers.assertFalse(window.lock:IsMouseEnabled(), "and through its buttons")
+    mock.inCombat = false
+    mock.Fire("PLAYER_REGEN_ENABLED")
+    helpers.assertTrue(window:IsMouseEnabled() and window.lock:IsMouseEnabled(), "clickable again")
+
+    ns.db.errands.clickThroughInCombat = false
+    panel:Hide()
+    ns.UI.Errands.ToggleShown()
+end)
+
+helpers.test("The errands window minimizes to its title like the quest tracker", function()
+    local Errands = ns.Services.Errands
+    ns.UI.Errands.Add(12345, 1)
+    local window = errandsWindow()
+    helpers.assertTrue(shownErrandRow("errand:12345") ~= nil, "the list is shown")
+    local _, statusAnchor = window.collapseAll:GetPoint(1)
+    helpers.assertEqual(statusAnchor, window.status, "folding all sits in a row below the status")
+    local height = window:GetHeight()
+
+    window.minimize:GetScript("OnClick")(window.minimize)
+    helpers.assertTrue(ns.db.errands.minimized, "stored with the window")
+    helpers.assertEqual(window:GetHeight(), 32, "only the title is left")
+    helpers.assertFalse(window.list.scroll:IsShown(), "the list hides")
+    helpers.assertFalse(window.collapseAll:IsShown() or window.status:IsShown(), "and the rows above it")
+    helpers.assertFalse(window.grip:IsShown() or window.lock:IsShown(), "no grip or lock meanwhile")
+    helpers.assertEqual(window.minimize.tooltip, "Wiederherstellen", "the button restores it")
+    ns.DataChanged()
+    helpers.assertEqual(window:GetHeight(), 32, "stays minimized on updates")
+
+    window.minimize:GetScript("OnClick")(window.minimize)
+    helpers.assertFalse(ns.db.errands.minimized, "restored")
+    helpers.assertEqual(window:GetHeight(), height, "with its height from before")
+    helpers.assertTrue(window.list.scroll:IsShown() and window.grip:IsShown(), "and everything below the title")
+
+    Errands.Remove(Errands.Entries()[1])
+    ns.UI.Errands.ToggleShown()
+end)
+
+helpers.test("Folded errands stay folded after a reload", function()
+    local Errands = ns.Services.Errands
+    local recipes, known = ns.characterScope.recipes.recipes, ns.characterDB.meta.recipesKnown
+    recipes[9100] = { n = "Zwischenstufe", p = "Kräuterkunde", o = 777, r = "888:3", s = 1 }
+    known[9100] = true
+    local originalCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function()
+        return 0
+    end
+    ns.UI.Errands.Add(777, 1)
+    local row = shownErrandRow("errand:777")
+    helpers.assertTrue(row.entry.foldKey ~= nil, "an item with reagents folds")
+    row:GetScript("OnClick")(row, "LeftButton")
+    helpers.assertTrue(ns.characterDB.meta.errandsFolded["errand:777"], "kept with the character")
+    helpers.assertEqual(shownErrandRow("errand:777>888"), nil, "folded in")
+    ns.DataChanged()
+    helpers.assertEqual(shownErrandRow("errand:777>888"), nil, "still folded after a rebuild")
+
+    Errands.Remove(Errands.Entries()[1])
+    helpers.assertEqual(ns.characterDB.meta.errandsFolded["errand:777"], nil, "forgotten with the errand")
+
+    recipes[9100], known[9100] = nil, nil
+    C_Item.GetItemCount = originalCount
+    ns.UI.Errands.ToggleShown()
+end)
+
+helpers.test("The errands window fits its height to the content", function()
+    local Errands = ns.Services.Errands
+    local errands = ns.db.errands
+    errands.sized = false
+    ns.UI.Errands.Add(888, 1)
+    local window = errandsWindow()
+    local one = window:GetHeight()
+    Errands.Add(889, 1)
+    helpers.assertEqual(window:GetHeight(), one + 30, "one row more, the window grows by it")
+    Errands.Remove(Errands.Entries()[2])
+    helpers.assertEqual(window:GetHeight(), one, "and shrinks again")
+
+    -- A size of the user's own is the limit of the fitting.
+    window.grip:GetScript("OnMouseDown")(window.grip)
+    window:SetSize(330, one + 10)
+    window.grip:GetScript("OnMouseUp")(window.grip)
+    helpers.assertTrue(errands.sized, "the user chose a size")
+    helpers.assertEqual(window:GetHeight(), one, "still fits the content within it")
+    Errands.Add(889, 1)
+    helpers.assertEqual(window:GetHeight(), one + 10, "grows no larger than the user's size")
+
+    -- Without fitting, the user's size stays.
+    errands.autoGrow = false
+    Errands.Remove(Errands.Entries()[2])
+    helpers.assertEqual(window:GetHeight(), one + 10, "keeps the user's size")
+    errands.autoGrow = true
+
+    ns.UI.Errands.ResetSize()
+    helpers.assertFalse(errands.sized, "automatic again")
+    helpers.assertEqual(window:GetHeight(), one, "fits the content")
+
+    Errands.Remove(Errands.Entries()[1])
+    ns.UI.Errands.ToggleShown()
+end)
+
+helpers.test("Errands of quests and your own ones have sections of their own", function()
+    local Errands = ns.Services.Errands
+    ns.UI.Errands.Add(888, 1)
+    helpers.assertEqual(shownErrandRow("section:quests"), nil, "no quest section without quests")
+    local own = shownErrandRow("section:own")
+    helpers.assertTrue(own.entry.header, "a section header for your own errands")
+    helpers.assertEqual(own.entry.text, "Eigene Besorgungen")
+    helpers.assertEqual(own.entry.value, "1", "with the number of its entries")
+
+    ns.charDB.quests[9500] = { n = "Auftrag", turnins = 0, o = { { text = "Sprengpulver", count = 2, item = true } } }
+    Errands.AddQuest(9500)
+    local quests = shownErrandRow("section:quests")
+    helpers.assertEqual(quests.entry.text, "Quests", "a section for the quests")
+    helpers.assertTrue(shownErrandRow("errand:quest:9500") ~= nil, "the quest below it")
+
+    -- A click folds a section, and it stays folded.
+    own = shownErrandRow("section:own")
+    own:GetScript("OnClick")(own, "LeftButton")
+    helpers.assertTrue(ns.characterDB.meta.errandsFolded["section:own"], "kept with the character")
+    helpers.assertEqual(shownErrandRow("errand:888"), nil, "its errands are folded in")
+    helpers.assertTrue(shownErrandRow("errand:quest:9500") ~= nil, "the other section stays")
+    helpers.assertTrue(shownErrandRow("section:own").entry.collapsed, "the header shows it")
+    shownErrandRow("section:own"):GetScript("OnClick")(shownErrandRow("section:own"), "LeftButton")
+    helpers.assertTrue(shownErrandRow("errand:888") ~= nil, "folded out again")
+
+    Errands.RemoveQuest(9500)
+    Errands.Remove(Errands.Entries()[1])
+    ns.charDB.quests[9500] = nil
+    ns.UI.Errands.ToggleShown()
 end)

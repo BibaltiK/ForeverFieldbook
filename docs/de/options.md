@@ -63,7 +63,8 @@ Addons.
 ### Schaltflächen
 
 **Forever Fieldbook öffnen** öffnet das Journal, **Schriftgrößen** die gleichnamige
-Seite.
+Seite; **Fenster** und **Besorgungen** sind weitere Seiten unter dem Feldbuch in den
+Einstellungen.
 
 ## Schriftgrößen
 
@@ -79,10 +80,45 @@ setzt alle Gruppen zurück.
 | Detailansichten | Name, Beschreibung und Angaben des ausgewählten Eintrags. |
 | Bücher und Notizen | Seiten erfasster Schriftstücke und Text deiner Notizen. |
 
+## Fenster
+
+Die Seite **Fenster** legt das Aussehen der kleinen Fenster auf dem Bildschirm fest,
+getrennt für die Besorgungen und die Fähigkeiten des Ziels. **Deckkraft des
+Hintergrunds** bestimmt, wie stark der Hintergrund verdeckt, was dahinter liegt, von 0
+bis 100 Prozent (Standard 94); **Rahmen anzeigen** zieht eine Linie um das Fenster.
+Offene Fenster übernehmen die Änderung sofort.
+
+## Besorgungen
+
+Die Seite **Besorgungen** legt fest, was die Besorgungen von selbst tun und wie sich ihr
+Fenster verhält. Ihr Aussehen steht auf der Seite **Fenster**.
+
+- **Besorgungen angenommener Quests hinzufügen** — beim Annehmen einer Quest kommt ihr
+  Bedarf auf die Liste, gruppiert unter der Quest, ohne das Fenster zu öffnen.
+  Standardmäßig aus.
+- **Nur im Questlog verfolgte Quests** — die Besorgungen einer Quest erscheinen nur,
+  solange das Questlog die Quest verfolgt, wie die Zielverfolgung. Standardmäßig aus.
+- **Vor dem Entfernen einer Besorgung fragen** — das Entfernen einer Besorgung, Quest
+  oder Gruppe über das Rechtsklickmenü fragt erst nach; ausgeschaltet wird sofort
+  entfernt.
+- **Eigene Größe an den Inhalt anpassen** — das Fenster passt seine Höhe bis zu einer
+  Grenze an die Besorgungen an. Hast du es an der unteren rechten Ecke selbst in der
+  Größe geändert, passt es sich weiter an, wird aber nicht größer als deine Größe;
+  ausgeschaltet behält es deine Größe. Standardmäßig an. **Automatische Größe** vergisst
+  deine Größe, sodass wieder allein der Inhalt die Höhe bestimmt.
+- **Im Kampf ausblenden** — blendet das Fenster während eines Kampfes aus und danach
+  wieder ein.
+- **Im Kampf nicht klickbar** — während eines Kampfes gehen Klicks durch das Fenster
+  hindurch in die Welt dahinter.
+
+**Besorgungen zeigen** öffnet und schließt das Fenster, wie `/ff errands`. Die
+Besorgungen einer Quest verlassen die Liste immer, sobald du die Quest abgibst oder
+abbrichst.
+
 ## Erfassung
 
-Die Seite **Erfassung** listet die sieben Kategorien — Bestiarium, Gegenstände, Quests,
-Angeln, Rohstoffe, Begegnungen und Bibliothek — mit je einem Schalter und einer
+Die Seite **Erfassung** listet die acht Kategorien — Bestiarium, Gegenstände, Quests,
+Angeln, Rohstoffe, Berufe, Begegnungen und Bibliothek — mit je einem Schalter und einer
 Erklärung. Ausgeschaltet wird nur neue Erfassung gestoppt; bereits Erfasstes bleibt.
 Einzelheiten und Folgen stehen unter [Erfassung](recording.md#kategorien).
 

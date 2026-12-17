@@ -23,12 +23,14 @@ verstanden.
 | `/ff items` | Tab „Gegenstände" öffnen (`/ff compendium` funktioniert ebenfalls). |
 | `/ff quests` | Tab „Quests" öffnen. |
 | `/ff recipes` | Tab „Rezepte" öffnen. |
+| `/ff crafting` | Tab „Berufe" öffnen (`/ff professions` funktioniert ebenfalls). |
 | `/ff fishing` | Tab „Angeln" öffnen. |
 | `/ff resources` | Tab „Rohstoffe" öffnen (`/ff gathering` funktioniert ebenfalls). |
 | `/ff encounters` | Tab „Begegnungen" öffnen. |
 | `/ff chronicle` | Chronik öffnen. |
 | `/ff note <Text>` | Notiz an der aktuellen Position schreiben; ohne Text eine neue Notiz öffnen. |
 | `/ff target` | Fähigkeitenfenster auch ohne Ziel offen halten oder wieder schließen. |
+| `/ff errands` | Besorgungen öffnen oder schließen. |
 | `/ff pause` | Gesamte Erfassung pausieren oder fortsetzen. |
 | `/ff settings` | Optionen öffnen. |
 | `/ff debug` | Debugmodus umschalten (Entwickler). |
@@ -49,7 +51,7 @@ Das Feldbuch kann auch über das Addon-Symbol geöffnet werden.
 
 ## Fehlersuche
 
-- **Es wird nichts erfasst.** Prüfe **Erfassung pausieren** und die sieben Schalter auf
+- **Es wird nichts erfasst.** Prüfe **Erfassung pausieren** und die acht Schalter auf
   der Seite [Erfassung](recording.md#kategorien). Bei pausierter Erfassung erscheint
   beim Login eine Erinnerung.
 - **Kills fehlen.** Ein Kadaver zählt pro Sitzung einmal, und Kills mit vom Client
@@ -117,10 +119,11 @@ Core/      Bootstrap, Localization, Util, Compat, Events, Database
 Shared/    Constants, Cache, Grouping, Codec
 Services/  Search, Notes, Collection, Bestiary, NpcServices, Books, Items, Loot,
            Locations, Quests, Chronicle, DataSets, Backup, …
-Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Recipes/, Quests/,
-           Fishing/, Gathering/, Encounters/, Chronicle/, Dashboard, Search, Toolbar
+Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Recipes/, Crafting/,
+           Quests/, Fishing/, Gathering/, Encounters/, Chronicle/, Dashboard, Search,
+           Toolbar
 UI/        Theme, Book, MapPins, MapCrops, Portraits, Widgets/
-Options/   Einstellungsfenster, Schriftgrößen, Daten, Debug
+Options/   Einstellungsfenster, Schriftgrößen, Fenster, Besorgungen, Daten, Debug
 Locales/   enUS (nur Muster), deDE
 tests/     Runner, Mock, Specs
 ```

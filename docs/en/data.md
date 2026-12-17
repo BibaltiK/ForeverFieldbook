@@ -10,8 +10,8 @@ chapter shows how to back them up, merge them and clean them up.
 
 The **Data** options page lists every data set with its current count:
 
-notes, bestiary, library, items, quests, recipes, fishing, resources, encounters,
-chronicle, goals and collection.
+notes, bestiary, library, items, quests, recipes, fishing, resources, professions,
+encounters, chronicle, goals and collection.
 
 At the top of the page you choose whether operations work on the **account data** or
 the **character data**. This is independent of the
@@ -60,7 +60,7 @@ The addon uses these SavedVariables:
 | --- | --- | --- |
 | `ForeverFieldbookDB` | Account | Window position and size, filters and options. |
 | `ForeverFieldbookItemsDB` | Account | Item entries with names, quality, total finds, quest links and gather spots. |
-| `ForeverFieldbookSharedDB` | Account | Account notes, quests, gathering, encounters and chronicle (`bundle`), plus the account bestiary (`bestiary`). |
+| `ForeverFieldbookSharedDB` | Account | Account notes, quests, gathering, encounters and chronicle (`bundle`), plus the account bestiary (`bestiary`). Also the catalog of every recipe a profession window listed. |
 | `ForeverFieldbookRecipesDB` | Account | Account recipes, used in account mode. |
 | `ForeverFieldbookCharDB` | Character | Notes, tracked items, opened writings, chronicle events, quests, gathering, encounters. |
 | `ForeverFieldbookBestiaryDB` | Character | Mob and NPC records, loot, money, abilities, services, sightings and spots. |

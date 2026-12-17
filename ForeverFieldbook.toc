@@ -2,7 +2,7 @@
 ## Title: Forever Fieldbook
 ## Notes: Field journal for your adventures: notes, collection, bestiary, library, items, recipes, fishing, resources.
 ## Author: bibaltik
-## Version: 0.5.5
+## Version: 0.6.0
 ## SavedVariables: ForeverFieldbookDB, ForeverFieldbookItemsDB, ForeverFieldbookSharedDB, ForeverFieldbookRecipesDB
 ## SavedVariablesPerCharacter: ForeverFieldbookCharDB, ForeverFieldbookBestiaryDB, ForeverFieldbookCharItemsDB, ForeverFieldbookCharRecipesDB
 ## IconTexture: Interface\AddOns\ForeverFieldbook\Artwork\Icon
@@ -33,6 +33,7 @@ Services\SpellEffects.lua
 Services\Abilities.lua
 Services\BooksSpoken.lua
 Services\Books.lua
+Services\BookOrigins.lua
 Services\BookMarks.lua
 Services\Items.lua
 Services\Fishing.lua
@@ -46,6 +47,8 @@ Services\Inventory.lua
 Services\Quests.lua
 Services\QuestItems.lua
 Services\Recipes.lua
+Services\Crafting.lua
+Services\Errands.lua
 Services\Overview.lua
 Services\Chronicle.lua
 Services\Goals.lua
@@ -72,6 +75,8 @@ UI\Widgets\Facets.lua
 UI\Widgets\DateRange.lua
 UI\Widgets\LinkRows.lua
 UI\Widgets\RecordButtons.lua
+UI\Widgets\FloatingWindow.lua
+UI\Widgets\ErrandButton.lua
 Modules\Notes\List.lua
 Modules\Notes\Editor.lua
 Modules\Collection\Detail.lua
@@ -86,6 +91,9 @@ Modules\Compendium\Detail.lua
 Modules\Compendium\Browser.lua
 Modules\Recipes\Detail.lua
 Modules\Recipes\Browser.lua
+Modules\Crafting\Detail.lua
+Modules\Crafting\ProfessionBar.lua
+Modules\Crafting\Browser.lua
 Modules\Fishing\Detail.lua
 Modules\Fishing\Browser.lua
 Modules\Gathering\Detail.lua
@@ -105,11 +113,14 @@ UI\Help.lua
 UI\Book.lua
 UI\UnitTooltip.lua
 UI\TargetInfo.lua
+UI\Errands.lua
 UI\ObjectTooltip.lua
 UI\ItemTooltip.lua
 UI\BookTooltip.lua
 Options\Panel.lua
 Options\Fonts.lua
+Options\Windows.lua
+Options\Errands.lua
 Options\Recording.lua
 Options\Data.lua
 Options\Debug.lua

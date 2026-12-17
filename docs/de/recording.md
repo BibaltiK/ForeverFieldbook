@@ -25,12 +25,13 @@ Die Optionsseite **Erfassung** schaltet diese Kategorien unabhängig ein oder au
 | Quests | Angenommene und abgeschlossene Quests, ihre Geber, Ziele und Belohnungen. |
 | Angeln | Deine Fänge und die Orte, an denen du geangelt hast. |
 | Rohstoffe | Kräuter, Erze und andere Rohstoffe, die du sammelst, und wo. |
+| Berufe | Was du herstellst, wie oft und wie viele Gegenstände dabei entstanden sind. |
 | Begegnungen | Spieler, mit denen du gruppierst, handelst, flüsterst, duellierst, Emotes austauschst oder Stärkungen teilst. Aus schaltet jede Aufzeichnung anderer Spieler ab. |
 | Bibliothek | Bücher, Briefe und Tafeln, die du liest. Ohne sie werden keine Seiten automatisch umgeblättert. |
 
 Eine ausgeschaltete Kategorie zeichnet nichts Neues auf, behält aber alles bereits
 Erfasste. Notizen, Ziele, Chronik, Rezepte und Sammlung werden unabhängig von diesen
-sieben Schaltern geschrieben, unterliegen aber der globalen Pause.
+acht Schaltern geschrieben, unterliegen aber der globalen Pause.
 
 Zwei Optionen der Hauptseite verfeinern die Erfassung: **Namensplaketten erfassen**
 bezieht auch Kreaturen oberhalb ihrer Köpfe ein (mehr Sichtungen, mehr Speicher), und

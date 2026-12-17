@@ -282,7 +282,7 @@ ns.RegisterModule({
     title = "Resources",
     icon = Constants.icons.gathering,
     order = 70,
-    section = "Finds",
+    section = "Crafting",
     build = GatheringBrowser.Build,
     refresh = function(view)
         view:Refresh()

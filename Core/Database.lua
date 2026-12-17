@@ -10,6 +10,12 @@ local function accountDefaults()
             showIDs = false,
             showKillTooltip = true,
             showTargetInfo = true,
+            -- Removing an errand from its menu asks first.
+            confirmErrandRemove = true,
+            -- Accepted quests add what they need to the errands.
+            autoQuestErrands = false,
+            -- Errands of quests show only while the quest log tracks the quest.
+            errandsFollowTracker = false,
             debug = false,
             -- Reports how long opening a tab and drawing portraits take.
             timing = false,
@@ -32,6 +38,7 @@ local function accountDefaults()
                 gathering = true,
                 encounters = true,
                 books = true,
+                crafting = true,
             },
             -- "auto" follows the client, otherwise a locale of ns.languages.
             language = "auto",
@@ -57,6 +64,47 @@ local function accountDefaults()
             shown = false,
             -- The lock in the corner of the window stops it from being moved.
             locked = false,
+            -- Opacity of the background in percent, and whether it has a border.
+            opacity = 94,
+            border = true,
+        },
+        -- The window of the errands; opened with /ff errands or when
+        -- something is added to the list.
+        errands = {
+            relativePoint = "CENTER",
+            x = -340,
+            y = 120,
+            shown = false,
+            locked = false,
+            opacity = 94,
+            border = true,
+            width = 330,
+            height = 400,
+            -- The height follows the content until the user sizes the window;
+            -- then it follows within that size, or with autoGrow off not at all.
+            sized = false,
+            autoGrow = true,
+            -- Minimized to its title, like the quest tracker.
+            minimized = false,
+            -- Hidden during combat, or shown but letting clicks through.
+            hideInCombat = false,
+            clickThroughInCombat = false,
+            -- What the filter menu of the window shows; hidden errands stay
+            -- out unless asked for.
+            filters = {
+                done = true,
+                hidden = false,
+                quest = true,
+                group = true,
+                loose = true,
+                craft = true,
+                buy = true,
+                gather = true,
+                loot = true,
+                learn = true,
+                unseen = true,
+                unknown = true,
+            },
         },
         filters = {
             collection = "all",
@@ -115,6 +163,11 @@ local function accountDefaults()
             encountersSort = "recent",
             encountersGroup = "none",
             encountersClasses = {},
+            craftingStatus = "crafted",
+            craftingSort = "name",
+            craftingGroup = "profession",
+            craftingProfessions = {},
+            craftingDate = {},
         },
         collapsed = {},
         -- Display ids of creature portraits by creature id.
@@ -148,8 +201,8 @@ function ns.SetRecordingPaused(paused)
 end
 
 -- Data that follows the active mode: notes, opened writings, tracked collection
--- items, quests, fishing and gathering places, met players, the events of the
--- chronicle, the goals and the dates of newly acquired mounts and pets.
+-- items, quests, fishing and gathering places, crafts, met players, the events
+-- of the chronicle, the goals and the dates of newly acquired mounts and pets.
 local function bundleDefaults()
     return {
         notes = {},
@@ -160,6 +213,7 @@ local function bundleDefaults()
         books = {},
         fishing = {},
         gathering = {},
+        crafting = {},
         encounters = {},
         chronicle = {},
         goals = {},
@@ -173,6 +227,13 @@ local function characterDefaults()
     defaults.meta = {
         recipesKnown = {},
         recipesLearned = {},
+        -- What the character wants to have: { i = item id, n = items wanted,
+        -- r = recipe id when it was added from one }, see Services/Errands.lua.
+        errands = {},
+        -- Names of the player's own groups of errands by group id.
+        errandGroups = {},
+        -- Row keys of the items folded in in the window of the errands.
+        errandsFolded = {},
         modeHint = false,
         -- Members of the current group that were already handled, and whether
         -- the player joined or formed the group on purpose.
@@ -187,6 +248,10 @@ local function sharedDefaults()
         version = DB_VERSION,
         bundle = bundleDefaults(),
         bestiary = { version = DB_VERSION, mobs = {}, npcs = {} },
+        -- Every recipe a profession window listed, as { n, p, o, r } by recipe id.
+        -- Game data rather than a record: it is only looked up, so a quest that
+        -- names a recipe finds it without opening the window again.
+        recipeCatalog = {},
     }
 end
 

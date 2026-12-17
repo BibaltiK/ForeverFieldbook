@@ -299,13 +299,47 @@ function Widget:StopMovingOrSizing() end
 
 function Widget:SetBackdrop() end
 
-function Widget:SetBackdropColor() end
+function Widget:SetBackdropColor(r, g, b, a)
+    self.__backdropColor = { r, g, b, a or 1 }
+end
 
-function Widget:SetBackdropBorderColor() end
+function Widget:SetBackdropBorderColor(r, g, b, a)
+    self.__borderColor = { r, g, b, a or 1 }
+end
 
-function Widget:EnableMouse() end
+-- Like the client, buttons and other controls take the mouse from the start.
+local MOUSE_KINDS = { Button = true, CheckButton = true, EditBox = true, Slider = true, DropdownButton = true }
+local REGION_KINDS = { Texture = true, FontString = true }
 
-function Widget:EnableMouseWheel() end
+function Widget:EnableMouse(enabled)
+    self.__mouse = enabled ~= false
+end
+
+function Widget:IsMouseEnabled()
+    local mouse = rawget(self, "__mouse")
+    if mouse == nil then
+        return MOUSE_KINDS[self.__kind] == true
+    end
+    return mouse
+end
+
+function Widget:EnableMouseWheel(enabled)
+    self.__wheel = enabled ~= false
+end
+
+function Widget:IsMouseWheelEnabled()
+    return rawget(self, "__wheel") == true
+end
+
+function Widget:GetChildren()
+    local frames = {}
+    for _, child in ipairs(self.__children) do
+        if not REGION_KINDS[child.__kind] then
+            frames[#frames + 1] = child
+        end
+    end
+    return unpack(frames)
+end
 
 function Widget:SetNormalTexture() end
 
@@ -345,6 +379,22 @@ end
 function Widget:GetAtlas()
     return self.__atlas
 end
+
+function Widget:SetNormalAtlas(atlas)
+    self.__normalAtlas = atlas
+end
+
+function Widget:SetPushedAtlas() end
+
+function Widget:SetRotation(radians)
+    self.__rotation = radians
+end
+
+function Widget:GetRotation()
+    return self.__rotation or 0
+end
+
+function Widget:SetHighlightAtlas() end
 
 function Widget:SetColorTexture() end
 
@@ -600,6 +650,49 @@ function mock.MenuItem(title, data)
     end
 
     return nil
+end
+
+-- Runs the generator of the newest context menu and returns its entries by
+-- path, such as "Move to group>New group...", each with `run()` and, for radio
+-- entries, `selected`.
+function mock.ContextMenu()
+    local entries = {}
+    local function newMenu(prefix)
+        local description = {}
+        function description:CreateTitle() end
+        function description:CreateDivider() end
+        function description:CreateButton(text, callback)
+            local path = prefix .. text
+            entries[path] = { run = callback }
+            return newMenu(path .. ">")
+        end
+        function description:CreateRadio(text, isSelected, setSelected, data)
+            entries[prefix .. text] = {
+                selected = isSelected(data),
+                run = function()
+                    setSelected(data)
+                end,
+            }
+        end
+        return description
+    end
+
+    mock.contextMenu.generator(mock.contextMenu.owner, newMenu(""))
+    return entries
+end
+
+-- Answers the newest text prompt with `text`.
+function mock.AnswerPrompt(text)
+    local popup = mock.popups[#mock.popups]
+    popup.dialog.OnAccept({
+        GetEditBox = function()
+            return {
+                GetText = function()
+                    return text
+                end,
+            }
+        end,
+    })
 end
 
 function mock.FindRowByKey(frame, key)
@@ -958,6 +1051,9 @@ function mock.Install()
     _G.IsInInstance = function()
         return mock.instanceType ~= "none", mock.instanceType
     end
+    _G.GetInstanceInfo = function()
+        return mock.instanceName or "", mock.instanceType
+    end
     _G.IsInGroup = function()
         return mock.grouped == true
     end
@@ -1100,6 +1196,9 @@ function mock.Install()
             mock.waypointTracked = tracked
         end,
     }
+    _G.IsControlKeyDown = function()
+        return mock.controlDown == true
+    end
     _G.InCombatLockdown = function()
         return mock.inCombat == true
     end
@@ -1242,8 +1341,23 @@ function mock.Install()
             return mock.bags[bagID] and 20 or 0
         end,
         GetContainerItemID = function(bagID, slot)
-            return mock.bags[bagID][slot]
+            local content = mock.bags[bagID][slot]
+            return type(content) == "table" and content[1] or content
         end,
+        -- Slots hold an item id, or { itemID, count, questID } for stacks and quest starters.
+        GetContainerItemInfo = function(bagID, slot)
+            local content = mock.bags[bagID] and mock.bags[bagID][slot]
+            if type(content) == "table" then
+                return { itemID = content[1], stackCount = content[2] or 1 }
+            end
+            return content and { itemID = content, stackCount = 1 } or nil
+        end,
+        GetContainerItemQuestInfo = function(bagID, slot)
+            local content = mock.bags[bagID] and mock.bags[bagID][slot]
+            local questID = type(content) == "table" and content[3] or nil
+            return { isQuestItem = questID ~= nil, questID = questID, isActive = false }
+        end,
+        UseContainerItem = function() end,
     }
     _G.C_Bank = {
         FetchViewableBankTypes = function()
@@ -1302,6 +1416,7 @@ function mock.Install()
             return {
                 name = "Friedenstrank",
                 outputItemID = 12345,
+                quantityMin = 1,
                 reagentSlotSchematics = {
                     { quantityRequired = 2, reagentType = 1, required = true, reagents = { { itemID = 777 } } },
                     { quantityRequired = 1, reagentType = 0, required = false, reagents = { { itemID = 888 } } },
@@ -1325,6 +1440,7 @@ function mock.Install()
         return #(mock.quest.required or {})
     end
     mock.questLog = {}
+    mock.watchedQuests = {}
     mock.activeQuests = {}
     mock.completedQuests = {}
     _G.GetTitleText = function()
@@ -1345,6 +1461,9 @@ function mock.Install()
         end,
         GetInfo = function(index)
             return mock.questLog[index]
+        end,
+        GetQuestWatchType = function(questID)
+            return mock.watchedQuests[questID]
         end,
         GetQuestObjectives = function(questID)
             for _, quest in ipairs(mock.questLog) do
@@ -1492,6 +1611,12 @@ function mock.Install()
     }
 
     _G.StaticPopupDialogs = {}
+    mock.contextMenu = nil
+    _G.MenuUtil = {
+        CreateContextMenu = function(owner, generator)
+            mock.contextMenu = { owner = owner, generator = generator }
+        end,
+    }
     _G.SlashCmdList = {}
     _G.StaticPopup_Show = function(which, text)
         local dialog = StaticPopupDialogs[which]

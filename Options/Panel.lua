@@ -402,6 +402,8 @@ ns.On("ADDON_LOADED", Options, function(_, loadedAddon)
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
         category = Settings.RegisterCanvasLayoutCategory(panel, L["Forever Fieldbook"])
         fontCategory = Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.FontOptions.Build(), L["Font sizes"])
+        Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.WindowOptions.Build(), L["Windows"])
+        Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.ErrandOptions.Build(), L["Errands"])
         recordingCategory =
             Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.RecordingOptions.Build(), L["Recording"])
         dataCategory = Settings.RegisterCanvasLayoutSubcategory(category, ns.UI.DataOptions.Build(), L["Data"])

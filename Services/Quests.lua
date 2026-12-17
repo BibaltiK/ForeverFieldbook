@@ -7,9 +7,11 @@ local _, ns = ...
 --
 -- Every offered or accepted quest is also recorded. Keys of a quest record:
 -- n title, l level, m map, s first seen, t accepted, d handed in, turnins,
--- items rewards as "itemID:count,...", o objectives as { text, count },
+-- items rewards as "itemID:count,...", o objectives as { text, count, item }
+-- with item set for an item to collect,
 -- g/gn creature id or object name that starts it, i item that starts it,
--- e/en creature id or object name that ends it, spots of a starting object.
+-- e/en creature id or object name that ends it, spots of a starting object,
+-- p items handed over on accepting (see QuestItems).
 local Quests = ns.Services.Quests
 local Items = ns.Services.Items
 local LootCodec = ns.Services.LootCodec
@@ -419,11 +421,29 @@ local function readObjectives(questID)
     for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
         local text = objective.text
         if text and not Compat.IsSecret(text) and text ~= "" then
-            out[#out + 1] = { text = Quests.ObjectiveName(text) or text, count = objective.numRequired }
+            out[#out + 1] = {
+                text = Quests.ObjectiveName(text) or text,
+                count = objective.numRequired,
+                item = objective.type == "item" or nil,
+            }
         end
     end
 
     return #out > 0 and out or nil
+end
+
+local function sameObjectives(left, right)
+    if #left ~= #right then
+        return false
+    end
+    for index, objective in ipairs(left) do
+        local other = right[index]
+        if objective.text ~= other.text or objective.count ~= other.count or objective.item ~= other.item then
+            return false
+        end
+    end
+
+    return true
 end
 
 -- Learns the quests that are already in the log, including those accepted
@@ -439,17 +459,21 @@ function Quests.ScanLog()
         if info and not info.isHeader and not info.isHidden and not Compat.IsSecret(info.title) then
             changed = Quests.Learn(info.questID, { n = info.title, l = info.level }) or changed
 
+            -- Objectives recorded before they named their kind are read again.
+            local objectives = readObjectives(info.questID)
             for _, scope in ipairs(ns.recordScopes) do
                 local quest = scope.bundle.quests[info.questID]
-                if not quest.o then
-                    quest.o = readObjectives(info.questID)
-                    changed = changed or quest.o ~= nil
+                if objectives and not (quest.o and sameObjectives(quest.o, objectives)) then
+                    quest.o = objectives
+                    changed = true
                 end
             end
         end
     end
 
+    -- New objectives may name a recipe the catalog already knows.
     if changed then
+        ns.Services.Recipes.AdoptForQuests()
         ns.DataChanged()
     end
 end

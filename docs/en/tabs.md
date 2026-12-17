@@ -33,8 +33,8 @@ and appear as their own data set on the [Data](data.md) page.
 
 ## Search
 
-The search tab finds notes, creatures, items, quests, recipes, fishing and gathering
-places, players, writings and collection entries in one list, grouped by tab. The
+The search tab finds notes, creatures, items, quests, recipes, crafts, fishing and
+gathering places, players, writings and collection entries in one list, grouped by tab. The
 [search prefixes](interface.md#search-prefixes) such as `mob:` or `zone:` also work
 without further text.
 
@@ -167,9 +167,21 @@ and reputation rewards are not recorded.
 ## Quests
 
 Quests of the active data mode are recorded with their status, level, starter and
-ender, objectives, needed items, received rewards and places. Quests already in your
+ender, objectives, items handed over on accepting, needed items, received rewards and
+places. Quests already in your
 log are added without their starter. Needed items are recognised from the quest log by
-name and from the hand-in window once they are in the items tab.
+name and from the hand-in window once they are in the items tab. An objective that
+names a recorded recipe or the item it makes opens that recipe; a recipe you learned
+wins over one you have only seen. The bag button at the top right adds what the
+quest needs to your errands: its needed items, the result of a recipe you know for an
+objective that names one, or that recipe to learn while you do not know it. An item
+you have never seen is added by its name, because quests do not tell its item id; it
+becomes a normal errand with stock and sources as soon as it is in the items tab. The
+errands of a quest are grouped below its name, which tells how many of them are done
+and opens the quest; its right-click menu hides or removes all of them. Adding a quest
+that is already on the list asks first, as its amounts add up. With the option **Add
+errands of accepted quests**, accepting a quest adds its needs by itself; turning a
+quest in or abandoning it always removes its errands.
 
 ![Quests](../../Artwork/Screen/05_Quests.png)
 
@@ -184,6 +196,23 @@ Mail and letters are ignored, and the automatic page turns step aside while the
 DialogueUI book frame is open. When the optional **Spoken Readables** addon is
 installed, a **Read aloud** button starts narration at the page you scrolled to.
 
+Above the pages the detail view shows where a writing comes from:
+
+- **Origin:** the item it was read from, or the place with coordinates where it was
+  found in the world, and the dungeon when it was read inside one. Writings recorded
+  before this was kept only name their zones.
+- **Received from:** for an item, the quest giver who handed it over when you accepted
+  the quest, the quest that rewarded it, merchants, creatures that dropped it, or the
+  object it was gathered from.
+- **Quests:** the quests the item starts, came with, is needed for or was rewarded by;
+  for an object, the quests that start or are handed in there.
+- **Handed in to:** whom the item goes back to, once the end of its quest is known.
+
+A click opens the entry in its tab or shows the place on the map; a right-click on a
+place sets a waypoint. **Show on map** below the list shows the places where the
+writing was found together with the creatures it is handed in to, as far as their
+places are known.
+
 **Copy and mark** opens the text of the writing in a window. The game cannot reach the
 clipboard, so the whole text is shown selected: Ctrl+C copies it. Select a passage with
 the mouse to copy only that one. The highlighter colors the selected passage in red,
@@ -197,8 +226,11 @@ to copy. A mark keeps its words, so it stays on them when the page is recorded a
 
 Recipes are recorded when you learn a recipe or open a profession window: the result
 item, the reagents with their amounts and whether the recipe is learned. Only learned
-recipes and those whose recipe item is in the items tab are listed, not everything a
-profession can teach. Like every record, recipes follow the data mode: character mode
+recipes, those whose recipe item is in the items tab and those a quest not handed in
+yet names as objective are listed, not everything a profession can teach. For the
+latter, every recipe a profession window listed is remembered for the account, so a
+quest accepted later finds its recipe without opening the window again, also one
+another character's window listed. Like every record, recipes follow the data mode: character mode
 lists only what this character recorded. The learned state is per character.
 
 Every recipe names its source: **Trainer** when it was learned at a trainer, or the
@@ -207,6 +239,85 @@ item and the merchants, creatures and quests it comes from. "Unknown source" mar
 recipe learned before it was recorded. The items tab shows which recipes need an item.
 
 ![Recipes](../../Artwork/Screen/10_Recipes.png)
+
+## Professions
+
+The professions tab counts what you craft, from the moment it is installed: every
+recipe with the number of crafts and the items they made, including extra items from
+multicraft. Enchantments count as crafts without items. Crafts follow the data mode
+like every record; in account mode the detail view also lists the crafts per character.
+
+A bar above the list shows each crafting profession of this character with its skill; its
+tooltip names the known recipes and the crafts so far. A click on a profession lists
+only its recipes, a second click lists all again. The list itself holds only recipes. The status filter shows crafted
+recipes, known recipes that were **never crafted**, or both. The value of a row is
+coloured like the difficulty of the recipe at the last craft.
+
+The detail view shows the first and last craft, your skill at the last craft and how
+many skill points the recipe gave. Under **Crafts to plan** you enter a number of
+crafts: the reagents are listed with the amount needed and the amount you carry, below
+each reagent the merchants, gathering places and creatures it comes from. **Cost and
+profit** compares the merchant price of the reagents with the sale value of the result;
+reagents without a known merchant price are counted separately. The item tooltip shows
+how many of an item you crafted.
+
+### Errands
+
+**To the errands** next to the number of crafts adds the planned items to the errands
+of this character. The bag button at the top right of the items and recipes tabs does
+the same for any item you can craft, buy, gather or loot: it asks for the amount and
+adds it with **Add** or Enter. For a learned recipe it plans the result, for a recipe
+you have not learned yet the recipe itself. The quests tab adds what a quest needs.
+
+A recipe to learn is an errand of its own: it shows where the recipe is learned and,
+when its recipe item is recorded, that item with its merchant or the creatures that
+drop it below. It counts as done once you learned the recipe.
+
+The errands open in a small window whose height fits its content and that can be moved and locked like the abilities
+window and, while unlocked, resized with the grip in its lower right corner;
+`/ff errands` or **Show errands** in the options open and close it, a right-click into
+it closes it. Every errand is a tree:
+
+- the item with the amount in your bags and bank against the amount wanted, and how
+  many crafts are left,
+- below it its reagents, and below a reagent you can craft yourself its own reagents,
+- for everything else where it comes from: the cheapest merchant with the price of what
+  is missing, a gathering place, or the creatures that drop it. These are listed below
+  the item with their drop chance, best first; a click opens a creature in the
+  bestiary. Beyond five, a last row opens the item with all of them.
+
+Stock is counted once for all errands, so what one errand uses is not counted again for
+another. Crafted reagents count on the items one craft surely makes, without extra items
+from multicraft. The top line adds up the merchant prices.
+
+An item with reagents or creatures below it has an arrow left of its icon; a click on it
+folds them in or out, Ctrl-click opens it in the Fieldbook, and the two small buttons
+in the row below the top line fold all of them. What you fold in stays folded per character,
+also after a reload; new errands start folded out. The big button in the title minimizes the window to its title, like the quest
+tracker; it stays so until you click the button again. A click on any other
+entry opens it, a creature in the bestiary. The errands update when your
+bags change.
+
+Like the quest tracker, the window has two sections, **Quests** and **Own errands** with
+your groups and the errands without one; a click on a section header folds it, and it
+stays folded after a reload.
+
+A right-click on an errand, a quest or a group of your own opens a menu:
+
+- **Hide** takes it out of the window, **Show** brings it back.
+- **Move to group** puts an errand of no quest into a group of your own, which says
+  what it is for, or into a **New group...** that you name. The same item in the same
+  group adds up. A group shows how many of its errands are done; its menu renames or
+  dissolves it, and errands of a dissolved group stay on the list.
+- **Remove** removes it after a question, which the option **Ask before removing an
+  errand** turns off; a quest or a group goes with all of its errands.
+
+The gear in the title filters the window like the quest log: done and hidden errands;
+quests, own groups and errands without a group; and how an open errand is obtained
+(crafting, merchants, gathering, loot, recipes to learn, items never seen or unknown
+sources). **Reset filters** shows everything except hidden errands again. The top line
+tells how many errands the filter hides. The options page **Errands** can limit quests to
+those the quest log tracks, and hide the window in combat or let clicks through it.
 
 ## Fishing
 

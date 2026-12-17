@@ -13,8 +13,8 @@ and open it with `/ff` or from the addon compartment.
 ### Highlights
 
 - **Everything in one window** – an overview plus tabs for notes, collection, bestiary,
-  items, quests, library, recipes, fishing, resources, encounters, goals, chronicle and
-  search. A green number shows what is new since you last opened a tab.
+  items, quests, library, recipes, professions, fishing, resources, encounters, goals,
+  chronicle and search. A green number shows what is new since you last opened a tab.
 - **Lists that work the way you think** – search prefixes such as `item:`, `mob:`,
   `zone:` and `tag:`, multi-choice filters, date filters, grouping and sorting, all
   remembered per tab.
@@ -45,7 +45,7 @@ Addon-Liste aktivieren und mit `/ff` oder über das Addon-Symbol öffnen.
 ### Highlights
 
 - **Alles in einem Fenster** – eine Übersicht sowie Tabs für Notizen, Sammlung,
-  Bestiarium, Gegenstände, Quests, Bibliothek, Rezepte, Angeln, Rohstoffe,
+  Bestiarium, Gegenstände, Quests, Bibliothek, Rezepte, Berufe, Angeln, Rohstoffe,
   Begegnungen, Ziele, Chronik und Suche. Eine grüne Zahl zeigt, was seit dem letzten
   Öffnen eines Tabs neu ist.
 - **Listen, die mitdenken** – Suchpräfixe wie `item:`, `mob:`, `zone:` und `tag:`,

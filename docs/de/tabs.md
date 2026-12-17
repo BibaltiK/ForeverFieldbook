@@ -35,8 +35,8 @@ und erscheinen als eigener Datensatz auf der Seite [Daten](data.md).
 
 ## Suche
 
-Der Tab **Suche** findet Notizen, Kreaturen, Gegenstände, Quests, Rezepte, Angel- und
-Rohstoffstellen, Spieler, Schriftstücke und Sammlungseinträge in einer Liste, nach
+Der Tab **Suche** findet Notizen, Kreaturen, Gegenstände, Quests, Rezepte, Herstellungen,
+Angel- und Rohstoffstellen, Spieler, Schriftstücke und Sammlungseinträge in einer Liste, nach
 Tab gruppiert. Die [Suchpräfixe](interface.md#suchpräfixe) wie `mob:` oder `zone:`
 funktionieren auch ohne weiteren Text.
 
@@ -180,10 +180,22 @@ Währungs- und Rufbelohnungen werden nicht erfasst.
 ## Quests
 
 Quests des aktiven Datenmodus werden mit Status, Stufe, Startgeber, Abgeber, Zielen,
-benötigten Gegenständen, erhaltenen Belohnungen und Orten erfasst. Quests, die bereits
+beim Annehmen übergebenen Gegenständen, benötigten Gegenständen, erhaltenen Belohnungen und Orten erfasst. Quests, die bereits
 im Log stehen, werden ohne Startgeber hinzugefügt. Benötigte Gegenstände werden aus
 dem Questlog nach Namen und aus dem Abgabefenster erkannt, sobald sie im
-Gegenstände-Tab liegen.
+Gegenstände-Tab liegen. Ein Ziel, das ein erfasstes Rezept oder dessen Gegenstand nennt,
+öffnet dieses Rezept; ein gelerntes Rezept hat Vorrang vor einem nur gesehenen. Der
+Taschenknopf oben rechts nimmt auf, was die Quest braucht: ihre benötigten Gegenstände,
+bei einem Ziel mit Rezept das Ergebnis eines gelernten Rezepts oder, solange du es nicht
+kennst, das Rezept zum Lernen. Einen Gegenstand, den du noch nie gesehen hast, nimmt er
+mit seinem Namen auf, weil Quests keine Gegenstands-ID nennen; sobald er im
+Gegenstände-Tab liegt, wird daraus eine normale Besorgung mit Bestand und Quellen. Die
+Besorgungen einer Quest stehen gruppiert unter ihrem Namen, der zeigt, wie viele davon
+erledigt sind, und die Quest öffnet; ihr Rechtsklickmenü blendet alle aus oder entfernt
+sie. Steht die Quest schon auf der Liste, fragt das Feldbuch vor dem erneuten Hinzufügen
+nach, da sich die Mengen addieren. Mit der Option **Besorgungen angenommener Quests
+hinzufügen** kommt der Bedarf beim Annehmen von selbst dazu; Abgeben oder Abbrechen
+einer Quest entfernt ihre Besorgungen immer.
 
 ![Quests](../../Artwork/Screen/05_Quests.png)
 
@@ -200,6 +212,25 @@ das Buchfenster von DialogueUI offen ist. Ist das optionale Addon **Spoken Reada
 installiert, startet eine Schaltfläche **Vorlesen** die Erzählung ab der Seite, zu der
 du gescrollt hast.
 
+Über den Seiten zeigt die Detailansicht, woher ein Schriftstück stammt:
+
+- **Herkunft:** der Gegenstand, aus dem es gelesen wurde, oder der Ort mit Koordinaten,
+  an dem es in der Welt gefunden wurde, und der Dungeon, wenn es dort gelesen wurde.
+  Schriftstücke, die vorher erfasst wurden, nennen nur ihre Zonen.
+- **Erhalten von:** bei einem Gegenstand der Questgeber, der ihn beim Annehmen der
+  Quest übergeben hat, die Quest, die ihn als Belohnung gab, Händler, Kreaturen, die
+  ihn fallen ließen, oder das Objekt, an dem er gesammelt wurde.
+- **Quests:** die Quests, die der Gegenstand startet, mit denen er kam, für die er
+  benötigt wird oder die ihn belohnten; bei einem Objekt die Quests, die dort beginnen
+  oder abgegeben werden.
+- **Abgabe bei:** an wen der Gegenstand zurückgeht, sobald das Ende seiner Quest
+  bekannt ist.
+
+Ein Klick öffnet den Eintrag in seinem Tab oder zeigt den Ort auf der Karte; ein
+Rechtsklick auf einen Ort setzt einen Wegpunkt. **Auf Karte zeigen** unter der Liste
+zeigt die Fundorte des Schriftstücks zusammen mit den Kreaturen, bei denen es
+abgegeben wird, soweit ihre Orte bekannt sind.
+
 **Kopieren & markieren** öffnet den Text des Schriftstücks in einem Fenster. Das Spiel
 hat keinen Zugriff auf die Zwischenablage, deshalb erscheint der ganze Text markiert:
 Strg+C kopiert ihn. Wähle mit der Maus eine Stelle aus, um nur diese zu kopieren. Der
@@ -215,8 +246,12 @@ Seite neu erfasst wird.
 
 Rezepte werden erfasst, wenn du ein Rezept lernst oder ein Berufefenster öffnest: das
 Ergebnis, die Zutaten mit ihren Mengen und ob das Rezept gelernt ist. Es werden nur
-gelernte Rezepte und solche, deren Rezeptgegenstand im Gegenstände-Tab liegt,
-aufgelistet, nicht alles, was ein Beruf lehren kann. Wie alle Einträge folgen Rezepte
+gelernte Rezepte, solche, deren Rezeptgegenstand im Gegenstände-Tab liegt, und solche,
+die eine noch nicht abgegebene Quest als Ziel nennt, aufgelistet, nicht alles, was ein
+Beruf lehren kann. Dafür merkt sich das Feldbuch für den Account jedes Rezept, das ein
+Berufefenster aufgelistet hat; eine später angenommene Quest findet ihr Rezept so, ohne
+dass du das Fenster erneut öffnest, auch wenn es das Fenster eines anderen Charakters
+war. Wie alle Einträge folgen Rezepte
 dem Datenmodus: Der Charaktermodus listet nur, was dieser Charakter erfasst hat. Der
 Lernzustand ist pro Charakter.
 
@@ -227,6 +262,96 @@ den Rezeptgegenstand und die Händler, Kreaturen und Quests, von denen er stammt
 Gegenstände-Tab zeigt, welche Rezepte einen Gegenstand benötigen.
 
 ![Rezepte](../../Artwork/Screen/10_Recipes.png)
+
+## Berufe
+
+Der Tab **Berufe** zählt ab der Installation, was du herstellst: jedes Rezept mit der
+Zahl der Herstellungen und der dabei entstandenen Gegenstände, einschließlich der
+zusätzlichen Gegenstände durch Multicraft. Verzauberungen zählen als Herstellung ohne
+Gegenstände. Wie alle Einträge folgen Herstellungen dem Datenmodus; im Account-Modus
+listet die Detailansicht zusätzlich die Herstellungen je Charakter.
+
+Eine Leiste über der Liste zeigt jeden Herstellungsberuf dieses Charakters mit seiner
+Fertigkeit; ihr Tooltip nennt die bekannten Rezepte und die bisherigen Herstellungen.
+Ein Klick auf einen Beruf listet nur dessen Rezepte, ein zweiter Klick wieder alle. Die
+Liste selbst enthält nur Rezepte. Der Statusfilter zeigt hergestellte Rezepte, bekannte
+Rezepte, die **nie hergestellt** wurden, oder beides. Der Wert einer Zeile ist wie die
+Schwierigkeit des Rezepts bei der letzten Herstellung eingefärbt.
+
+Die Detailansicht zeigt die erste und letzte Herstellung, deine Fertigkeit bei der
+letzten Herstellung und wie viele Fertigkeitspunkte das Rezept gebracht hat. Unter
+**Geplante Herstellungen** gibst du eine Anzahl ein: Die Reagenzien stehen dann mit
+benötigter und mitgeführter Menge da, unter jedem Reagenz die Händler, Sammelorte und
+Kreaturen, von denen es stammt. **Kosten und Gewinn** vergleicht den Händlerpreis der
+Reagenzien mit dem Verkaufswert des Ergebnisses; Reagenzien ohne bekannten Händlerpreis
+werden gesondert gezählt. Der Gegenstands-Tooltip zeigt, wie viele du von einem
+Gegenstand hergestellt hast.
+
+### Besorgungen
+
+**Zu den Besorgungen** neben der Anzahl der Herstellungen nimmt die geplanten
+Gegenstände in die Besorgungen dieses Charakters auf. Der Taschenknopf oben rechts in den
+Reitern Gegenstände und Rezepte macht dasselbe für jeden Gegenstand, den du herstellen,
+kaufen, sammeln oder erbeuten kannst: Er fragt nach der Menge und fügt sie mit
+**Hinzufügen** oder Enter hinzu. Bei einem erlernten Rezept plant er das Ergebnis, bei
+einem noch nicht erlernten das Rezept selbst. Der Quests-Tab nimmt auf, was eine Quest
+braucht.
+
+Ein Rezept zum Lernen ist eine eigene Besorgung: Sie zeigt, wo das Rezept gelernt wird,
+und darunter, wenn das Rezeptitem erfasst ist, dieses mit Händler oder den Kreaturen, die
+es fallen lassen. Sie gilt als erledigt, sobald du das Rezept gelernt hast.
+
+Die Besorgungen öffnen sich in einem kleinen Fenster, dessen Höhe sich nach dem Inhalt
+richtet und das sich wie das
+Fähigkeitenfenster verschieben und festsetzen lässt und, solange es nicht gesperrt ist,
+mit dem Griff in der unteren rechten Ecke seine Größe ändert; `/ff errands` oder
+**Besorgungen zeigen** in den Optionen öffnen und schließen es, ein Rechtsklick hinein
+schließt es. Jede Besorgung ist ein Baum:
+
+- der Gegenstand mit der Menge in Taschen und Bank gegen die gewünschte Menge und den
+  noch nötigen Herstellungen,
+- darunter seine Reagenzien und unter einem Reagenz, das du selbst herstellen kannst,
+  dessen eigene Reagenzien,
+- für alles andere die Bezugsquelle: der günstigste Händler mit dem Preis der fehlenden
+  Menge, ein Sammelort oder die Kreaturen, die es fallen lassen. Sie stehen mit ihrer
+  Dropchance unter dem Gegenstand, die beste zuerst; ein Klick öffnet eine Kreatur im
+  Bestiarium. Ab der sechsten öffnet eine letzte Zeile den Gegenstand mit allen.
+
+Der Bestand zählt für alle Besorgungen nur einmal, was eine Besorgung verbraucht, steht
+einer anderen nicht mehr zur Verfügung. Hergestellte Reagenzien rechnen mit der Menge,
+die eine Herstellung sicher ergibt, ohne Zusatzgegenstände durch Multicraft. Die oberste
+Zeile summiert die Händlerpreise.
+
+Ein Gegenstand mit Reagenzien oder Kreaturen darunter hat links neben seinem Symbol einen
+Pfeil; ein Klick darauf klappt sie ein oder aus, Strg+Klick öffnet ihn im Feldbuch, und
+die beiden kleinen Knöpfe in der Zeile unter der obersten Zeile klappen alle. Was du
+einklappst, bleibt pro Charakter eingeklappt, auch nach einem Reload; neue Besorgungen
+starten ausgeklappt. Der große Knopf im Titel minimiert das Fenster
+wie die Zielverfolgung auf seinen Titel; so bleibt es, bis du den Knopf erneut klickst. Ein Klick auf einen anderen Eintrag öffnet ihn, eine Kreatur im Bestiarium. Die Besorgungen aktualisieren sich, wenn sich deine Taschen ändern.
+
+Wie die Zielverfolgung hat das Fenster zwei Abschnitte, **Quests** und **Eigene
+Besorgungen** mit deinen Gruppen und den Besorgungen ohne Gruppe; ein Klick auf eine
+Abschnittsüberschrift klappt sie ein, und sie bleibt auch nach einem Reload eingeklappt.
+
+Ein Rechtsklick auf eine Besorgung, eine Quest oder eine eigene Gruppe öffnet ein Menü:
+
+- **Ausblenden** nimmt sie aus dem Fenster, **Anzeigen** holt sie zurück.
+- **In Gruppe verschieben** legt eine Besorgung ohne Quest in eine eigene Gruppe, die
+  sagt, wofür sie gedacht ist, oder in eine **Neue Gruppe …** mit selbst gewähltem
+  Namen. Derselbe Gegenstand in derselben Gruppe wird zusammengezählt. Eine Gruppe zeigt,
+  wie viele ihrer Besorgungen erledigt sind; ihr Menü benennt sie um oder löst sie auf,
+  die Besorgungen einer aufgelösten Gruppe bleiben auf der Liste.
+- **Entfernen** entfernt sie nach einer Abfrage, die die Option **Vor dem Entfernen
+  einer Besorgung fragen** abschaltet; eine Quest oder Gruppe geht mit allen ihren
+  Besorgungen.
+
+Das Zahnrad im Titel filtert das Fenster wie im Questlog: erledigte und ausgeblendete
+Besorgungen; Quests, eigene Gruppen und Besorgungen ohne Gruppe; und wie eine offene
+Besorgung beschafft wird (Herstellen, Händler, Sammeln, Beute, Rezepte zum Erlernen, nie
+gesehene Gegenstände oder unbekannte Quellen). **Filter zurücksetzen** zeigt wieder alles
+außer ausgeblendeten Besorgungen. Die oberste Zeile nennt, wie viele Besorgungen der
+Filter ausblendet. Die Optionsseite **Besorgungen** beschränkt Quests auf die im Questlog
+verfolgten und blendet das Fenster im Kampf aus oder lässt Klicks hindurch.
 
 ## Angeln
 

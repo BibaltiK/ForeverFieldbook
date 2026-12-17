@@ -4,6 +4,7 @@ local _, ns = ...
 -- page's checksum and the normalized title identify a writing, so a book that is
 -- opened again updates the same entry instead of creating a duplicate.
 local Books = ns.Services.Books
+local BookOrigins = ns.Services.BookOrigins
 local Compat = ns.Compat
 local Search = ns.Services.Search
 
@@ -95,6 +96,16 @@ function Books.PageCount(entry)
     end
 
     return maxPage
+end
+
+-- A book for writings with several pages, a scroll for single-page documents,
+-- as the library's filter tells them apart.
+function Books.Icon(entry)
+    if Books.PageCount(entry) > 1 then
+        return ns.Constants.icons.books
+    end
+
+    return ns.Constants.icons.document
 end
 
 function Books.PageText(entry, page)
@@ -641,6 +652,7 @@ local function writeSession(books, key, title, first, current, now, who, mapID)
         entry.maps[mapID] = true
     end
 
+    BookOrigins.Store(entry, current.origin)
     entry.partial = not (entry.finished == true and contiguous(entry))
 end
 
@@ -681,6 +693,10 @@ finalize = function()
     saveSession(current)
 end
 
+local function newSession()
+    return { active = true, pages = {}, page = 0, origin = BookOrigins.Capture(readTitle()) }
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ITEM_TEXT_BEGIN")
 frame:RegisterEvent("ITEM_TEXT_READY")
@@ -690,7 +706,7 @@ frame:SetScript("OnEvent", function(_, event)
     if event == "ITEM_TEXT_BEGIN" then
         finalize()
         if not isMail() and ns.IsRecording("books") then
-            session = { active = true, pages = {}, page = 0 }
+            session = newSession()
         end
         return
     end
@@ -702,7 +718,7 @@ frame:SetScript("OnEvent", function(_, event)
                 return
             end
 
-            current = { active = true, pages = {}, page = 0 }
+            current = newSession()
             session = current
         end
 

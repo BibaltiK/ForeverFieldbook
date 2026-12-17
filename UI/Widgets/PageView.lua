@@ -98,7 +98,8 @@ function Widgets.CreatePageView(parent)
 
     -- `texts` is the list of page texts in reading order.
     function view:SetPages(texts)
-        self.count = #texts
+        -- Showing a text can resize the scroll frame and run layout() at once, so
+        -- the count grows only after every page it covers exists.
         for index = 1, math.max(#texts, #self.pages) do
             local page = self.pages[index] or createPage(content)
             self.pages[index] = page
@@ -112,6 +113,7 @@ function Widgets.CreatePageView(parent)
                 line:SetShown(shown and index > 1)
             end
         end
+        self.count = #texts
         layout()
     end
 

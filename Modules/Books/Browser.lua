@@ -155,7 +155,7 @@ function BooksBrowser.Build(parent)
             entry = entry,
             text = Books.Title(entry),
             subtitle = Grouping.PrimaryZone(entry.maps),
-            icon = Constants.icons.books,
+            icon = Books.Icon(entry),
             value = L["%d |4page:pages;"]:format(Books.PageCount(entry)),
         }
     end

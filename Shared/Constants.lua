@@ -26,9 +26,11 @@ Constants.icons = {
     collection = "Interface\\Icons\\Ability_Mount_RidingHorse",
     bestiary = "Interface\\Icons\\Ability_Hunter_BeastTaming",
     books = "Interface\\Icons\\INV_Misc_Book_11",
+    document = "Interface\\Icons\\INV_Scroll_03",
     item = "Interface\\Icons\\INV_Misc_Bag_08",
     recipe = "Interface\\Icons\\INV_Misc_Note_01",
     profession = "Interface\\Icons\\Trade_BlackSmithing",
+    crafting = "Interface\\Icons\\Trade_Engineering",
     quest = "Interface\\Icons\\INV_Misc_Note_02",
     fishing = "Interface\\Icons\\Trade_Fishing",
     gathering = "Interface\\Icons\\Trade_Herbalism",
@@ -47,6 +49,15 @@ Constants.icons = {
     goals = "Interface\\Icons\\Ability_Hunter_SniperShot",
     -- The marker of goals on rows and buttons.
     goalStar = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1",
+}
+
+-- Colors of the recipe difficulty of the professions window, by
+-- Enum.TradeskillRelativeDifficulty: optimal, medium, easy and trivial.
+Constants.difficultyColors = {
+    [0] = { 1.0, 0.5, 0.25 },
+    [1] = { 1.0, 1.0, 0.0 },
+    [2] = { 0.25, 0.75, 0.25 },
+    [3] = { 0.5, 0.5, 0.5 },
 }
 
 -- Icon borders of creatures above the normal rarity.

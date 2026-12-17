@@ -8,9 +8,10 @@ tab: navigation, lists, filters, search prefixes and map pins.
 ## Window and navigation
 
 The Fieldbook opens on the **Overview** and can be reached with `/ff`, the addon
-compartment icon, or the options button. The tabs on the left are grouped by topic:
-overview, collection, bestiary, library, notes and documents, items, quests, recipes,
-fishing, resources, encounters, chronicle, goals and search.
+compartment icon, or the options button. The tabs on the left start with
+overview, goals and search, followed by four groups: **World** (bestiary, quests,
+encounters), **Finds** (items, collection), **Crafting** (resources, fishing, recipes,
+professions) and **Records** (library, notes, chronicle).
 
 A green number beside a tab counts the entries added since you last opened that tab
 in the current session. Clicking a tile on the overview opens its tab, with the newest

@@ -1,16 +1,19 @@
 local _, ns = ...
 
--- Adds the recipes that need an item to the Blizzard item tooltip. Like the unit
--- tooltip, the lines are added once per tooltip clear, and the heading names the source.
+-- Adds how often the player crafted an item and the recipes that need it to the
+-- Blizzard item tooltip. Like the unit tooltip, the lines are added once per
+-- tooltip clear, and the heading names the source.
 local L = ns.L
 local Compat = ns.Compat
 local Items = ns.Services.Items
+local Crafting = ns.Services.Crafting
 local LootCodec = ns.Services.LootCodec
 
 local INDENT = "    "
 local HEADING_COLOR = { 0.31, 0.64, 1 }
 local MAX_RECIPES = 8
 local RECIPE_ICON = ("|T%s:14:14|t"):format(ns.Constants.icons.recipe)
+local CRAFTING_ICON = ("|T%s:14:14|t"):format(ns.Constants.icons.crafting)
 
 local registered = false
 local linesAdded = false
@@ -24,7 +27,14 @@ local function recipeLine(recipeID, itemID)
     return INDENT .. RECIPE_ICON .. " " .. ("%s x%d (%s, %s)"):format(name, amount, profession, status)
 end
 
-local function addRecipeLines(tooltip, data)
+-- "Crafted by you: 12x", or with the number of characters in account mode.
+local function craftedLine(made, characters)
+    local text = characters > 1 and L["Crafted: %dx (%d characters)"]:format(made, characters)
+        or L["Crafted by you: %dx"]:format(made)
+    return INDENT .. CRAFTING_ICON .. " " .. text
+end
+
+local function addItemLines(tooltip, data)
     if linesAdded or tooltip ~= GameTooltip or tooltip:IsForbidden() then
         return
     end
@@ -39,11 +49,15 @@ local function addRecipeLines(tooltip, data)
     end
 
     local recipes = Items.Recipes(itemID)
-    if #recipes == 0 then
+    local made, characters = Crafting.CountFor(itemID)
+    if #recipes == 0 and made == 0 then
         return
     end
 
     tooltip:AddLine(L["Fieldbook"], HEADING_COLOR[1], HEADING_COLOR[2], HEADING_COLOR[3])
+    if made > 0 then
+        tooltip:AddLine(craftedLine(made, characters), 1, 1, 1)
+    end
     for index = 1, math.min(#recipes, MAX_RECIPES) do
         tooltip:AddLine(recipeLine(recipes[index], itemID), 1, 1, 1)
     end
@@ -60,7 +74,7 @@ local function register()
     end
 
     registered = true
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, addRecipeLines)
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, addItemLines)
     GameTooltip:HookScript("OnTooltipCleared", function()
         linesAdded = false
     end)

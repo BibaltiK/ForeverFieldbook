@@ -2,12 +2,33 @@ local _, ns = ...
 
 local L = ns.L
 local Theme = ns.UI.Theme
+local Constants = ns.Constants
 local Books = ns.Services.Books
 local BooksSpoken = ns.Services.BooksSpoken
 local BookMarks = ns.Services.BookMarks
+local BookOrigins = ns.Services.BookOrigins
+local Bestiary = ns.Services.Bestiary
+local Items = ns.Services.Items
+local Locations = ns.Services.Locations
+local Quests = ns.Services.Quests
+local LinkRows = ns.Widgets.LinkRows
 
 local BooksDetail = {}
 ns.Modules.BooksDetail = BooksDetail
+
+-- The origin list stays short, so the pages keep most of the room.
+local MAX_ORIGIN_HEIGHT = 150
+
+local ROLE_LABELS = {
+    starts = "Starts the quest",
+    provides = "Received with the quest",
+    needs = "Needed for the quest",
+    rewards = "Quest reward",
+    ends = "Handed in here",
+}
+
+-- Quests whose items go back to someone: the hand-in of these is listed.
+local RETURNED = { starts = true, provides = true, needs = true }
 
 local function zoneNames(entry)
     if not entry or not entry.maps then
@@ -24,6 +45,151 @@ local function zoneNames(entry)
 
     table.sort(names)
     return names
+end
+
+local function objectRow(name, value)
+    return { key = "object:" .. name, text = name, icon = Constants.icons.item, value = value }
+end
+
+-- The creature or object at one end of a quest, or nil while it is unknown.
+local function partnerRow(creatureID, objectName, value)
+    if creatureID then
+        return LinkRows.Creature(creatureID, value)
+    elseif objectName then
+        return objectRow(objectName, value)
+    end
+
+    return nil
+end
+
+local function append(rows, row)
+    if row then
+        rows[#rows + 1] = row
+    end
+end
+
+-- Where the writing or the item it was read from was found.
+local function findSpots(entry)
+    local spots = {}
+    Locations.Append(spots, entry, Books.Title(entry), "item")
+    local item = entry.itemID and Items.Get(entry.itemID)
+    Locations.Append(spots, item, item and item.n, "item", entry.itemID)
+    return spots
+end
+
+-- The item the writing was read from and the places it was found at. Writings
+-- recorded before origins were kept only name their zones.
+local function originRows(entry, spots)
+    local rows = LinkRows.Locations(spots)
+    if entry.itemID then
+        table.insert(rows, 1, LinkRows.Item(entry.itemID))
+    end
+
+    local instances = {}
+    for name in pairs(entry.instances or {}) do
+        instances[#instances + 1] = name
+    end
+    table.sort(instances)
+    for _, name in ipairs(instances) do
+        rows[#rows + 1] =
+            { key = "instance:" .. name, text = name, icon = Constants.icons.location, value = L["Instance"] }
+    end
+
+    if #rows == 0 then
+        for _, name in ipairs(zoneNames(entry)) do
+            rows[#rows + 1] = { key = "zone:" .. name, text = name, icon = Constants.icons.location }
+        end
+    end
+
+    return rows
+end
+
+-- Who handed out, sold, dropped or rewarded the item the writing was read from.
+local function receivedRows(entry, questRows)
+    local rows = {}
+    local itemID = entry.itemID
+    if not itemID then
+        return rows
+    end
+
+    for _, row in ipairs(questRows) do
+        local quest = Quests.Get(row.questID)
+        if quest and row.role == "provides" then
+            append(rows, partnerRow(quest.g, quest.gn, Quests.Title(row.questID)))
+        elseif quest and row.role == "rewards" then
+            append(rows, partnerRow(quest.e, quest.en, Quests.Title(row.questID)))
+        end
+    end
+    for _, vendor in ipairs(Items.Vendors(itemID)) do
+        rows[#rows + 1] = LinkRows.Creature(vendor.creatureID, L["Merchant"])
+    end
+    for _, creatureID in ipairs(Items.Sources(itemID)) do
+        rows[#rows + 1] = LinkRows.Creature(creatureID, L["Loot"])
+    end
+
+    local item = Items.Get(itemID)
+    if item and item.o then
+        rows[#rows + 1] = objectRow(item.o, L["Gathered"])
+    end
+
+    return rows
+end
+
+local function questLinkRows(questRows)
+    local rows = {}
+    for index, row in ipairs(questRows) do
+        rows[index] = LinkRows.Quest(row.questID, L[ROLE_LABELS[row.role]])
+    end
+
+    return rows
+end
+
+-- Where the item has to go: the end of every quest it starts, comes with or is
+-- needed for, as far as that end is known.
+local function handInRows(questRows)
+    local rows = {}
+    for _, row in ipairs(questRows) do
+        local quest = RETURNED[row.role] and Quests.Get(row.questID)
+        if quest then
+            append(rows, partnerRow(quest.e, quest.en, Quests.Title(row.questID)))
+        end
+    end
+
+    return rows
+end
+
+-- Places of the creatures the item is handed in to. Objects are known by name
+-- only and have no places.
+local function appendHandInSpots(spots, questRows)
+    for _, row in ipairs(questRows) do
+        local quest = RETURNED[row.role] and Quests.Get(row.questID)
+        local creature = quest and quest.e and Bestiary.Find(quest.e)
+        if creature then
+            Locations.Append(spots, creature, creature.name, "quest")
+        end
+    end
+end
+
+-- Returns the rows of the origin list and the places the map button shows:
+-- where the writing was found and where it is handed in.
+local function originGroups(entry)
+    local questRows = BookOrigins.Quests(entry)
+    local spots = findSpots(entry)
+    local groups = {}
+    LinkRows.AddGroup(groups, "origin", L["Origin"], originRows(entry, spots))
+    LinkRows.AddGroup(groups, "received", L["Received from"], receivedRows(entry, questRows))
+    LinkRows.AddGroup(groups, "quests", L["Quests"], questLinkRows(questRows))
+    LinkRows.AddGroup(groups, "handin", L["Handed in to"], handInRows(questRows))
+
+    local data = {}
+    ns.Widgets.AppendGroups(data, groups, "bookdetail:")
+
+    local mapSpots = {}
+    for index = 1, #spots do
+        mapSpots[index] = spots[index]
+    end
+    appendHandInSpots(mapSpots, questRows)
+    return data, mapSpots
 end
 
 local function historyFacts(entry)
@@ -81,14 +247,50 @@ function BooksDetail.Build(parent)
     history.frame:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -8)
     history.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
 
-    local zones = Theme.CreateMutedText(panel, "", "details")
-    zones:SetPoint("TOPLEFT", history.frame, "BOTTOMLEFT", 0, -6)
-    zones:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    zones:SetJustifyH("LEFT")
+    local origin = ns.Widgets.CreateLinkList(panel, function()
+        object:Refresh()
+    end)
+    origin.scroll:SetPoint("TOPLEFT", history.frame, "BOTTOMLEFT", 0, -10)
+    origin.scroll:SetPoint("RIGHT", panel, "RIGHT", -8, 0)
+    origin.scroll:SetHeight(1)
+
+    -- Below the origin list, because the bottom row has no room left.
+    local mapButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    mapButton:SetSize(130, 22)
+    mapButton:SetPoint("TOPRIGHT", origin.scroll, "BOTTOMRIGHT", -8, -6)
+    mapButton:SetText(L["Show on map"])
+    mapButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L["Show on map"])
+        GameTooltip:AddLine(L["Where the writing was found and where it is handed in."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    mapButton:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
 
     local pages = ns.Widgets.CreatePageView(panel)
-    pages.frame:SetPoint("TOPLEFT", zones, "BOTTOMLEFT", 0, -10)
     pages.frame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -16, 48)
+
+    -- The pages start below the map button, the origin list, or the history.
+    local function showOrigin(data, mapSpots)
+        object.mapSpots = mapSpots
+        origin:SetData(data)
+        origin.scroll:SetShown(#data > 0)
+        origin.scroll:SetHeight(math.max(1, math.min(origin.totalHeight, MAX_ORIGIN_HEIGHT)))
+        mapButton:SetShown(#data > 0 and mapSpots ~= nil and #mapSpots > 0)
+
+        pages.frame:ClearAllPoints()
+        pages.frame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -16, 48)
+        if mapButton:IsShown() then
+            pages.frame:SetPoint("TOP", mapButton, "BOTTOM", 0, -8)
+            pages.frame:SetPoint("LEFT", history.frame, "LEFT", 0, 0)
+        elseif #data > 0 then
+            pages.frame:SetPoint("TOPLEFT", origin.scroll, "BOTTOMLEFT", 0, -10)
+        else
+            pages.frame:SetPoint("TOPLEFT", history.frame, "BOTTOMLEFT", 0, -10)
+        end
+    end
 
     local forgetButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     forgetButton:SetSize(120, 22)
@@ -114,7 +316,7 @@ function BooksDetail.Build(parent)
         title:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
         status:SetText("")
         history:SetFacts({})
-        zones:SetText("")
+        showOrigin({})
         pages:SetPages({})
         pages.frame:Hide()
         forgetButton:Hide()
@@ -146,12 +348,7 @@ function BooksDetail.Build(parent)
         status:SetText(table.concat(statusLines, "   "))
         history:SetFacts(historyFacts(entry))
 
-        local names = zoneNames(entry)
-        if #names > 0 then
-            zones:SetText((L["Zones: %d"]):format(#names) .. ": " .. table.concat(names, ", "))
-        else
-            zones:SetText("")
-        end
+        showOrigin(originGroups(entry))
 
         pages:SetPages(pageTexts(entry))
         pages.frame:Show()
@@ -184,6 +381,7 @@ function BooksDetail.Build(parent)
         self.entry = entry
         if entry then
             render()
+            origin:ScrollToTop()
             pages:ScrollToTop()
         else
             showEmpty()
@@ -218,6 +416,12 @@ function BooksDetail.Build(parent)
         end)
     end)
 
+    mapButton:SetScript("OnClick", function()
+        if object.mapSpots then
+            ns.UI.MapPins.Show(object.mapSpots)
+        end
+    end)
+
     copyButton:SetScript("OnClick", function()
         if object.entry then
             ns.Modules.BooksTextWindow.Open(object.key, object.entry, render)
@@ -242,6 +446,7 @@ function BooksDetail.Build(parent)
     object.panel = panel
     object.pages = pages
     object.history = history
+    object.origin = origin
     showEmpty()
 
     return object

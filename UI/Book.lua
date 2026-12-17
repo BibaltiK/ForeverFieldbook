@@ -84,6 +84,14 @@ local function buildFrame()
     frame:SetTitle(L["Forever Fieldbook"])
     ButtonFrameTemplate_HideButtonBar(frame)
 
+    -- The rock of the template lets windows below shine through, such as the
+    -- errands; a solid layer under it, where the template places the rock,
+    -- keeps the book opaque.
+    local backing = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+    backing:SetPoint("TOPLEFT", 2, -21)
+    backing:SetPoint("BOTTOMRIGHT", -2, 2)
+    backing:SetColorTexture(0, 0, 0, 1)
+
     local window = (ns.db and ns.db.window) or {}
     frame:SetSize(math.max(MIN_WIDTH, window.width or 980), math.max(MIN_HEIGHT, window.height or 640))
     frame:SetPoint(window.point or "CENTER", UIParent, window.relativePoint or "CENTER", window.x or 0, window.y or 0)
@@ -302,8 +310,21 @@ local function selectNow(moduleID, target, newest)
     end
 end
 
+-- Shows the window if it is closed, with a fresh history.
+local function openFrame()
+    if frame and frame:IsShown() then
+        return
+    end
+
+    buildFrame()
+    frame:Show()
+    wipe(history)
+end
+
+-- Opens a tab and entry, also from outside the window, such as the errands.
 function Book:Select(moduleID, target, newest)
     leaveFor(moduleID, function()
+        openFrame()
         selectNow(moduleID, target, newest)
     end)
 end
@@ -312,11 +333,7 @@ end
 -- `fields` may hold its title, link and place.
 function Book:NewNote(fields)
     leaveFor("notes", function()
-        if not self:IsOpen() then
-            buildFrame()
-            frame:Show()
-            wipe(history)
-        end
+        openFrame()
         selectNow("notes")
         views.notes:NewNote(fields)
     end)
@@ -401,7 +418,7 @@ ns.OnDataChanged(Book, function()
 end)
 
 -- Commands that differ from the module id. The id itself keeps working.
-local COMMAND_ALIASES = { items = "compendium", resources = "gathering" }
+local COMMAND_ALIASES = { items = "compendium", resources = "gathering", professions = "crafting" }
 
 -- Writes a note at the player's position. Without a text a new note opens
 -- in the editor and is stored only when it is saved.
@@ -439,6 +456,8 @@ local function handleSlash(input)
         end
     elseif command == "target" then
         ns.UI.TargetInfo.ToggleShown()
+    elseif command == "errands" then
+        ns.UI.Errands.ToggleShown()
     elseif command == "debug" then
         ns.ToggleDebug()
     elseif command == "timing" then
@@ -449,7 +468,7 @@ local function handleSlash(input)
         Book:Open(command)
     else
         print(
-            L["Usage: /ff [dashboard|search|goals|notes|collection|bestiary|books|items|quests|recipes|fishing|gathering|encounters|chronicle|target|pause|settings] or /ff note <text>"]
+            L["Usage: /ff [dashboard|search|goals|notes|collection|bestiary|books|items|quests|recipes|crafting|fishing|gathering|encounters|chronicle|target|errands|pause|settings] or /ff note <text>"]
         )
     end
 end

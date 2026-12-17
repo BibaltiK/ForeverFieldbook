@@ -45,6 +45,8 @@ Open it with **`/ff`** or from the addon compartment.
 
 **Recipes and collection**
 - Known and learned recipes, mounts and pets, each with the date you got them.
+- Professions: what you crafted and how many, your skill, a reagent planner and the
+  profit at merchant prices.
 
 **Fishing and resources**
 - Fishing spots with their catch.
@@ -174,6 +176,8 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 **Rezepte und Sammlung**
 - Bekannte und erlernte Rezepte, Reittiere und Haustiere, jeweils mit dem Datum, an
   dem du sie bekommen hast.
+- Berufe: was und wie viel du hergestellt hast, deine Fertigkeit, ein Reagenzienplaner
+  und der Gewinn zu Händlerpreisen.
 
 **Angeln und Rohstoffe**
 - Angelplätze mit ihrem Fang.

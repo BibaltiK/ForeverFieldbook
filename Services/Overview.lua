@@ -71,6 +71,9 @@ local tabRecords = {
     gathering = function()
         return ns.charDB and ns.charDB.gathering, firstSeenAt
     end,
+    crafting = function()
+        return ns.charDB and ns.charDB.crafting, firstSeenAt
+    end,
     encounters = function()
         return ns.charDB and ns.charDB.encounters, firstSeenAt
     end,

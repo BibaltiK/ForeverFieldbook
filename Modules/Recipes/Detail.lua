@@ -81,9 +81,12 @@ function RecipesDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
+    local errandButton = ns.Widgets.CreateErrandButton(panel)
+    errandButton:SetPoint("TOPRIGHT", -12, -12)
+
     local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
     name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    name:SetPoint("RIGHT", errandButton, "LEFT", -8, 0)
     name:SetJustifyH("LEFT")
 
     local status = Theme.CreateMutedText(panel, "", "details")
@@ -113,6 +116,7 @@ function RecipesDetail.Build(parent)
         items:SetData({})
         items.scroll:Hide()
         buttons:SetRecord(nil)
+        errandButton:SetItem(nil)
     end
 
     function object:SetEntry(entry)
@@ -126,6 +130,12 @@ function RecipesDetail.Build(parent)
         local displayName = entry.name or (L["Recipe #%d"]):format(entry.id)
         name:SetText(displayName)
         buttons:SetRecord(entry.id, displayName)
+        -- A learned recipe plans its result; another one the recipe item that teaches it.
+        if entry.known then
+            errandButton:SetItem(entry.outputID, entry.id)
+        else
+            errandButton:SetItem(Recipes.SourceItem(entry.recipe))
+        end
         name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
         status:SetText(
             ("%s   %s   %s"):format(
@@ -163,6 +173,7 @@ function RecipesDetail.Build(parent)
     object.panel = panel
     object.items = items
     object.buttons = buttons
+    object.errandButton = errandButton
     showEmpty()
 
     return object

@@ -292,7 +292,7 @@ ns.RegisterModule({
     title = "Recipes",
     icon = Constants.icons.profession,
     order = 90,
-    section = "Finds",
+    section = "Crafting",
     build = RecipesBrowser.Build,
     refresh = function(view)
         view:Refresh()

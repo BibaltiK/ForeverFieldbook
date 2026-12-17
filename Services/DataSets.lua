@@ -125,6 +125,7 @@ DataSets.list = {
     },
     seenSet("fishing", "Fishing", "fishing"),
     seenSet("gathering", "Resources", "gathering"),
+    seenSet("crafting", "Professions", "crafting"),
     seenSet("encounters", "Encounters", "encounters"),
     {
         id = "chronicle",

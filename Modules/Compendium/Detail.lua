@@ -77,42 +77,6 @@ local function groupByZone(rows, groupKey, compare)
     return grouped
 end
 
--- Creatures that drop the item, highest drop chance first. Creatures without
--- recorded kills have no known chance and come last.
-local function dropRows(itemID)
-    local rows = {}
-    local sources = Items.Sources(itemID)
-    local isQuestItem = QuestItems.Kind(itemID) == "item"
-    for index = 1, #sources do
-        local creatureID = sources[index]
-        local mob = Bestiary.Get("mob", creatureID)
-        local kills = mob and mob.kills or 0
-        local drops = mob and LootCodec.Decode(mob.loot)[itemID] or 0
-        local row = {
-            key = "drop:" .. creatureID,
-            moduleID = "bestiary",
-            target = creatureID,
-            text = creatureName(creatureID),
-            icon = Constants.icons.bestiary,
-            portrait = creatureID,
-        }
-        row.chance = ns.Widgets.SetDropChance(row, drops, kills, isQuestItem) or -1
-        rows[index] = row
-    end
-
-    table.sort(rows, function(left, right)
-        if left.chance ~= right.chance then
-            return left.chance > right.chance
-        end
-
-        return left.text < right.text
-    end)
-
-    return rows
-end
-
--- Places where the item was caught or gathered, as { key, count, total } with a
--- row builder and the text of the sample. Highest chance first.
 local function placeRows(itemID, places, toRow, sampleFormat)
     local rows = {}
     local isQuestItem = QuestItems.Kind(itemID) == "item"
@@ -279,9 +243,12 @@ function CompendiumDetail.Build(parent)
     iconButton:SetPoint("TOPLEFT", icon)
     iconButton:SetSize(64, 64)
 
+    local errandButton = ns.Widgets.CreateErrandButton(panel)
+    errandButton:SetPoint("TOPRIGHT", -12, -12)
+
     local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
     name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, -4)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    name:SetPoint("RIGHT", errandButton, "LEFT", -8, 0)
     name:SetJustifyH("LEFT")
 
     local status = Theme.CreateMutedText(panel, "", "details")
@@ -321,6 +288,7 @@ function CompendiumDetail.Build(parent)
         sources:SetData({})
         sources.scroll:Hide()
         buttons:SetRecord(nil)
+        errandButton:SetItem(nil)
     end
 
     function object:SetEntry(entry)
@@ -373,9 +341,10 @@ function CompendiumDetail.Build(parent)
         local gatheredSpots = {}
         Locations.Append(gatheredSpots, item, item and item.o or displayName, spotKind(entry.id), entry.id)
         buttons:SetRecord(entry.id, displayName, sourceSpots(entry.id, gatheredSpots))
+        errandButton:SetItem(entry.id)
 
         local groups = {}
-        local drops = dropRows(entry.id)
+        local drops = LinkRows.Drops(entry.id)
         local needs = questRows(QuestItems.NeededBy(entry.id), "need:")
         local quests = questRows(Items.Quests(entry.id), "quest:")
         local recipes = recipeRows(entry.id)

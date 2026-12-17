@@ -1,5 +1,88 @@
 # Changelog
 
+## v1.60.1-0.6.0
+
+- Library: the detail view shows where a writing comes from, above its pages. A writing
+  read from an item keeps that item and the quest it starts; one read from an object in
+  the world keeps its coordinates, and inside a dungeon the dungeon. Groups list who
+  handed out, sold or dropped the item, the quests it starts, came with, is needed for
+  or was rewarded by (for objects: the quests that start or end there), and to whom it
+  has to be handed in. Entries open their tab, places show on the map, and **Show on
+  map** below the list shows the places of finding and handing in together. Writings
+  recorded earlier keep showing their zones.
+- Library: single-page documents show a scroll icon instead of a book, in the list,
+  in links from other tabs and in the chronicle; books with several pages keep the book.
+- Quests: items a quest hands over when you accept it, such as a letter to deliver, are
+  recorded and listed as **Items handed over** in the quest's detail view.
+- Library: selecting a writing with more pages than the one shown before no longer
+  raises a Lua error in the page view.
+- Help and guides describe the origin of writings; covered by new tests.
+- New **Professions** tab (`/ff crafting` or `/ff professions`): counts from now on
+  what you craft, how often and how many items it made, including extra items from
+  multicraft. A bar above the list shows each crafting profession with its skill bar, known
+  recipes and crafts in its tooltip; a click lists only its recipes. Filters for crafted, **never
+  crafted** or all known recipes, profession and date; sort by name, most crafted or
+  newest. The detail view shows first and last craft, the skill at the last craft and
+  the skill-ups the recipe gave, in account mode the crafts per character, and plans
+  crafts: the reagents for any number of crafts with the amount in your bags and where
+  to get them, and the cost at merchants against the sale value of the result.
+  Crafts appear in the search, also by their result or a reagent, and count among the
+  new records of the overview.
+- Item tooltips show how many of the item you crafted.
+- Errands: **To the errands** in the professions tab adds planned crafts to a list per
+  character, and a bag button in the items and recipes tabs adds any item you can craft,
+  buy, gather or loot with an amount (a learned recipe its result, an unlearned one the
+  recipe itself). The errands are shown in a small window that can be moved and resized
+  at its lower right corner, and locked against both, like the abilities window
+  (`/ff errands` or **Show errands** on the options page **Errands** open and close it). Each
+  errand is a tree of what it takes: the stock in bags and bank, the crafts left,
+  reagents you craft yourself down to their own reagents, and for the rest the cheapest
+  merchant with the price, a gathering place or the creatures that drop it, listed below
+  the item with their drop chance and opening the bestiary on a click. Stock counts once
+  for all errands; the window adds up merchant prices and updates with your bags. Items
+  with reagents or creatures carry an arrow left of their icon: a click folds them in or
+  out, Ctrl-click opens them in the Fieldbook (also when it is closed), two small
+  buttons below the top line fold all; what is folded in stays so per character, also
+  after a reload, and new errands start folded out. The big button in the title
+  minimizes the window to its title like the quest tracker. A click on another entry
+  opens it. Like the quest tracker, the window has the sections **Quests** and **Own
+  errands**, which fold on a click. A right-click on an errand, a quest or a group opens
+  a menu to hide or show it, to move an errand of no quest into a group of your own (or
+  a new one you name, saying what it is for; equal items in a group add up), to rename
+  or dissolve a group, and to remove it after a question, which the option **Ask before
+  removing an errand** turns off. A gear in the title filters the window like the quest
+  log: done and hidden errands, quests, own groups and errands without a group, and how
+  an open errand is obtained; the top line counts what the filter hides.
+- Errands options on their own page **Errands**: add the errands of accepted quests by
+  themselves, show only quests the quest log tracks, ask before removing, hide the
+  window in combat, or keep it shown but let clicks go through it in combat.
+- The errands window fits its height to its content. After you resize it yourself it
+  keeps fitting within your size, or with **Fit a size of your own to the content** off
+  keeps your size; **Automatic size** on the options page lets the content decide again.
+- The Fieldbook window has an opaque background: windows below it, such as the errands
+  or the abilities window, the chat and nameplates no longer shine through its pages.
+- The abilities window and the errands share one movable window type. A new options
+  page **Windows** sets the background opacity and turns the border on or off, for each
+  of the two windows on its own; covered by a new test.
+- Quests: an objective that names a recorded recipe or the item it makes opens that
+  recipe; a learned recipe wins over one only seen. A bag button adds what the quest
+  needs to the errands: its needed items, the result of a known recipe it names, or
+  an unknown recipe to learn, shown with where it is learned and its recipe item. An
+  item never seen is added by its name and becomes a normal errand once it is
+  recorded; quest objectives now remember whether they ask for an item. The errands
+  of a quest are grouped below it, can be hidden or removed together, leave the list
+  when the quest is turned in or abandoned, and adding the quest again asks first.
+  Every recipe a profession window lists is remembered for the account, so a quest
+  not handed in yet takes the unlearned recipe it names as objective, also when it is
+  accepted later or the window was another character's.
+- Recording: the new category **Professions** switches the counting of crafts on or
+  off; crafts are part of the data sets for export, import, reset and thinning out.
+- Tabs: resources, fishing, recipes and professions form the new group **Crafting**;
+  **Finds** keeps items and the collection. Tabs and group titles are slightly lower,
+  so all of them still fit the smallest window.
+- Help, guides and README describe the professions tab and the errands; covered by new
+  tests.
+
 ## v1.60.1-0.5.5
 
 - New addon icon: a magnifying glass with a paw print over a catalogue page and a

@@ -12,6 +12,7 @@ local vendorIndex
 local questIndex
 local recipeIndex
 local neededIndex
+local nameIndex
 
 local function store()
     return ns.itemsDB and ns.itemsDB.items
@@ -360,12 +361,29 @@ function Items.Recipes(itemID)
 end
 
 -- Any data change can alter mob loot, stock, quest rewards or recipes, so derived indexes are rebuilt lazily.
+-- The recorded item of that name, for texts such as quest objectives that name
+-- an item without its id. The lowest id wins.
+function Items.ByName(name)
+    if not nameIndex then
+        nameIndex = {}
+        for itemID, item in pairs(store() or EMPTY) do
+            local known = item.n and nameIndex[item.n]
+            if item.n and (not known or itemID < known) then
+                nameIndex[item.n] = itemID
+            end
+        end
+    end
+
+    return nameIndex[name]
+end
+
 ns.OnDataChanged(Items, function()
     sourceIndex = nil
     vendorIndex = nil
     questIndex = nil
     recipeIndex = nil
     neededIndex = nil
+    nameIndex = nil
 end)
 
 local function firstFoundAt(item)

@@ -90,6 +90,24 @@ local categories = {
         end,
     },
     {
+        moduleID = "crafting",
+        collect = function(query)
+            local rows = {}
+            local recipes = ns.recipesDB and ns.recipesDB.recipes or {}
+            for recipeID, entry in pairs(ns.charDB and ns.charDB.crafting or {}) do
+                local recipe = recipes[recipeID] or {}
+                if
+                    Services.Crafting.Matches(recipe, recipeID, query.text)
+                    and Search.MatchesRelations("crafting", recipe, recipeID, query)
+                then
+                    rows[#rows + 1] = LinkRows.Crafting(recipeID, "x" .. entry.q)
+                end
+            end
+
+            return rows
+        end,
+    },
+    {
         moduleID = "fishing",
         collect = function(query)
             local rows = {}

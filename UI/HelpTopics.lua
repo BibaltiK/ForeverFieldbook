@@ -255,6 +255,14 @@ ns.UI.Help.topics = {
                     "Font sizes",
                     "Makes the texts of tabs, overview, lists, detail views, books and notes larger or smaller.",
                 },
+                {
+                    "Windows",
+                    "Background opacity and border of the errands and abilities windows, for each window on its own.",
+                },
+                {
+                    "Errands",
+                    "Adds the errands of accepted quests by itself, shows only quests tracked in the quest log, fits the height of the errands window to its content, and hides it in combat or lets clicks through it.",
+                },
                 { "Language", "Client language, English or German. The change needs a reload of the interface." },
             },
             {
@@ -410,6 +418,10 @@ ns.UI.Help.topics = {
                     "Lists merchants with prices, mobs with drop chances, fishing and gathering places, and the quests and recipes that need or reward the item.",
                 },
                 { "Click an entry in the detail view", "Opens that merchant, mob, place, quest or recipe." },
+                {
+                    "Errands button",
+                    "Adds the item to your errands with the amount you enter, if you can craft, buy, gather or loot it.",
+                },
             },
         },
     },
@@ -422,6 +434,10 @@ ns.UI.Help.topics = {
                 { "Sort and Group by", "A-Z or recently read; grouped by zone." },
                 { "Search box", "Also searches the text of the pages." },
                 { "Scroll the pages", "Reads the writing. Each page shows its number." },
+                {
+                    "Origin above the pages",
+                    "The item the writing was read from, or where and in which dungeon it was found; who handed out, sold or dropped the item; its quests and to whom it goes back. A click opens the entry or shows the place on the map; Show on map shows the places of finding and handing in together.",
+                },
                 {
                     "Read aloud",
                     "With the Spoken Readables addon, reads from the page you scrolled to. Stop ends it.",
@@ -443,9 +459,17 @@ ns.UI.Help.topics = {
                 { "Sort and Group by", "A-Z, newest or level; grouped by zone or status." },
                 {
                     "Detail view",
-                    "Shows status, level, who starts and ends the quest, objectives, needed items, rewards and places.",
+                    "Shows status, level, who starts and ends the quest, objectives, items handed over on accepting, needed items, rewards and places.",
                 },
                 { "Click an item or creature", "Opens its record." },
+                {
+                    "Click an objective",
+                    "Opens the recipe when the objective names a recorded recipe or the item it makes.",
+                },
+                {
+                    "Errands button",
+                    "Adds the items the quest needs. An objective that names a recipe is crafted, or its recipe learned first.",
+                },
             },
         },
     },
@@ -458,6 +482,36 @@ ns.UI.Help.topics = {
                 { "Sort and Group by", "A-Z or newest; grouped by profession." },
                 { "Detail view", "Shows the result and the reagents with their amounts." },
                 { "Click the result or a reagent", "Opens that item." },
+                {
+                    "Errands button",
+                    "Adds the result of a learned recipe to your errands, or the recipe itself while you have not learned it, with the amount you enter.",
+                },
+            },
+        },
+    },
+    {
+        module = "crafting",
+        sections = {
+            {
+                "Counts what you craft: how often and how many items it made, from now on.",
+                {
+                    "Your professions",
+                    "The bar above the list shows your skill per profession; its tooltip the known recipes and crafts. Click one to list only its recipes.",
+                },
+                { "Filter", "Crafted, never crafted or all known recipes, profession and date." },
+                { "Sort and Group by", "A-Z, most crafted or newest; grouped by profession." },
+                {
+                    "Detail view",
+                    "Shows the result, your skill-ups and, in account mode, the crafts per character.",
+                },
+                {
+                    "Crafts to plan",
+                    "Lists the reagents for that many crafts with the amount in your bags, where to get them and the profit at merchant prices.",
+                },
+                {
+                    "To the errands",
+                    "Adds the planned items to your errands. Their window shows each errand as a tree: what is in your bags, which reagents you craft yourself, down to their own reagents, and where to buy, gather or loot the rest. Below an item that drops are the creatures it drops from, with their drop chance; click one to open it in the bestiary. Click an item with an arrow to fold what is below it in or out, Ctrl-click to open it in the Fieldbook, the two small buttons below the top line fold all, the big button in the title minimizes the window to its title like the quest tracker; click another entry to open it. Quests and your own errands have sections of their own; click a section header to fold it. The gear in the title filters by done, hidden, origin and how an errand is obtained, like the quest log. Right-click an errand, a quest or a group of your own to hide it, to move an errand into a group you name, or to remove it. Drag its lower right corner to resize it; /ff errands opens and closes the window.",
+                },
             },
         },
     },

@@ -11,6 +11,11 @@ local BAR_WIDTH, BAR_HEIGHT = 80, 6
 local BAR_VALUE_WIDTH = 48
 -- What that width gains with every point of a larger font.
 local BAR_VALUE_GROWTH = 3
+-- Column of the arrow left of the icon in rows of a tree.
+local FOLD_WIDTH = 16
+local FOLD_ARROW = "common-dropdown-icon-next"
+-- The arrow points right while folded in and is turned to point down.
+local FOLD_ROTATION = { collapsed = 0, expanded = -math.pi / 2 }
 -- Distance of the two text lines from the center of the row.
 local LINE_OFFSET = 8
 
@@ -47,6 +52,21 @@ function Widgets.SetEntryIcon(texture, entry)
     texture:SetAlpha(entry.unknown and 0.5 or 1)
 end
 
+-- Rows of a tree keep a column for the arrow, so items with and without
+-- children line up; only rows that fold show an arrow in it.
+local function foldWidth(entry)
+    return entry.fold and FOLD_WIDTH or 0
+end
+
+local function setFold(row, entry)
+    local rotation = entry.fold and FOLD_ROTATION[entry.fold]
+    row.foldArrow:SetShown(rotation ~= nil)
+    if rotation then
+        row.foldArrow:SetRotation(rotation)
+        row.foldArrow:SetPoint("LEFT", 2 + (entry.indent or 0), 0)
+    end
+end
+
 local function setIcon(row, entry)
     local shown = entry.icon ~= nil or entry.iconAtlas ~= nil
     row.hasPortrait = entry.portrait ~= nil
@@ -62,7 +82,7 @@ local function setIcon(row, entry)
 
     local size = row.iconSize - 2 * (entry.iconInset or 0)
     row.icon:SetSize(size, size)
-    row.iconBorder:SetPoint("LEFT", 4 + (entry.indent or 0), 0)
+    row.iconBorder:SetPoint("LEFT", 4 + (entry.indent or 0) + foldWidth(entry), 0)
 
     local border = not entry.unknown and (entry.borderColor or entry.color) or Theme.colors.border
     row.iconBorder:SetColorTexture(border[1], border[2], border[3], 1)
@@ -103,6 +123,7 @@ local function setEntry(row, entry)
     row.subtitle:SetText(hasSubtitle and subtitle or "")
     row.subtitle:SetShown(hasSubtitle)
 
+    setFold(row, entry)
     setIcon(row, entry)
     setBar(row, entry)
     Widgets.SetQuestMark(row.questMark, row.icon, entry.icon and entry.questKind)
@@ -114,7 +135,7 @@ local function setEntry(row, entry)
         return
     end
 
-    local left = 6 + (entry.indent or 0)
+    local left = 6 + (entry.indent or 0) + foldWidth(entry)
     if entry.icon or entry.iconAtlas then
         left = left + row.iconSize + 8
     end
@@ -177,8 +198,9 @@ end
 -- icon or iconAtlas, portrait (creature id, shown instead of the icon),
 -- mapSpot (a place whose piece of the map is shown instead of the icon),
 -- iconInset, borderColor, unknown (greyed out), questKind,
--- bar (share from 0 to 1 next to the value), indent, and header with collapsed
--- for group headers. `fontGroup` names the size option of its texts.
+-- bar (share from 0 to 1 next to the value), indent, fold ("expanded" or
+-- "collapsed" shows an arrow left of the icon, "none" only keeps its column)
+-- for trees, and header with collapsed for group headers. `fontGroup` names the size option of its texts.
 function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     fontGroup = fontGroup or "lists"
     local accent = Theme.colors.accent
@@ -238,6 +260,11 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetPoint("CENTER", row.iconBorder, "CENTER", 0, 0)
 
+    row.foldArrow = row:CreateTexture(nil, "ARTWORK")
+    row.foldArrow:SetSize(FOLD_WIDTH - 2, FOLD_WIDTH - 2)
+    row.foldArrow:SetAtlas(FOLD_ARROW)
+    row.foldArrow:Hide()
+
     row.questMark = row:CreateTexture(nil, "OVERLAY")
     row.questMark:Hide()
 
@@ -283,7 +310,7 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
 end
 
 -- `onSelect` receives the entry of a clicked row and `onRightClick` the entry
--- of a right-clicked one. With `selectable`, every row reacts to the mouse, not
+-- and the row of a right-clicked one. With `selectable`, every row reacts to the mouse, not
 -- only those that open another entry.
 function Widgets.CreateScrollList(parent, options)
     local rowHeight = options.rowHeight or 30
@@ -328,7 +355,7 @@ function Widgets.CreateScrollList(parent, options)
                     if entry.spot then
                         ns.Services.Locations.SetWaypoint(entry.spot, entry.spot.label)
                     elseif list.onRightClick then
-                        list.onRightClick(entry)
+                        list.onRightClick(entry, self)
                     end
                 elseif list.onSelect then
                     list.onSelect(entry)

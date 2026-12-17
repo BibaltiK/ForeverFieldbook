@@ -107,7 +107,13 @@ function Chronicle.Group(event)
     return kindOf(event).group
 end
 
+-- Writings show a book or a scroll, as in the library.
 function Chronicle.Icon(event)
+    local entry = event.kind == "book" and ns.Services.Books.Get(event.target)
+    if entry then
+        return ns.Services.Books.Icon(entry)
+    end
+
     return kindOf(event).icon
 end
 

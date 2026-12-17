@@ -228,7 +228,7 @@ ns.RegisterModule({
     title = "Fishing",
     icon = Constants.icons.fishing,
     order = 80,
-    section = "Finds",
+    section = "Crafting",
     build = FishingBrowser.Build,
     refresh = function(view)
         view:Refresh()

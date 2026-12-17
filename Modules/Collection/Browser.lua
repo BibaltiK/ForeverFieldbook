@@ -350,7 +350,7 @@ ns.RegisterModule({
     id = "collection",
     title = "Collection",
     icon = Constants.icons.collection,
-    order = 100,
+    order = 65,
     section = "Finds",
     build = CollectionBrowser.Build,
     refresh = function(view)

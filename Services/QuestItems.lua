@@ -4,13 +4,20 @@ local _, ns = ...
 -- item class. Ordinary items are marked when a quest asks for them, and items
 -- that start a quest when the loot window says so. Compendium entry keys:
 -- u = quests that need the item as "questID:count,...", b = quest it starts,
--- w = 1 when the loot window flagged it without naming a quest.
+-- w = 1 when the loot window flagged it without naming a quest. Items a quest
+-- hands over on accepting, such as a letter to deliver, are kept in the quest
+-- record as p = "itemID:count,...".
 local QuestItems = ns.Services.QuestItems
 local Items = ns.Services.Items
 local LootCodec = ns.Services.LootCodec
 local Compat = ns.Compat
 
 local SCAN_DELAY = 1
+-- Seconds after accepting until the handed over items are in the bags.
+local HANDOVER_DELAY = 1
+
+-- The quest in the offer window and the bag counts from that moment.
+local offer
 
 local function isQuestClass(itemID)
     return Compat.ItemClass(itemID) == Enum.ItemClass.Questitem
@@ -176,6 +183,48 @@ function QuestItems.RequestScan()
     ns.Debounce("quest-items", SCAN_DELAY, scan)
 end
 
+-- The offer window counts the bags, so the items that come with accepting the
+-- quest can be told apart afterwards.
+function QuestItems.Offered()
+    offer = nil
+    local questID = GetQuestID()
+    if not ns.IsRecording("quests") or not questID or Compat.IsSecret(questID) or questID == 0 then
+        return
+    end
+
+    offer = { questID = questID, counts = Compat.BagCounts({}) }
+end
+
+local function recordHandover(questID, before)
+    local handed = {}
+    for itemID, count in pairs(Compat.BagCounts({})) do
+        local gained = count - (before[itemID] or 0)
+        if gained > 0 then
+            handed[itemID] = gained
+        end
+    end
+
+    if next(handed) and ns.Services.Quests.Learn(questID, { p = LootCodec.Encode(handed) }) then
+        ns.DataChanged()
+    end
+end
+
+function QuestItems.Accepted(questID)
+    local accepted = offer
+    offer = nil
+    if not accepted or accepted.questID ~= questID or not ns.IsRecording("quests") then
+        return
+    end
+
+    C_Timer.After(HANDOVER_DELAY, function()
+        recordHandover(questID, accepted.counts)
+    end)
+end
+
+ns.On("QUEST_DETAIL", QuestItems, QuestItems.Offered)
+ns.On("QUEST_ACCEPTED", QuestItems, function(_, questID)
+    QuestItems.Accepted(questID)
+end)
 ns.On("QUEST_PROGRESS", QuestItems, QuestItems.CaptureProgress)
 ns.On("QUEST_LOG_UPDATE", QuestItems, QuestItems.RequestScan)
 ns.OnDataCleared(QuestItems, QuestItems.RequestScan)

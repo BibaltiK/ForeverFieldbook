@@ -2,7 +2,9 @@ local _, ns = ...
 
 -- Recipes are recorded when the player opens a profession window or learns one.
 -- The client lists every recipe of the profession there, so each scope keeps
--- only learned ones and those whose recipe item is in its own compendium. The
+-- only learned ones, those whose recipe item is in its own compendium and those
+-- an open quest names as objective. All listed recipes also go to a catalog of
+-- the account, from which a quest takes its recipe later without the window. The
 -- reagents and the result come from the recipe schematic; the learned state is
 -- kept per character. Entry keys: n = name, p = profession, o = result item,
 -- r = reagents, s = when it was recorded, t = learned from a trainer.
@@ -26,6 +28,8 @@ local ITEM_SOURCES = {
 local trainerOpen = false
 -- Recipe items of the active scope by the name of their recipe; derived.
 local activeRecipeItems
+-- Recipes of the active scope by their name and the name of their result; derived.
+local recipesByName
 
 -- The profession of the window still names the previously opened one while the
 -- window opens, so it is looked up for each recipe.
@@ -128,6 +132,53 @@ local function store(scope, recipeID, read, now)
     return entry
 end
 
+-- Objectives of the quests not handed in yet, by their text.
+local function openObjectives()
+    local names = {}
+    for _, scope in ipairs(ns.recordScopes) do
+        for _, quest in pairs(scope.bundle.quests) do
+            if (quest.turnins or 0) == 0 then
+                for _, objective in ipairs(quest.o or EMPTY) do
+                    names[objective.text] = true
+                end
+            end
+        end
+    end
+
+    return names
+end
+
+-- Takes the catalog recipes that open quests name, by the recipe or the
+-- recorded name of its result, into every scope, so their objectives link them
+-- although they are neither learned nor have a recorded recipe item. Returns
+-- whether one was new.
+function Recipes.AdoptForQuests()
+    if not ns.IsRecording() or not ns.sharedDB then
+        return false
+    end
+
+    local objectives = openObjectives()
+    if next(objectives) == nil then
+        return false
+    end
+
+    local now = time()
+    local adopted = false
+    for recipeID, entry in pairs(ns.sharedDB.recipeCatalog) do
+        local result = entry and entry.o and ns.Services.Items.Get(entry.o)
+        if entry and (objectives[entry.n] or (result and objectives[result.n])) then
+            for _, scope in ipairs(ns.recordScopes) do
+                if not scope.recipes.recipes[recipeID] then
+                    store(scope, recipeID, entry, now)
+                    adopted = true
+                end
+            end
+        end
+    end
+
+    return adopted
+end
+
 function Recipes.Capture()
     if
         not ns.IsRecording()
@@ -155,6 +206,7 @@ function Recipes.Capture()
     for index, scope in ipairs(scopes) do
         found[index] = recipeItems(scope.items.items)
     end
+    local catalog = ns.sharedDB.recipeCatalog
     local now = time()
     local captured = 0
 
@@ -165,16 +217,24 @@ function Recipes.Capture()
             local learned = info.learned == true
             local name = not Compat.IsSecret(info.name) and info.name or ""
             local read
+            -- Each recipe is read for the catalog once, false without a result;
+            -- recorded ones are read on every visit.
+            if catalog[recipeID] == nil then
+                read = readRecipe(recipeID, info)
+                catalog[recipeID] = read or false
+            end
+            local stored = false
             for scopeIndex, scope in ipairs(scopes) do
                 -- A recorded recipe is refreshed even if only another character knows it.
                 if learned or scope.recipes.recipes[recipeID] or found[scopeIndex][name] then
                     read = read or readRecipe(recipeID, info)
                     if read then
                         store(scope, recipeID, read, now)
+                        stored = true
                     end
                 end
             end
-            if read then
+            if stored then
                 if learned then
                     known[recipeID] = true
                 end
@@ -183,7 +243,8 @@ function Recipes.Capture()
         end
     end
 
-    if captured > 0 then
+    local adopted = Recipes.AdoptForQuests()
+    if captured > 0 or adopted then
         ns.Debug(ns.L["Recipes"], ns.L["%d recipes"]:format(captured), Colors.item)
         ns.DataChanged()
     end
@@ -234,6 +295,48 @@ function Recipes.SourceText(recipe)
     return ns.L["Unknown source"]
 end
 
+-- A learned recipe wins over one only seen, then the lower id.
+local function better(recipeID, other, known)
+    if not other then
+        return true
+    end
+    if (known[recipeID] == true) ~= (known[other] == true) then
+        return known[recipeID] == true
+    end
+
+    return recipeID < other
+end
+
+local function buildRecipesByName()
+    local index = {}
+    local known = ns.characterDB.meta.recipesKnown
+    local function add(name, recipeID)
+        if name and better(recipeID, index[name], known) then
+            index[name] = recipeID
+        end
+    end
+
+    for recipeID, recipe in pairs(ns.recipesDB.recipes) do
+        add(recipe.n, recipeID)
+        add(recipe.o and ns.Services.Items.Name(recipe.o), recipeID)
+    end
+
+    return index
+end
+
+-- The recorded recipe named so or making an item named so, for texts such as
+-- quest objectives that name an item without its id.
+function Recipes.ForName(name)
+    if not ns.recipesDB or not name then
+        return nil
+    end
+    if not recipesByName then
+        recipesByName = buildRecipesByName()
+    end
+
+    return recipesByName[name]
+end
+
 function Recipes.Newest(limit)
     return ns.Util.CollectTop({}, ns.recipesDB and ns.recipesDB.recipes, limit, Recipes.AddedAt)
 end
@@ -269,6 +372,7 @@ end)
 
 ns.OnDataChanged(Recipes, function()
     activeRecipeItems = nil
+    recipesByName = nil
 end)
 
 ns.On("TRADE_SKILL_SHOW", Recipes, function()

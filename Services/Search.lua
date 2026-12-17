@@ -189,6 +189,11 @@ local function anyLoot(loot, test)
     return anyKey(ns.Services.LootCodec.Decode(loot), test)
 end
 
+-- The result and the reagents of a recipe.
+local function recipeItem(recipe, _, test)
+    return (recipe.o ~= nil and test(recipe.o)) or anyLoot(recipe.r, test)
+end
+
 local function anySpot(spots, test)
     for mapID in (spots or ""):gmatch("(%d+):%d+:%d+") do
         if test(tonumber(mapID)) then
@@ -296,9 +301,11 @@ Search.relations = {
         end,
     },
     recipes = {
-        item = function(recipe, _, test)
-            return (recipe.o ~= nil and test(recipe.o)) or anyLoot(recipe.r, test)
-        end,
+        item = recipeItem,
+    },
+    -- Crafts are listed with the recipe they were made from.
+    crafting = {
+        item = recipeItem,
     },
     books = {
         zone = function(entry, _, test)

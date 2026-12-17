@@ -18,106 +18,20 @@ local PADDING = 10
 local INNER_WIDTH = WIDTH - 2 * PADDING
 local ROW_HEIGHT = 34
 local MAX_ROWS = 6
-local LOCK_SIZE = 16
-local LOCKED_TEXTURE = "Interface\\Buttons\\LockButton-Locked-Up"
-local UNLOCKED_TEXTURE = "Interface\\Buttons\\LockButton-Unlocked-Up"
-
 local window
-local moving = false
 
--- Anchored at the top, so the window grows and shrinks downwards.
-local function applyPosition()
-    local position = ns.db.targetInfo
-    window:ClearAllPoints()
-    window:SetPoint("TOPLEFT", UIParent, position.relativePoint, position.x, position.y)
+local function settings()
+    return ns.db.targetInfo
 end
 
-local function startMoving()
-    if ns.db.targetInfo.locked then
-        return
+local function closeKeptOpen()
+    if ns.db.targetInfo.shown then
+        TargetInfo.ToggleShown()
     end
-
-    moving = true
-    window:StartMoving()
-end
-
--- Also runs when the window hides while it is moved, such as on a lost target.
-local function stopMoving()
-    if not moving then
-        return
-    end
-
-    moving = false
-    window:StopMovingOrSizing()
-    local position = ns.db.targetInfo
-    position.relativePoint, position.x, position.y = "BOTTOMLEFT", window:GetLeft(), window:GetTop()
-    applyPosition()
-end
-
-local function makeDraggable(frame)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", startMoving)
-    frame:SetScript("OnDragStop", stopMoving)
-    frame:SetScript("OnMouseUp", function(_, button)
-        if button == "RightButton" and ns.db.targetInfo.shown then
-            TargetInfo.ToggleShown()
-        end
-    end)
-end
-
-local function updateLock()
-    local texture = ns.db.targetInfo.locked and LOCKED_TEXTURE or UNLOCKED_TEXTURE
-    window.lock:SetNormalTexture(texture)
-    window.lock:SetPushedTexture(texture)
-end
-
-local function showLockTooltip(button)
-    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-    if ns.db.targetInfo.locked then
-        GameTooltip:SetText(L["Unlock position"])
-        GameTooltip:AddLine(L["Click to move the window again."], 1, 1, 1)
-    else
-        GameTooltip:SetText(L["Lock position"])
-        GameTooltip:AddLine(L["Click so the window can no longer be moved."], 1, 1, 1)
-    end
-    GameTooltip:Show()
-end
-
-local function hideTooltip()
-    GameTooltip:Hide()
-end
-
-local function toggleLock(button)
-    local position = ns.db.targetInfo
-    position.locked = not position.locked
-    stopMoving()
-    updateLock()
-    showLockTooltip(button)
-    TargetInfo.Refresh()
-end
-
-local function buildLock()
-    local lock = CreateFrame("Button", nil, window)
-    lock:SetSize(LOCK_SIZE, LOCK_SIZE)
-    lock:SetPoint("BOTTOMRIGHT", -6, 6)
-    lock:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-    lock:SetScript("OnClick", toggleLock)
-    lock:SetScript("OnEnter", showLockTooltip)
-    lock:SetScript("OnLeave", hideTooltip)
-    window.lock = lock
-    updateLock()
 end
 
 local function build()
-    window = Theme.CreatePanel(UIParent)
-    window:SetWidth(WIDTH)
-    window:SetFrameStrata("MEDIUM")
-    window:SetClampedToScreen(true)
-    window:SetMovable(true)
-    window:SetScript("OnHide", stopMoving)
-    makeDraggable(window)
-    applyPosition()
+    window = ns.Widgets.CreateFloatingWindow(WIDTH, settings, closeKeptOpen, TargetInfo.Refresh)
 
     window.name = Theme.CreateText(window, "GameFontNormal", "", "details")
     window.name:SetPoint("TOPLEFT", PADDING, -PADDING)
@@ -140,18 +54,15 @@ local function build()
         local row = ns.Widgets.CreateListRow(window, ROW_HEIGHT, nil, "details")
         row:SetPoint("TOPLEFT", window.facts.frame, "BOTTOMLEFT", -4, -4 - (index - 1) * ROW_HEIGHT)
         row:SetWidth(INNER_WIDTH + 8)
-        -- The rows cover most of the window and would swallow the drag.
-        makeDraggable(row)
+        window:MakeDraggable(row)
         row:Hide()
         window.rows[index] = row
     end
 
     window.hint = Theme.CreateMutedText(window, "", "details")
     window.hint:SetPoint("BOTTOMLEFT", PADDING, PADDING)
-    window.hint:SetWidth(INNER_WIDTH - LOCK_SIZE)
+    window.hint:SetWidth(INNER_WIDTH - window.lockSize)
     window.hint:SetJustifyH("LEFT")
-
-    buildLock()
 end
 
 -- The record of the target, or nil unless it is a known mob.

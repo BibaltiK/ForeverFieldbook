@@ -21,7 +21,7 @@ steigst du direkt an der Stelle ein, die dich interessiert.
 | --- | --- |
 | [1. Erste Schritte](getting-started.md) | Installation, Fenster öffnen, Datenmodus, erste Schritte. |
 | [2. Die Oberfläche](interface.md) | Übersicht, Navigation, Listen, Filter, Datumsfilter, Suchpräfixe, Kartenmarkierungen und Tooltips. |
-| [3. Tabs und ihre Einträge](tabs.md) | Alle Tabs im Detail: Notizen, Sammlung, Bestiarium, Gegenstände, Quests, Bibliothek, Rezepte, Angeln, Rohstoffe, Begegnungen, Ziele, Chronik und Suche. |
+| [3. Tabs und ihre Einträge](tabs.md) | Alle Tabs im Detail: Notizen, Sammlung, Bestiarium, Gegenstände, Quests, Bibliothek, Rezepte, Berufe, Angeln, Rohstoffe, Begegnungen, Ziele, Chronik und Suche. |
 | [4. Erfassung](recording.md) | Was aufgezeichnet wird, wie man sie pausiert, Schalter pro Kategorie und die Grenzen des Clients. |
 | [5. Optionen](options.md) | Die Blizzard-Einstellungsseiten: Anzeige, Erfassung, Karte, Daten, Sprache und Schriftgrößen. |
 | [6. Daten und Sicherungen](data.md) | Datensätze, Export, Import, Zusammenführen, Ersetzen, Ausdünnen und Zurücksetzen. |

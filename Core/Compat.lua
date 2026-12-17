@@ -556,6 +556,26 @@ function Compat.ProfessionSkill(profession)
     return findSkill(C_TradeSkillUI.GetProfessionSkillLineID(profession), GetProfessions())
 end
 
+local function addProfessions(out, ...)
+    for index = 1, select("#", ...) do
+        local profession = select(index, ...)
+        if profession then
+            local name, icon, skill, maximum = GetProfessionInfo(profession)
+            if readable(name) and not Compat.IsSecret(skill) and not Compat.IsSecret(maximum) then
+                out[#out + 1] = { name = name, icon = icon, skill = skill, max = maximum }
+            end
+        end
+    end
+
+    return out
+end
+
+-- The learned professions as { name, icon, skill, max }, in the order of the
+-- spellbook. Unreadable professions are left out.
+function Compat.Professions()
+    return addProfessions({}, GetProfessions())
+end
+
 -- One spell per gathering profession. All ranks share its name.
 local GATHERING_SPELLS = { herbalism = 2366, mining = 2575, skinning = 8613 }
 
@@ -681,6 +701,57 @@ function Compat.HookInsertLink(callback)
     elseif ChatEdit_InsertLink then
         hooksecurefunc("ChatEdit_InsertLink", relay)
     end
+end
+
+-- Items the player uses from the bags, as callback(bagID, slot). Retail bag
+-- buttons call C_Container.UseContainerItem; older clients the global one.
+function Compat.HookItemUse(callback)
+    if C_Container and C_Container.UseContainerItem then
+        hooksecurefunc(C_Container, "UseContainerItem", callback)
+    elseif UseContainerItem then
+        hooksecurefunc("UseContainerItem", callback)
+    end
+end
+
+-- The quest an item in the bags starts, or nil.
+function Compat.ContainerItemQuest(bagID, slot)
+    local info = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bagID, slot)
+    if not info or Compat.IsSecret(info) then
+        return nil
+    end
+
+    local questID = info.questID
+    if questID == nil or Compat.IsSecret(questID) or questID == 0 then
+        return nil
+    end
+
+    return questID
+end
+
+-- Adds the item counts of all bags to `out` as out[itemID] = count.
+function Compat.BagCounts(out)
+    for bagID = Enum.BagIndex.Backpack, Enum.BagIndex.ReagentBag do
+        for slot = 1, C_Container.GetContainerNumSlots(bagID) do
+            local info = C_Container.GetContainerItemInfo(bagID, slot)
+            local itemID = info and info.itemID
+            local count = info and info.stackCount
+            if itemID and count and not Compat.IsSecret(itemID) and not Compat.IsSecret(count) then
+                out[itemID] = (out[itemID] or 0) + count
+            end
+        end
+    end
+
+    return out
+end
+
+-- Name of the dungeon, raid or other instance the player is in, or nil outside.
+function Compat.InstanceName()
+    local name, instanceType = GetInstanceInfo()
+    if instanceType == nil or Compat.IsSecret(instanceType) or instanceType == "none" then
+        return nil
+    end
+
+    return readable(name)
 end
 
 function Compat.PetSpeciesID(petGUID)

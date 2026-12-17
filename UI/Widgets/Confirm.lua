@@ -32,6 +32,55 @@ function Widgets.Confirm(text, onAccept)
     StaticPopup_Show(DIALOG, text)
 end
 
+local PROMPT = "FOREVER_FIELDBOOK_PROMPT"
+local MAX_LETTERS = 40
+local pendingPrompt, promptDefault = nil, ""
+
+-- Hands the trimmed text to the waiting callback; an empty text changes nothing.
+local function acceptPrompt(dialog)
+    local callback = pendingPrompt
+    pendingPrompt = nil
+    local text = (dialog:GetEditBox():GetText() or ""):match("^%s*(.-)%s*$")
+    if callback and text ~= "" then
+        callback(text)
+    end
+end
+
+StaticPopupDialogs[PROMPT] = {
+    text = "%s",
+    button1 = ACCEPT,
+    button2 = CANCEL,
+    hasEditBox = true,
+    maxLetters = MAX_LETTERS,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+    OnShow = function(dialog)
+        local editBox = dialog:GetEditBox()
+        editBox:SetText(promptDefault)
+        editBox:HighlightText()
+    end,
+    OnAccept = acceptPrompt,
+    OnCancel = function()
+        pendingPrompt = nil
+    end,
+    EditBoxOnEnterPressed = function(editBox)
+        local dialog = editBox:GetParent()
+        acceptPrompt(dialog)
+        dialog:Hide()
+    end,
+    EditBoxOnEscapePressed = function(editBox)
+        editBox:GetParent():Hide()
+    end,
+}
+
+-- Asks for a short text, such as a name, starting with `default`.
+function Widgets.Prompt(text, default, onAccept)
+    pendingPrompt, promptDefault = onAccept, default or ""
+    StaticPopup_Show(PROMPT, text)
+end
+
 local choiceDialog
 
 local function buildChoiceDialog()

@@ -8,9 +8,10 @@ allen Tabs gleich ist: Navigation, Listen, Filter, Suchpräfixe und Kartenmarkie
 ## Fenster und Navigation
 
 Das Feldbuch öffnet sich auf der **Übersicht** und ist über `/ff`, das Addon-Symbol
-oder die Schaltfläche in den Optionen erreichbar. Die Tabs links sind nach Themen
-gruppiert: Übersicht, Sammlung, Bestiarium, Bibliothek, Notizen und Schriftstücke,
-Gegenstände, Quests, Rezepte, Angeln, Rohstoffe, Begegnungen, Chronik, Ziele und Suche.
+oder die Schaltfläche in den Optionen erreichbar. Die Tabs links beginnen mit
+Übersicht, Zielen und Suche, danach folgen vier Gruppen: **Welt** (Bestiarium, Quests,
+Begegnungen), **Funde** (Gegenstände, Sammlung), **Handwerk** (Rohstoffe, Angeln, Rezepte,
+Berufe) und **Aufzeichnungen** (Bibliothek, Notizen, Chronik).
 
 Eine grüne Zahl neben einem Tab zählt die Einträge, die seit dem letzten Öffnen in
 dieser Sitzung hinzugekommen sind. Ein Klick auf eine Kachel der Übersicht öffnet den

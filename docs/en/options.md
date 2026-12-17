@@ -60,7 +60,8 @@ the client; only the addon's own texts are translated.
 
 ### Buttons
 
-**Open Forever Fieldbook** opens the journal, **Font sizes** its own page.
+**Open Forever Fieldbook** opens the journal, **Font sizes** its own page; **Windows**
+and **Errands** are further pages below the Fieldbook in the settings.
 
 ## Font sizes
 
@@ -76,10 +77,39 @@ resets all groups.
 | Detail views | Name, description and facts of the selected entry. |
 | Books and notes | Pages of recorded writings and the text of your notes. |
 
+## Windows
+
+The **Windows** page sets the look of the small windows on the screen, separately for
+the errands and the abilities of the target. **Background opacity** sets how much the
+background covers what is behind it, from 0 to 100 percent (standard 94); **Show
+border** draws a line around the window. Open windows follow at once.
+
+## Errands
+
+The **Errands** page sets what the errands do by themselves and how their window
+behaves. Its look is set on the **Windows** page.
+
+- **Add errands of accepted quests** — accepting a quest adds what it needs, grouped
+  below the quest, without opening the window. Off by default.
+- **Only quests tracked in the quest log** — the errands of a quest show only while the
+  quest log tracks the quest, like the objective tracker. Off by default.
+- **Ask before removing an errand** — removing an errand, a quest or a group from the
+  right-click menu asks first; when off, it is removed at once.
+- **Fit a size of your own to the content** — the window fits its height to the
+  errands, up to a limit. Once you resize it at its lower right corner, it keeps fitting
+  but grows no larger than your size; when off, it keeps your size. On by default.
+  **Automatic size** forgets your size, so the content alone sets the height again.
+- **Hide in combat** — hides the window while you fight and shows it again afterwards.
+- **Not clickable in combat** — while you fight, clicks go through the window to the
+  world behind it.
+
+**Show errands** opens and closes the window, like `/ff errands`. The errands of a
+quest always leave the list when you turn the quest in or abandon it.
+
 ## Recording
 
-The **Recording** page lists the seven categories — bestiary, items, quests, fishing,
-resources, encounters and library — with a check box and an explanation for each.
+The **Recording** page lists the eight categories — bestiary, items, quests, fishing,
+resources, professions, encounters and library — with a check box and an explanation for each.
 Turning a category off stops new records only; what was recorded stays. See
 [Recording](recording.md#categories) for the details and consequences.
 

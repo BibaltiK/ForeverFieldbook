@@ -8,6 +8,7 @@ local Items = ns.Services.Items
 local Locations = ns.Services.Locations
 local LootCodec = ns.Services.LootCodec
 local Quests = ns.Services.Quests
+local Recipes = ns.Services.Recipes
 local LinkRows = ns.Widgets.LinkRows
 
 local QuestsDetail = {}
@@ -32,15 +33,24 @@ local function partnerRows(creatureID, objectName, itemID)
     return {}
 end
 
+-- An objective that names a recorded recipe or its result opens the recipe.
 local function objectiveRows(objectives)
     local rows = {}
+    local known = ns.characterDB.meta.recipesKnown
     for index, objective in ipairs(objectives or {}) do
-        rows[index] = {
-            key = "objective:" .. index,
-            text = objective.text,
-            icon = Constants.icons.quest,
-            value = (objective.count or 0) > 1 and "x" .. objective.count or nil,
-        }
+        local value = (objective.count or 0) > 1 and "x" .. objective.count or nil
+        local recipeID = Recipes.ForName(objective.text)
+        local row
+        if recipeID then
+            row = LinkRows.Recipe(recipeID, value)
+            row.text = objective.text
+            row.note = known[recipeID] and L["Your recipe; a click opens it."] or L["Recipe seen; a click opens it."]
+            row.noteColor = known[recipeID] and Theme.colors.accent or Theme.colors.muted
+        else
+            row = { text = objective.text, icon = Constants.icons.quest, value = value }
+        end
+        row.key = "objective:" .. index
+        rows[index] = row
     end
 
     return rows
@@ -113,9 +123,12 @@ function QuestsDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
+    local errandButton = ns.Widgets.CreateQuestErrandButton(panel)
+    errandButton:SetPoint("TOPRIGHT", -12, -12)
+
     local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
     name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    name:SetPoint("RIGHT", errandButton, "LEFT", -8, 0)
     name:SetJustifyH("LEFT")
 
     local facts = ns.Widgets.CreateFactList(panel, 100)
@@ -141,6 +154,7 @@ function QuestsDetail.Build(parent)
             links:SetData({})
             links.scroll:Hide()
             buttons:SetRecord(nil)
+            errandButton:SetQuest(nil)
             return
         end
 
@@ -151,6 +165,7 @@ function QuestsDetail.Build(parent)
 
         local spots = questSpots(quest)
         buttons:SetRecord(questID, title, spots)
+        errandButton:SetQuest(questID)
 
         local groups = {}
         local function add(key, label, rows)
@@ -161,6 +176,7 @@ function QuestsDetail.Build(parent)
         add("starter", L["Started by"], partnerRows(quest.g, quest.gn, quest.i))
         add("ender", L["Handed in to"], partnerRows(quest.e, quest.en))
         add("objectives", L["Objectives"], objectiveRows(quest.o))
+        add("handed", L["Items handed over"], rewardRows(quest.p))
         add("needed", L["Needed items"], neededRows(questID))
         add("rewards", L["Rewards"], rewardRows(quest.items))
         LinkRows.AddGroup(groups, "locations", L["Locations: %d"], LinkRows.Locations(spots))
@@ -179,6 +195,7 @@ function QuestsDetail.Build(parent)
     object.facts = facts
     object.links = links
     object.buttons = buttons
+    object.errandButton = errandButton
     object:SetQuest(nil)
 
     return object

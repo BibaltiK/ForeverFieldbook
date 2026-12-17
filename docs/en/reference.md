@@ -22,12 +22,14 @@ keyboard shortcuts, troubleshooting and development notes.
 | `/ff items` | Open the items tab (`/ff compendium` also works). |
 | `/ff quests` | Open the quests tab. |
 | `/ff recipes` | Open the recipes tab. |
+| `/ff crafting` | Open the professions tab (`/ff professions` also works). |
 | `/ff fishing` | Open the fishing tab. |
 | `/ff resources` | Open the resources tab (`/ff gathering` also works). |
 | `/ff encounters` | Open the encounters tab. |
 | `/ff chronicle` | Open the chronicle. |
 | `/ff note <text>` | Write a note at your current position; without text, open a new note. |
 | `/ff target` | Keep the abilities window open without a target, or close it again. |
+| `/ff errands` | Open or close the errands. |
 | `/ff pause` | Pause or resume all recording. |
 | `/ff settings` | Open the options. |
 | `/ff debug` | Toggle debug mode (developers). |
@@ -48,7 +50,7 @@ The Fieldbook can also be opened from the addon compartment.
 
 ## Troubleshooting
 
-- **Nothing is being recorded.** Check **Pause recording** and the seven switches on
+- **Nothing is being recorded.** Check **Pause recording** and the eight switches on
   the [Recording](recording.md#categories) page. A login reminder appears while
   recording is paused.
 - **Kills are missing.** A corpse counts once per session, and kills whose GUIDs the
@@ -110,10 +112,11 @@ Core/      Bootstrap, Localization, Util, Compat, Events, Database
 Shared/    Constants, Cache, Grouping, Codec
 Services/  Search, Notes, Collection, Bestiary, NpcServices, Books, Items, Loot,
            Locations, Quests, Chronicle, DataSets, Backup, …
-Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Recipes/, Quests/,
-           Fishing/, Gathering/, Encounters/, Chronicle/, Dashboard, Search, Toolbar
+Modules/   Notes/, Collection/, Bestiary/, Books/, Compendium/, Recipes/, Crafting/,
+           Quests/, Fishing/, Gathering/, Encounters/, Chronicle/, Dashboard, Search,
+           Toolbar
 UI/        Theme, Book, MapPins, MapCrops, Portraits, Widgets/
-Options/   Settings panel, font sizes, data, debug
+Options/   Settings panel, font sizes, windows, errands, data, debug
 Locales/   enUS (patterns only), deDE
 tests/     Runner, mock, specs
 ```

@@ -22,6 +22,36 @@ function LinkRows.Creature(creatureID, value)
     }
 end
 
+-- Creatures that drop the item, highest drop chance first, with the chance as
+-- value and bar. Creatures without recorded kills have no known chance and come
+-- last.
+function LinkRows.Drops(itemID)
+    local rows = {}
+    local sources = Services.Items.Sources(itemID)
+    local isQuestItem = Services.QuestItems.Kind(itemID) == "item"
+    for index = 1, #sources do
+        local creatureID = sources[index]
+        local mob = Services.Bestiary.Get("mob", creatureID)
+        local kills = mob and mob.kills or 0
+        local drops = mob and Services.LootCodec.Decode(mob.loot)[itemID] or 0
+        local row = LinkRows.Creature(creatureID)
+        row.key = "drop:" .. creatureID
+        row.target = creatureID
+        row.chance = ns.Widgets.SetDropChance(row, drops, kills, isQuestItem) or -1
+        rows[index] = row
+    end
+
+    table.sort(rows, function(left, right)
+        if left.chance ~= right.chance then
+            return left.chance > right.chance
+        end
+
+        return left.text < right.text
+    end)
+
+    return rows
+end
+
 function LinkRows.Item(itemID, value)
     local item = Services.Items.Get(itemID)
     return {
@@ -51,6 +81,20 @@ function LinkRows.Recipe(recipeID, value)
     }
 end
 
+-- A recipe in the professions tab, where its crafts are counted.
+function LinkRows.Crafting(recipeID, value)
+    local recipe = ns.recipesDB.recipes[recipeID]
+    return {
+        key = "crafting:" .. recipeID,
+        moduleID = "crafting",
+        target = recipeID,
+        itemID = recipe and recipe.o,
+        text = Services.Crafting.Name(recipeID),
+        icon = recipe and ns.Compat.ItemIcon(recipe.o) or Constants.icons.crafting,
+        value = value,
+    }
+end
+
 function LinkRows.Quest(questID, value)
     return {
         key = "quest:" .. questID,
@@ -76,12 +120,13 @@ function LinkRows.Note(noteID, value)
 end
 
 function LinkRows.Book(bookKey, value)
+    local entry = Services.Books.Get(bookKey)
     return {
         key = "book:" .. bookKey,
         moduleID = "books",
         target = bookKey,
-        text = Services.Books.Title(Services.Books.Get(bookKey)),
-        icon = Constants.icons.books,
+        text = Services.Books.Title(entry),
+        icon = Services.Books.Icon(entry),
         value = value,
     }
 end

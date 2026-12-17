@@ -34,6 +34,11 @@ local CATEGORIES = {
         description = "Herbs, ores and other resources you gather, and where.",
     },
     {
+        id = "crafting",
+        label = "Professions",
+        description = "What you craft, how often and how many items it made.",
+    },
+    {
         id = "encounters",
         label = "Encounters",
         description = "Players you group, trade, whisper, duel, emote or exchange buffs with. Turn off to keep no record of other players.",
