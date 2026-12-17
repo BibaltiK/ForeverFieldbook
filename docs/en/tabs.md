@@ -136,10 +136,12 @@ combat, so there are several sources:
 - after your death, the death recap adds the spells that hit you.
 
 An effect that does no damage and ends before the fight does is therefore only part
-of the cast count. Control effects on you (stun, fear, silence, ...) are read when
-they start, but the client documents them as hidden. They count for their caster or,
-if that is unknown, for the only enemy with a nameplate that is fighting. Attackers that share their name with another
-creature of the same fight are skipped.
+of the cast count. Control effects on you (stun, fear, disarm, ...) almost always keep
+their spell and kind secret. The fieldbook still notices that one started and marks
+the mob with **Uses crowd control**: the effect counts for its caster or, if that is unknown,
+for the only enemy with a nameplate that is fighting. Once the spell itself is known
+from another source, its text or the client names the kind, such as stun or fear.
+Attackers that share their name with another creature of the same fight are skipped.
 
 A mob is marked as fleeing once its emote ("... attempts to run away in fear!")
 appears in a fight. Effects are read from the spell text. Only the emote and spell

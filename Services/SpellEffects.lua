@@ -26,6 +26,8 @@ SpellEffects.groups = {
             { id = "knockback", label = "Knockback" },
             { id = "disarm", label = "Disarm" },
             { id = "silence", label = "Silence" },
+            -- Crowd control whose kind the client did not tell.
+            { id = "control", label = "Crowd control" },
         },
     },
     {
@@ -55,6 +57,24 @@ SpellEffects.groups = {
 }
 
 local DISPEL_TYPES = { magic = true, curse = true, disease = true, poison = true }
+
+-- The control effects of a known kind.
+local KNOWN_CONTROLS = {}
+for _, effect in ipairs(SpellEffects.groups[1].effects) do
+    if effect.id ~= "control" then
+        KNOWN_CONTROLS[effect.id] = true
+    end
+end
+
+local function hasKnownControl(effects)
+    for id in pairs(KNOWN_CONTROLS) do
+        if effects[id] then
+            return true
+        end
+    end
+
+    return false
+end
 
 -- Patterns of the effects by id, from the locale files. Matched against the
 -- normalized text: lowercase and without umlauts.
@@ -110,7 +130,8 @@ local function effectsOf(spellID)
     return NONE
 end
 
--- Adds the effects of a recorded ability to the set `out` and returns it.
+-- Adds the effects of a recorded ability to the set `out` and returns it. Crowd
+-- control of an unknown kind only stays while the set names no known kind.
 function SpellEffects.Collect(out, spellID, ability)
     for id in pairs(effectsOf(spellID)) do
         out[id] = true
@@ -120,6 +141,12 @@ function SpellEffects.Collect(out, spellID, ability)
     end
     if ability.control then
         out[ability.control] = true
+    end
+
+    if hasKnownControl(out) then
+        out.control = nil
+    elseif Compat.IsSpellCrowdControl(spellID) then
+        out.control = true
     end
 
     return out

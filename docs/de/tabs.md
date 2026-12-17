@@ -146,10 +146,12 @@ Kreaturen während des Kampfes. Daher gibt es mehrere Quellen:
 - nach deinem Tod ergänzt die Todeszusammenfassung die Zauber, die dich trafen.
 
 Ein Effekt, der keinen Schaden verursacht und vor dem Kampfende endet, zählt daher nur
-in der Zauberanzahl. Kontrolleffekte auf dich (Betäubung, Furcht, Stille, ...) werden
-beim Beginn gelesen, sind aber laut Client Dokumentation verborgen. Sie zählen für
-ihren Verursacher oder, falls unbekannt, für den einzigen Gegner mit Namensplakette,
-der kämpft. Angreifer, die in
+in der Zauberanzahl. Bei Kontrolleffekten auf dich (Betäubung, Furcht, Entwaffnen, ...)
+hält der Client Zauber und Art fast immer geheim. Das Feldbuch merkt aber, dass einer
+begonnen hat, und kennzeichnet den Gegner mit **Wirkt Kontrolleffekte**: Der Effekt zählt für
+seinen Verursacher oder, falls unbekannt, für den einzigen Gegner mit Namensplakette,
+der kämpft. Ist der Zauber selbst aus einer anderen Quelle bekannt, nennen sein Text
+oder der Client die Art, etwa Betäubung oder Furcht. Angreifer, die in
 demselben Kampf denselben Namen wie eine andere Kreatur tragen, werden übersprungen.
 
 Eine Kreatur gilt als fliehend, sobald ihr Emote („... versucht zu fliehen!") in einem

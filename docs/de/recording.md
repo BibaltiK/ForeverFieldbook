@@ -71,8 +71,8 @@ Das Addon beachtet moderne geheime und eingeschränkte Werte:
   sein muss. Effekte ohne Schaden, die früh enden, zählen nur als Zauber.
 - Geheime Einheits-GUIDs werden nicht in Vergleichen verwendet. Einheiten und
   Gegenstände laufen über `Core/Compat.lua`, das geheime Werte absichert.
-- Kontrolleffekte auf dich werden beim Beginn gelesen, sind aber laut Client
-  Dokumentation verborgen.
+- Bei Kontrolleffekten auf dich hält der Client Zauber und Art fast immer geheim;
+  erfasst wird dann nur, dass der Gegner Kontrolleffekte wirkt.
 - Auren und Chat, die der Client verbirgt, etwa im Kampf in Instanzen, fehlen.
 - In Dungeons gibt es keine Kartenkoordinaten, daher werden dort keine Orte als
   Markierungen gespeichert.

@@ -3547,7 +3547,55 @@ helpers.test("The death recap and loss of control name abilities", function()
     mock.lossOfControl = { spellID = 604, locType = "FEAR" }
     mock.Fire("LOSS_OF_CONTROL_ADDED", "player", 1)
     mock.lossOfControl = nil
-    helpers.assertEqual(mob.abilities[604], nil, "secret data is skipped")
+    helpers.assertEqual(mob.abilities[604], nil, "secret data names no spell")
+    helpers.assertTrue(mob.controls, "but the only fighter uses crowd control")
+    _G.issecretvalue, _G.UnitExists = isSecret, unitExists
+    mock.inCombat = false
+    mock.RunTimers()
+end)
+
+helpers.test("Crowd control is recognized while its spell is secret", function()
+    local mob = ns.bestiaryDB.mobs[1234]
+    mob.abilities, mob.controls = nil, nil
+    local isSecret, unitExists = _G.issecretvalue, _G.UnitExists
+    _G.issecretvalue = function(value)
+        return value == "secret"
+    end
+    _G.UnitExists = function(unit)
+        return unit == "nameplate1"
+    end
+    mock.inCombat = true
+    local function landed(instanceID)
+        mock.Fire("UNIT_AURA", "player", {
+            isFullUpdate = false,
+            addedAuras = { { spellId = "secret", isHarmful = "secret", auraInstanceID = instanceID } },
+        })
+    end
+
+    landed(31)
+    helpers.assertEqual(mob.controls, nil, "a debuff without crowd control")
+    mock.controlAuras[31] = true
+    landed("secret")
+    helpers.assertEqual(mob.controls, nil, "a secret instance id")
+    landed(31)
+    helpers.assertTrue(mob.controls, "crowd control of the only fighter")
+
+    local facts = ns.Modules.BestiaryAbilities.Facts(mob)
+    helpers.assertEqual(facts[1][2], "Kontrolleffekt")
+    helpers.assertEqual(ns.Modules.BestiaryAbilities.AbilityRows(mob)[1].key, "controls")
+
+    -- A known kind of a recorded spell replaces the unknown one.
+    mob.abilities = { [605] = { debuff = true, control = "stun" } }
+    helpers.assertEqual(ns.Modules.BestiaryAbilities.Facts(mob)[1][2], "Betäubung")
+
+    -- The client flag marks spells whose text names no effect.
+    mob.abilities, mob.controls = { [606] = { cast = true } }, nil
+    mock.controlSpells[606] = true
+    local row = ns.Modules.BestiaryAbilities.AbilityRows(mob)[1]
+    helpers.assertEqual(row.value, "Kontrolleffekt")
+
+    mock.controlAuras, mock.controlSpells = {}, {}
+    mob.abilities, mob.controls = nil, nil
     _G.issecretvalue, _G.UnitExists = isSecret, unitExists
     mock.inCombat = false
     mock.RunTimers()
@@ -4757,7 +4805,7 @@ helpers.test("The professions tab lists crafts, known recipes and the reagents t
 
     local reagent = mock.FindRowByKey(frame, "material:777")
     helpers.assertTrue(reagent ~= nil, "reagent of the calculator")
-    helpers.assertEqual(reagent.entry.value, "2 / 2", "needed and owned")
+    helpers.assertEqual(reagent.entry.value, "2 / 2", "owned of needed")
     helpers.assertTrue(mock.FindRowByKey(frame, "price:cost") ~= nil, "cost and profit")
     helpers.assertTrue(mock.FindRowByKey(frame, "character:" .. ns.Compat.PlayerFullName()) ~= nil, "per character")
 

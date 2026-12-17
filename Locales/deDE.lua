@@ -323,6 +323,11 @@ ns.Locales.deDE = {
     ["Silence"] = "Stille",
     ["Slow"] = "Verlangsamung",
     ["Stun"] = "Betäubung",
+    ["Crowd control"] = "Kontrolleffekt",
+    ["Uses crowd control"] = "Wirkt Kontrolleffekte",
+    ["spell hidden by the client"] = "Zauber vom Client verborgen",
+    ["Crowd control aura"] = "Kontrolleffekt-Aura",
+    ["instance id hidden by the client"] = "Instanz-ID vom Client verborgen",
     ["%d times"] = "%d-mal",
 
     -- Library

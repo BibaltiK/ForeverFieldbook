@@ -6,7 +6,9 @@ local _, ns = ...
 --   * auras: read from the units as soon as the client allows it again
 --   * the damage meter of the client: read after the fight
 --   * the death recap: read after the player died
---   * loss of control of the player: only if the client allows reading it
+--   * loss of control of the player: the spell only if the client allows it,
+--     otherwise just that the creature uses crowd control
+--   * crowd control debuffs on the player, recognized while their spell is secret
 --   * the emote of a creature that starts to flee
 local Abilities = ns.Services.Abilities
 local Bestiary = ns.Services.Bestiary
@@ -32,10 +34,79 @@ local function creatureOf(guid)
     return guid and guid:find("^Creature%-") and Compat.CreatureIDFromGUID(guid) or nil
 end
 
+local MAX_NAMEPLATES = 40
+
+-- The creature id of a unit that the player can attack while it fights, or nil.
+local function fightingCreature(unit)
+    local guid = Compat.UnitIdentity(unit)
+    if not guid or not Compat.IsAttackable(unit) or not Compat.InCombat(unit) then
+        return nil
+    end
+
+    return creatureOf(guid)
+end
+
+-- The creature id of the only enemy that fights nearby. With several of them,
+-- or with nameplates turned off, the source of an effect stays unknown.
+local function onlyFighter()
+    local found
+    for index = 1, MAX_NAMEPLATES do
+        local creatureID = fightingCreature("nameplate" .. index)
+        if creatureID then
+            if found then
+                return nil
+            end
+            found = creatureID
+        end
+    end
+
+    return found
+end
+
+-- The creature that caused an effect on the player: its caster, or else the only
+-- enemy that fights.
+local function controllerOf(casterGUID)
+    if casterGUID then
+        return creatureOf(casterGUID)
+    end
+
+    return onlyFighter()
+end
+
+-- Reported once per session in debug mode, as it would repeat for every aura.
+local hiddenInstanceReported = false
+
+-- A debuff on the player whose spell is secret still tells whether it is crowd
+-- control.
+local function recordHiddenControl(aura)
+    local isControl = Compat.IsCrowdControlAura("player", aura)
+    if isControl == nil then
+        if not hiddenInstanceReported then
+            hiddenInstanceReported = true
+            ns.Debug(ns.L["Crowd control aura"], ns.L["instance id hidden by the client"])
+        end
+        return
+    end
+    if not isControl then
+        return
+    end
+
+    local creatureID = controllerOf(Compat.AuraCaster("player", aura))
+    ns.Debug(ns.L["Crowd control aura"], creatureID and tostring(creatureID) or "?")
+    if creatureID then
+        Bestiary.SetControls(creatureID)
+    end
+end
+
 -- Debuffs count on players and buffs on creatures, both by their caster.
 local function recordAura(unit, aura)
     local spellID, harmful, dispelName = Compat.AuraSpell(aura)
-    if not spellID or harmful ~= Compat.Boolean(UnitIsPlayer(unit)) then
+    if not spellID then
+        if unit == "player" then
+            recordHiddenControl(aura)
+        end
+        return
+    elseif harmful ~= Compat.Boolean(UnitIsPlayer(unit)) then
         return
     end
 
@@ -79,16 +150,6 @@ ns.On("ADDON_RESTRICTION_STATE_CHANGED", Abilities, function()
     end
     scanAuras("target", "HELPFUL")
 end)
-
--- The creature id of a unit that the player can attack while it fights, or nil.
-local function fightingCreature(unit)
-    local guid = Compat.UnitIdentity(unit)
-    if not guid or not Compat.IsAttackable(unit) or not Compat.InCombat(unit) then
-        return nil
-    end
-
-    return creatureOf(guid)
-end
 
 -- A finished cast also reports its success, so only a success without a cast
 -- before it is an instant ability.
@@ -218,25 +279,6 @@ end)
 
 ns.On("PLAYER_REGEN_ENABLED", Abilities, scheduleMeter)
 
-local MAX_NAMEPLATES = 40
-
--- The creature id of the only enemy that fights nearby. With several of them,
--- or with nameplates turned off, the source of an effect stays unknown.
-local function onlyFighter()
-    local found
-    for index = 1, MAX_NAMEPLATES do
-        local creatureID = fightingCreature("nameplate" .. index)
-        if creatureID then
-            if found then
-                return nil
-            end
-            found = creatureID
-        end
-    end
-
-    return found
-end
-
 ns.On("LOSS_OF_CONTROL_ADDED", Abilities, function(_, unit, index)
     if Compat.IsSecret(unit) or Compat.IsSecret(index) or unit ~= "player" then
         return
@@ -244,18 +286,17 @@ ns.On("LOSS_OF_CONTROL_ADDED", Abilities, function(_, unit, index)
 
     local spellID, controlType, data = Compat.LossOfControl(index)
     if not spellID then
+        -- Spell and kind are secret, the event itself still counts.
         ns.Debug(ns.L["Loss of control"], ns.L["hidden by the client"])
+        local creatureID = onlyFighter()
+        if creatureID then
+            Bestiary.SetControls(creatureID)
+        end
         return
     end
     ns.Debug(ns.L["Loss of control"], ("%s (%s)"):format(Compat.SpellInfo(spellID) or spellID, controlType or "?"))
 
-    local caster = Compat.AuraCaster("player", data)
-    local creatureID
-    if caster then
-        creatureID = creatureOf(caster)
-    else
-        creatureID = onlyFighter()
-    end
+    local creatureID = controllerOf(Compat.AuraCaster("player", data))
     if creatureID then
         local effect = SpellEffects.ControlEffect(controlType)
         -- An interrupted spell leaves no debuff.

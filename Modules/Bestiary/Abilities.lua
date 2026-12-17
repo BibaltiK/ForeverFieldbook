@@ -50,7 +50,7 @@ end
 
 -- { title, effects } for every group of effects the creature can cause.
 function BestiaryAbilities.Facts(entry)
-    local effects = {}
+    local effects = { control = entry.controls }
     for spellID, ability in pairs(entry.abilities or {}) do
         SpellEffects.Collect(effects, spellID, ability)
     end
@@ -66,7 +66,7 @@ function BestiaryAbilities.Facts(entry)
     return facts
 end
 
--- Fleeing first, then one row per known spell, those with a special effect before
+-- Fleeing and crowd control of a secret spell first, then one row per known spell, those with a special effect before
 -- the others.
 function BestiaryAbilities.AbilityRows(entry)
     local rows = {}
@@ -88,6 +88,14 @@ function BestiaryAbilities.AbilityRows(entry)
         return left.key < right.key
     end)
 
+    if entry.controls then
+        table.insert(rows, 1, {
+            key = "controls",
+            text = L["Uses crowd control"],
+            icon = "Interface\\Icons\\Spell_Frost_Stun",
+            value = L["spell hidden by the client"],
+        })
+    end
     if entry.flees then
         table.insert(rows, 1, {
             key = "flees",

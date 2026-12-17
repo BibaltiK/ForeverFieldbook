@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Professions: the reagents of the calculator show the amount in your bags first and
+  the amount needed second ("0 / 1"), like the professions window and the errands;
+  before, "1 / 0" read as one of none.
+- Bestiary: crowd control on you is noticed even while the client keeps its spell
+  secret. A loss of control or a crowd control debuff marks its caster, or the only
+  fighting enemy, with **Uses crowd control** (row, chat notice and the "Crowd
+  control" fact of the target window). Known spells that the client flags as crowd
+  control show it too when their text names no kind. In debug mode a notice tells
+  once per session whether the client hides the aura instance ids. Guides and tests
+  updated.
+
 ## v1.60.1-0.6.2
 
 - New defaults for fresh settings: accepted quests add their errands and only quests

@@ -1094,6 +1094,8 @@ function mock.Install()
     mock.spellTexts = {}
     mock.requestedSpells = {}
     mock.auras = {}
+    mock.controlAuras = {}
+    mock.controlSpells = {}
     mock.auraCasters = {}
     mock.meter = {}
     _G.UnitAffectingCombat = function()
@@ -1105,6 +1107,9 @@ function mock.Install()
         end,
         GetAuraCasterGUID = function(_, instanceID)
             return mock.auraCasters[instanceID]
+        end,
+        IsAuraFilteredOutByInstanceID = function(_, instanceID, filter)
+            return not (filter == "HARMFUL|CROWD_CONTROL" and mock.controlAuras[instanceID])
         end,
     }
     mock.recap = {}
@@ -1136,6 +1141,9 @@ function mock.Install()
     _G.C_Spell = {
         GetSpellDescription = function(spellID)
             return mock.spellTexts[spellID] or ""
+        end,
+        IsSpellCrowdControl = function(spellID)
+            return mock.controlSpells[spellID] == true
         end,
         RequestLoadSpellData = function(spellID)
             mock.requestedSpells[spellID] = (mock.requestedSpells[spellID] or 0) + 1

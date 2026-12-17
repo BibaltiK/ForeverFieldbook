@@ -69,8 +69,8 @@ The addon respects modern secret and restricted values:
   enabled. Effects that do no damage and end early are only counted as casts.
 - Secret unit GUIDs are not used in comparisons. Unit identity and item reads go
   through `Core/Compat.lua`, which guards secret values.
-- Control effects on you are read when they start, but the client documents them as
-  hidden.
+- Control effects on you almost always keep their spell and kind secret; then only
+  the fact that the mob uses crowd control is recorded.
 - Auras and chat that the client hides, for example during combat in instances, are
   missing.
 - Dungeons have no map coordinates, so places there are not stored as pins.

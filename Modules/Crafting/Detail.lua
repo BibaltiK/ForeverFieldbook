@@ -73,7 +73,8 @@ local function reagentRows(recipe, times)
     local rows = {}
     for _, reagent in ipairs(reagents) do
         local owned = Compat.ItemCount(reagent.itemID)
-        local row = itemRow("material", reagent.itemID, ("%d / %d"):format(reagent.count, owned))
+        -- Like the professions window: the amount in the bags of the amount needed.
+        local row = itemRow("material", reagent.itemID, ("%d / %d"):format(owned, reagent.count))
         row.valueColor = owned < reagent.count and MISSING_COLOR or Theme.colors.positive
         rows[#rows + 1] = row
         addSources(rows, reagent.itemID)

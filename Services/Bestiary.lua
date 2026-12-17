@@ -396,6 +396,26 @@ function Bestiary.SetFlees(creatureID)
     end
 end
 
+-- Remembers that a known mob put the player under crowd control whose spell and
+-- kind the client kept secret.
+function Bestiary.SetControls(creatureID)
+    if not ns.IsRecording("bestiary") then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local mob = scope.bestiary.mobs[creatureID]
+        if mob and not mob.controls then
+            mob.controls = true
+            if scope.character then
+                local creature = mob.name or ns.L["Unknown creature #%d"]:format(creatureID)
+                ns.Announce(ns.L["New ability"], creature .. ": " .. ns.L["Uses crowd control"], ns.ChatColors.kill)
+            end
+            notifyChanged()
+        end
+    end
+end
+
 -- Counts a cast of a known mob. `kind` is "cast", "channel" or "instant".
 function Bestiary.CountCast(creatureID, kind)
     if not ns.IsRecording("bestiary") then

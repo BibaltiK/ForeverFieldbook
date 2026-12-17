@@ -292,6 +292,24 @@ function Compat.AuraSpell(aura)
     return spellID, harmful, readable(aura.dispelName)
 end
 
+local CROWD_CONTROL_FILTER = "HARMFUL|CROWD_CONTROL"
+
+-- True for a debuff with a crowd control effect, false for other auras, nil when
+-- the client hides the instance id. Works while the spell id is secret.
+function Compat.IsCrowdControlAura(unit, aura)
+    local instanceID = not Compat.IsSecret(aura) and readable(aura.auraInstanceID)
+    if not instanceID then
+        return nil
+    end
+
+    local filtered = Compat.Boolean(C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, instanceID, CROWD_CONTROL_FILTER))
+    if filtered == nil then
+        return nil
+    end
+
+    return not filtered
+end
+
 -- The GUID of the unit that cast an aura. It is known even when the caster died.
 function Compat.AuraCaster(unit, aura)
     local source = readable(aura.sourceUnit)
@@ -345,7 +363,8 @@ function Compat.MeterSpell(spell)
 end
 
 -- Returns spell id, type and the data of a loss of control of the player. The
--- client documents them as always secret, so this can be nil every time.
+-- client documents them as always secret outside of PvP spectating, so this is
+-- nil almost every time.
 function Compat.LossOfControl(index)
     local data = readable(C_LossOfControl.GetActiveLossOfControlData(index))
     local spellID = data and readable(data.spellID)
@@ -412,6 +431,11 @@ function Compat.SpellInfo(spellID)
     end
 
     return readable(info.name), readable(info.iconID)
+end
+
+-- Whether the client counts the spell as crowd control, such as a stun or fear.
+function Compat.IsSpellCrowdControl(spellID)
+    return Compat.Boolean(C_Spell.IsSpellCrowdControl(spellID)) == true
 end
 
 -- Returns nil while the text is not loaded and for spells without a text.
