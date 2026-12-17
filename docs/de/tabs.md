@@ -202,7 +202,9 @@ Taschenknopf oben rechts nimmt auf, was die Quest braucht: ihre benötigten Gege
 bei einem Ziel mit Rezept das Ergebnis eines gelernten Rezepts oder, solange du es nicht
 kennst, das Rezept zum Lernen. Einen Gegenstand, den du noch nie gesehen hast, nimmt er
 mit seinem Namen auf, weil Quests keine Gegenstands-ID nennen; sobald er im
-Gegenstände-Tab liegt, wird daraus eine normale Besorgung mit Bestand und Quellen. Die
+Gegenstände-Tab liegt oder ein Rezept dieses Namens erfasst ist, wird daraus eine normale
+Besorgung mit Bestand und Quellen: hergestellt, sobald du das Rezept kennst, sonst erst
+gelernt. Die
 Besorgungen einer Quest stehen gruppiert unter ihrem Namen, der zeigt, wie viele davon
 erledigt sind, und die Quest öffnet; ihr Rechtsklickmenü blendet alle aus oder entfernt
 sie. Steht die Quest schon auf der Liste, fragt das Feldbuch vor dem erneuten Hinzufügen
@@ -349,8 +351,9 @@ starten ausgeklappt. Der große Knopf im Titel minimiert das Fenster
 wie die Zielverfolgung auf seinen Titel; so bleibt es, bis du den Knopf erneut klickst. Ein Klick auf einen anderen Eintrag öffnet ihn, eine Kreatur im Bestiarium. Die Besorgungen aktualisieren sich, wenn sich deine Taschen ändern.
 
 Wie die Zielverfolgung hat das Fenster zwei Abschnitte, **Quests** und **Eigene
-Besorgungen** mit deinen Gruppen und den Besorgungen ohne Gruppe; ein Klick auf eine
-Abschnittsüberschrift klappt sie ein, und sie bleibt auch nach einem Reload eingeklappt.
+Besorgungen** mit deinen Gruppen und den Besorgungen ohne Gruppe. Fährst du mit der Maus
+über eine Quest, zeigt der Tooltip ihre Zusammenfassung aus dem Questlog und ihre Ziele
+mit Fortschritt. Ein Klick auf eine Abschnittsüberschrift klappt sie ein, und sie bleibt auch nach einem Reload eingeklappt.
 Eine eingeklappte Quest oder Gruppe nennt in ihrer Zeile, wie viele Besorgungen darunter
 stecken („2 eingeklappt“). Bringt ein Filter hinter dem Zahnrad Besorgungen unter einem
 eingeklappten Abschnitt, einer Quest oder Gruppe zum Vorschein, klappt genau diese auf,

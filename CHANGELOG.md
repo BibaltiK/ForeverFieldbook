@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Errands: hovering a quest shows its summary from the quest log and its objectives
+  with their progress, like the tooltip of the quest tracker; finished objectives are
+  grey. A quest no longer in the log says so. Covered by a new test.
+- Errands: an item a quest names but that was never seen now also follows a recorded
+  recipe of the same name, such as a recipe learned at a trainer: it is crafted once
+  you know the recipe, or the recipe is learned first. Before, it stayed "Never seen"
+  until the item itself was recorded. Covered by a new test.
+- Guides in English and German describe the quest tooltip in the errands window and
+  errands that follow a recipe of the same name.
+
 ## v1.60.1-0.6.1
 
 - Errands: a done errand shows with the done errands even when it is hidden and hidden

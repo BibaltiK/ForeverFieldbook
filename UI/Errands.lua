@@ -211,6 +211,7 @@ local function addRows(rows, foldKeys, node, key, dimmed)
         if node.quest then
             row = LinkRows.Quest(node.quest)
             row.questErrands = node.quest
+            row.questSummary = node.quest
         elseif node.group then
             row = { text = node.title, icon = GROUP_ICON, errandGroup = node.group }
         elseif node.learn then

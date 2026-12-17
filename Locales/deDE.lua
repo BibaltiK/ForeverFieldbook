@@ -479,6 +479,7 @@ ns.Locales.deDE = {
     ["Remove %s from your errands?"] = "%s aus den Besorgungen entfernen?",
     ["Ask before removing an errand"] = "Vor dem Entfernen einer Besorgung fragen",
     ["Show errands"] = "Besorgungen zeigen",
+    ["Not in your quest log."] = "Nicht in deinem Questlog.",
     ["Own errands"] = "Eigene Besorgungen",
     ["Size"] = "Größe",
     ["Fit a size of your own to the content"] = "Eigene Größe an den Inhalt anpassen",

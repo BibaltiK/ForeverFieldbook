@@ -189,7 +189,9 @@ wins over one you have only seen. The bag button at the top right adds what the
 quest needs to your errands: its needed items, the result of a recipe you know for an
 objective that names one, or that recipe to learn while you do not know it. An item
 you have never seen is added by its name, because quests do not tell its item id; it
-becomes a normal errand with stock and sources as soon as it is in the items tab. The
+becomes a normal errand with stock and sources as soon as it is in the items tab, or as
+soon as a recipe of that name is recorded: crafted once you know it, learned first
+otherwise. The
 errands of a quest are grouped below its name, which tells how many of them are done
 and opens the quest; its right-click menu hides or removes all of them. Adding a quest
 that is already on the list asks first, as its amounts add up. With the option **Add
@@ -318,7 +320,8 @@ entry opens it, a creature in the bestiary. The errands update when your
 bags change.
 
 Like the quest tracker, the window has two sections, **Quests** and **Own errands** with
-your groups and the errands without one; a click on a section header folds it, and it
+your groups and the errands without one. Hovering a quest shows its summary from the
+quest log and its objectives with their progress. A click on a section header folds it, and it
 stays folded after a reload. A folded quest or group tells in its line how many errands
 it keeps below ("2 folded in"). When a filter behind the gear brings errands to show
 below a folded section, quest or group, that one unfolds, so the filter never seems to do

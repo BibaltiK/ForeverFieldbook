@@ -226,6 +226,30 @@ function Quests.Get(questID)
     return ns.charDB and ns.charDB.quests[questID] or nil
 end
 
+-- The summary of a quest in the log, as the quest log shows it below the
+-- title, and its objectives with `text` and `finished`; nil and none for a
+-- quest that is not in the log.
+function Quests.LogSummary(questID)
+    local objectives = {}
+    local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
+    if not logIndex then
+        return nil, objectives
+    end
+
+    local _, summary = GetQuestLogQuestText(logIndex)
+    if not summary or Compat.IsSecret(summary) or summary == "" then
+        summary = nil
+    end
+    for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or objectives) do
+        local text = objective.text
+        if text and not Compat.IsSecret(text) and text ~= "" then
+            objectives[#objectives + 1] = objective
+        end
+    end
+
+    return summary, objectives
+end
+
 function Quests.Title(questID)
     local quest = Quests.Get(questID)
     return quest and quest.n or C_QuestLog.GetTitleForQuestID(questID) or ns.L["Quest #%d"]:format(questID)

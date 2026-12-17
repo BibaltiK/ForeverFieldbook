@@ -165,9 +165,28 @@ local function setEntry(row, entry)
 end
 
 -- Tooltip of any frame with an `entry`.
+-- The summary of a quest and its objectives below the title, like the
+-- tooltip of the quest tracker; finished objectives are grey.
+local function addQuestSummary(questID)
+    local summary, objectives = ns.Services.Quests.LogSummary(questID)
+    if not summary and #objectives == 0 then
+        local muted = Theme.colors.muted
+        GameTooltip:AddLine(ns.L["Not in your quest log."], muted[1], muted[2], muted[3], true)
+        return
+    end
+
+    if summary then
+        GameTooltip:AddLine(summary, 1, 1, 1, true)
+    end
+    for _, objective in ipairs(objectives) do
+        local shade = objective.finished and 0.5 or 1
+        GameTooltip:AddLine("- " .. objective.text, shade, shade, shade, true)
+    end
+end
+
 function Widgets.ShowEntryTooltip(row)
     local entry = row.entry
-    if not entry or not (entry.itemID or entry.spellID or entry.note) then
+    if not entry or not (entry.itemID or entry.spellID or entry.note or entry.questSummary) then
         return
     end
 
@@ -178,6 +197,9 @@ function Widgets.ShowEntryTooltip(row)
         GameTooltip:SetSpellByID(entry.spellID)
     else
         GameTooltip:SetText(entry.text)
+    end
+    if entry.questSummary then
+        addQuestSummary(entry.questSummary)
     end
     if entry.questKind then
         local accent = Theme.colors.accent

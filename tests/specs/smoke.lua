@@ -5395,3 +5395,72 @@ helpers.test("Errands of quests and your own ones have sections of their own", f
     ns.charDB.quests[9500] = nil
     ns.UI.Errands.ToggleShown()
 end)
+
+helpers.test("Quests among the errands show their summary in the tooltip", function()
+    local Errands = ns.Services.Errands
+    ns.charDB.quests[9600] = { n = "Pelze", turnins = 0, o = { { text = "Leopardenpelz", count = 6, item = true } } }
+    mock.questLog = {
+        {
+            questID = 9600,
+            title = "Pelze",
+            summary = "Sammelt 6 makellose Leopardenpelze und bringt sie zur Amberstill-Ranch.",
+            objectives = {
+                { text = "2/6 Leopardenpelz", finished = false },
+                { text = "Sprecht mit Rudra", finished = true },
+            },
+        },
+    }
+    ns.db.errands.shown = true
+    Errands.AddQuest(9600)
+    local row = shownErrandRow("errand:quest:9600")
+    row:GetScript("OnEnter")(row)
+    local lines = GameTooltip.lines
+    helpers.assertEqual(lines[1], "Pelze", "the title of the quest")
+    helpers.assertEqual(lines[2], mock.questLog[1].summary, "its summary below")
+    helpers.assertEqual(lines[3], "- 2/6 Leopardenpelz", "its objectives with progress")
+    helpers.assertEqual(lines[4], "- Sprecht mit Rudra", "also finished ones")
+
+    mock.questLog = {}
+    row:GetScript("OnEnter")(row)
+    helpers.assertEqual(GameTooltip.lines[2], "Nicht in deinem Questlog.", "a quest no longer in the log says so")
+
+    Errands.RemoveQuest(9600)
+    ns.charDB.quests[9600] = nil
+    ns.UI.Errands.ToggleShown()
+end)
+
+helpers.test("An item named by a quest follows a recipe of that name", function()
+    local Errands = ns.Services.Errands
+    local known = ns.characterDB.meta.recipesKnown
+    local list = ns.characterDB.meta.errands
+    list[#list + 1] = { q = 1578, t = "Kupferaxt", n = 6 }
+    local function node()
+        local roots = Errands.Tree()
+        return roots[#roots].children[1]
+    end
+    helpers.assertEqual(node().name, "Kupferaxt", "never seen while nothing of that name is recorded")
+
+    -- The recipe is recorded but not learned yet: learn it first.
+    local axe = { n = "Kupferaxt", p = "Schmiedekunst", o = 2845, r = "2840:6" }
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.recipes.recipes[2738] = axe
+    end
+    ns.DataChanged()
+    helpers.assertTrue(node().learn, "a recipe of that name to learn")
+    helpers.assertEqual(node().recipeID, 2738)
+
+    -- Learned at the trainer: the axes are crafted.
+    known[2738] = true
+    ns.DataChanged()
+    local crafted = node()
+    helpers.assertEqual(crafted.itemID, 2845, "the item the recipe makes")
+    helpers.assertEqual(crafted.need, 6, "as many as the quest asks")
+    helpers.assertEqual(crafted.recipeID, 2738, "crafted by the learned recipe")
+
+    Errands.RemoveQuest(1578)
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.recipes.recipes[2738] = nil
+    end
+    known[2738] = nil
+    ns.DataChanged()
+end)

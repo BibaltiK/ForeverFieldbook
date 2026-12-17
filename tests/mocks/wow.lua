@@ -1447,6 +1447,10 @@ function mock.Install()
         return #(mock.quest.required or {})
     end
     mock.questLog = {}
+    _G.GetQuestLogQuestText = function(logIndex)
+        local quest = mock.questLog[logIndex]
+        return quest and quest.description, quest and quest.summary
+    end
     mock.watchedQuests = {}
     mock.activeQuests = {}
     mock.completedQuests = {}
@@ -1468,6 +1472,13 @@ function mock.Install()
         end,
         GetInfo = function(index)
             return mock.questLog[index]
+        end,
+        GetLogIndexForQuestID = function(questID)
+            for index, quest in ipairs(mock.questLog) do
+                if quest.questID == questID then
+                    return index
+                end
+            end
         end,
         GetQuestWatchType = function(questID)
             return mock.watchedQuests[questID]

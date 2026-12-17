@@ -3,7 +3,8 @@ local _, ns = ...
 -- What the character wants to have, as a list of { i = item id, n = items
 -- wanted, r = recipe id when it was added from one }, { l = recipe id } for a
 -- recipe to learn or { t = item name, n = items wanted } for an item a quest
--- names that was never seen, and the tree of what that takes. Errands added
+-- names that was never seen (until the item, or a recipe of that name, is
+-- recorded), and the tree of what that takes. Errands added
 -- from a quest carry q = quest id and are grouped below it; errands of the
 -- player's own groups carry g = group id, with the names of the groups in
 -- meta.errandGroups. h = true hides an errand in the window until the filter
@@ -443,6 +444,17 @@ local function errandNode(errand, depth, known, pool, path, totals)
         -- A recipe the character forgot is replaced by another one or a source.
         local recipeID = errand.r and known[errand.r] and errand.r or nil
         return buildNode(itemID, errand.n, depth, pool, path, totals, recipeID)
+    end
+
+    -- Or once a recorded recipe of that name tells which item it makes: it is
+    -- crafted by a character who knows the recipe, or else learned first.
+    local recipeID = ns.Services.Recipes.ForName(errand.t)
+    local recipe = recipeID and ns.recipesDB.recipes[recipeID]
+    if recipe and recipe.o then
+        if not known[recipeID] then
+            return learnNode(recipeID, depth, known, pool, path, totals)
+        end
+        return buildNode(recipe.o, errand.n, depth, pool, path, totals, recipeID)
     end
 
     return { name = errand.t, need = errand.n, have = 0, missing = errand.n, depth = depth }
