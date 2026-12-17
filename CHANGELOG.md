@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.6.2
 
 - New defaults for fresh settings: accepted quests add their errands and only quests
   tracked in the quest log show; TomTom is off; the errands window and the abilities
