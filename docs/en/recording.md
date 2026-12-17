@@ -66,7 +66,11 @@ The addon respects modern secret and restricted values:
 - Creature casts and auras are hidden by the client during combat. Cast counts come
   from live observation without spell names, auras are read when the fight ends, and
   damaging or healing spells come from the client's own damage meter, which has to be
-  enabled. Effects that do no damage and end early are only counted as casts.
+  enabled. In dungeons the client can keep the meter hidden after the fight; those
+  fights are read once it shows them again, for example after leaving the dungeon,
+  unless the meter was reset before. As dungeons also hide the units themselves,
+  creatures there come from the meter (every enemy with its name), from the end of a
+  boss fight (its bosses, marked with the encounter) and from loot. Effects that do no damage and end early are only counted as casts.
 - Secret unit GUIDs are not used in comparisons. Unit identity and item reads go
   through `Core/Compat.lua`, which guards secret values.
 - Control effects on you almost always keep their spell and kind secret; then only

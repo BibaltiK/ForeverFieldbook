@@ -330,11 +330,49 @@ function Compat.InCombat(unit)
     return Compat.Boolean(UnitAffectingCombat(unit)) == true
 end
 
--- The units of a damage meter session. `meterType` is a key of
--- Enum.DamageMeterType. All values are secret during combat.
+-- True if an entry of the list, or the field `key` of one (or its `subkey`), is
+-- secret. The meter hides these values during combat and on restricted maps.
+local function anySecret(list, key, subkey)
+    for index = 1, #list do
+        local entry = list[index]
+        if Compat.IsSecret(entry) then
+            return true
+        end
+        local value = entry[key]
+        if subkey and value ~= nil and not Compat.IsSecret(value) then
+            value = value[subkey]
+        end
+        if Compat.IsSecret(value) then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- The ids of the damage meter sessions the client still keeps.
+function Compat.MeterSessions()
+    local ids = {}
+    for _, session in ipairs(readable(C_DamageMeter.GetAvailableCombatSessions()) or EMPTY) do
+        local sessionID = not Compat.IsSecret(session) and readable(session.sessionID)
+        if sessionID then
+            ids[#ids + 1] = sessionID
+        end
+    end
+
+    return ids
+end
+
+-- The units of a damage meter session, or nil while the client hides them.
+-- `meterType` is a key of Enum.DamageMeterType.
 function Compat.MeterSources(sessionID, meterType)
     local session = readable(C_DamageMeter.GetCombatSessionFromID(sessionID, Enum.DamageMeterType[meterType]))
-    return session and readable(session.combatSources) or EMPTY
+    local sources = session and readable(session.combatSources)
+    if not sources or anySecret(sources, "name") then
+        return nil
+    end
+
+    return sources
 end
 
 -- Returns creature id and name of a unit from MeterSources.
@@ -342,7 +380,8 @@ function Compat.MeterCreature(source)
     return readable(source.sourceCreatureID), readable(source.name)
 end
 
--- The spells a unit from MeterSources used or, for damage taken, was hit by.
+-- The spells a unit from MeterSources used or, for damage taken, was hit by; nil
+-- while the client hides them.
 function Compat.MeterSpells(sessionID, meterType, source)
     local guid, creatureID = readable(source.sourceGUID), readable(source.sourceCreatureID)
     if not guid and not creatureID then
@@ -352,7 +391,12 @@ function Compat.MeterSpells(sessionID, meterType, source)
     local details = readable(
         C_DamageMeter.GetCombatSessionSourceFromID(sessionID, Enum.DamageMeterType[meterType], guid, creatureID)
     )
-    return details and readable(details.combatSpells) or EMPTY
+    local spells = details and readable(details.combatSpells)
+    if not spells or anySecret(spells, "spellID") or anySecret(spells, "combatSpellDetails", "unitName") then
+        return nil
+    end
+
+    return spells
 end
 
 -- Returns the spell id and, if the other side is a creature, its name.
@@ -360,6 +404,21 @@ function Compat.MeterSpell(spell)
     local unit = readable(spell.combatSpellDetails)
     local isCreature = unit and Compat.Boolean(unit.isMob) == true
     return readable(spell.spellID), isCreature and readable(unit.unitName) or nil
+end
+
+-- Returns the name of an encounter and its bosses as { creatureID, name } pairs.
+-- `unitStatus` is the last value of ENCOUNTER_END; clients without it give no
+-- bosses.
+function Compat.EncounterBosses(encounterName, unitStatus)
+    local bosses = {}
+    for _, status in ipairs(readable(unitStatus) or EMPTY) do
+        local creatureID = not Compat.IsSecret(status) and readable(status.creatureID)
+        if creatureID then
+            bosses[#bosses + 1] = { creatureID = creatureID, name = readable(status.creatureName) }
+        end
+    end
+
+    return readable(encounterName), bosses
 end
 
 -- Returns spell id, type and the data of a loss of control of the player. The

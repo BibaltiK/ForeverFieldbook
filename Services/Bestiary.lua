@@ -48,6 +48,14 @@ local function ensure(bestiary, creatureID, attackable)
     return entry
 end
 
+-- Remembers the map of a creature that has none yet, such as one known only
+-- from its loot.
+local function noteMap(entry, mapID)
+    if mapID and not next(entry.maps) then
+        entry.maps[mapID] = true
+    end
+end
+
 -- Forever keeps creature GUIDs stable within one session, so each individual
 -- creature (spawn) counts once per session, even when several creatures share
 -- a creature id. GUIDs change after a login, so a session is the largest scope.
@@ -243,8 +251,10 @@ function Bestiary.RecordKill(creatureID)
     end
 
     local who = ns.Compat.PlayerFullName()
+    local mapID = ns.Compat.CurrentMapID()
     for _, scope in ipairs(ns.recordScopes) do
         local mob = ensure(scope.bestiary, creatureID, true)
+        noteMap(mob, mapID)
         if scope.character and not mob.kills then
             ns.Announce(
                 ns.L["First kill"],
@@ -325,8 +335,10 @@ function Bestiary.AddDrop(creatureID, itemID)
         return
     end
 
+    local mapID = ns.Compat.CurrentMapID()
     for _, scope in ipairs(ns.recordScopes) do
         local mob = ensure(scope.bestiary, creatureID, true)
+        noteMap(mob, mapID)
         local known = LootCodec.Decode(mob.loot)[itemID] ~= nil
         mob.loot = LootCodec.Add(mob.loot, itemID, 1)
         if scope.character and not known then
@@ -340,6 +352,46 @@ end
 
 local function notifyChanged()
     ns.Debounce("bestiary-changed", 1, ns.DataChanged)
+end
+
+-- Records a mob known only by its id and name, such as from the damage meter or
+-- a boss fight, where the client can hide the unit itself (in dungeons). `mapID`
+-- is the map of the fight and only counts for a mob without a known map.
+function Bestiary.Learn(creatureID, name, mapID)
+    if not ns.IsRecording("bestiary") then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local bestiary = scope.bestiary
+        local isNew = not bestiary.mobs[creatureID] and not bestiary.npcs[creatureID]
+        local entry = ensure(bestiary, creatureID, true)
+        if name and entry.name ~= name then
+            entry.name = name
+            entry.nameLocale = GetLocale()
+        end
+        noteMap(entry, mapID)
+        if isNew and scope.character then
+            local displayName = entry.name or ns.L["Unknown creature #%d"]:format(creatureID)
+            ns.Announce(ns.L["New creature"], displayName, ns.ChatColors.creature)
+        end
+    end
+    notifyChanged()
+end
+
+-- Marks a mob as the boss of an encounter, by the encounter's name.
+function Bestiary.SetBoss(creatureID, encounterName)
+    if not ns.IsRecording("bestiary") then
+        return
+    end
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local mob = scope.bestiary.mobs[creatureID]
+        if mob and mob.boss ~= encounterName then
+            mob.boss = encounterName
+            notifyChanged()
+        end
+    end
 end
 
 -- Remembers a spell of a known mob. `kind` is "cast", "damage", "heal", "debuff"
@@ -629,6 +681,17 @@ end)
 
 ns.On("UPDATE_MOUSEOVER_UNIT", Bestiary, function()
     Bestiary.Record("mouseover")
+end)
+
+-- The end of a boss fight names its bosses even where the client hides the units.
+ns.On("ENCOUNTER_END", Bestiary, function(_, _, encounterName, _, _, _, unitStatus)
+    local title, bosses = ns.Compat.EncounterBosses(encounterName, unitStatus)
+    local mapID = ns.Compat.CurrentMapID()
+    for _, boss in ipairs(bosses) do
+        Bestiary.Learn(boss.creatureID, boss.name, mapID)
+        Bestiary.SetBoss(boss.creatureID, title or boss.name)
+        ns.Debug(ns.L["Boss"], ("%s [%d]"):format(boss.name or "?", boss.creatureID), ns.ChatColors.creature)
+    end
 end)
 
 ns.On("NAME_PLATE_UNIT_ADDED", Bestiary, function(_, unit)

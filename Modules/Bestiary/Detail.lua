@@ -118,6 +118,9 @@ local function creatureFacts(entry)
     if typeName then
         facts[#facts + 1] = { L["Type"], typeName }
     end
+    if entry.boss then
+        facts[#facts + 1] = { L["Boss"], entry.boss }
+    end
     if entry.vendor then
         facts[#facts + 1] = { L["Merchant"], Vendor.ClassName(entry.vendor.class) or L["General merchant"] }
     end

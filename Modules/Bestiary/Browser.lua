@@ -313,6 +313,7 @@ function BestiaryBrowser.Build(parent)
             casts = entry.casts,
             flees = entry.flees,
             controls = entry.controls,
+            boss = entry.boss,
         }
     end
 

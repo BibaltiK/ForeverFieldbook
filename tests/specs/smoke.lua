@@ -3509,6 +3509,73 @@ helpers.test("Fights record the abilities of mobs", function()
     mock.auras, mock.auraCasters, mock.meter = {}, {}, {}
 end)
 
+helpers.test("Damage meter sessions hidden in a dungeon are read later", function()
+    local mob = ns.bestiaryDB.mobs[1234]
+    mob.abilities = nil
+    local guid = UnitGUID("target")
+    local isSecret = _G.issecretvalue
+    _G.issecretvalue = function(value)
+        return value == "secret"
+    end
+
+    -- The dungeon hides the units, so the hammer was never sighted.
+    local hammer = 261319
+    ns.bestiaryDB.mobs[hammer], ns.bestiaryDB.npcs[hammer] = nil, nil
+    mock.meter = {
+        [10] = {
+            { sourceCreatureID = 1234, name = "Waldwolf", sourceGUID = guid },
+            { sourceCreatureID = hammer, name = "Düsterhammer" },
+        },
+        [7] = {
+            {
+                sourceGUID = "Player-0-1-0-0-0000000001",
+                name = "Anna",
+                spells = {
+                    { spellID = 701, combatSpellDetails = { unitName = "Waldwolf", isMob = true } },
+                    { spellID = 702, combatSpellDetails = { unitName = "Düsterhammer", isMob = true } },
+                },
+            },
+        },
+    }
+    mock.meterSessions = { { sessionID = 3, name = "Waldwolf" } }
+
+    -- The map keeps the meter hidden after the fight; the session id is secret too.
+    mock.meterHidden = true
+    mock.Fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 7, "secret")
+    mock.Fire("PLAYER_REGEN_ENABLED")
+    mock.RunTimers()
+    helpers.assertEqual(mob.abilities, nil, "hidden while in the dungeon")
+
+    -- Leaving the dungeon ends the restriction.
+    mock.meterHidden = false
+    mock.Fire("ADDON_RESTRICTION_STATE_CHANGED", 4, 0)
+    mock.RunTimers()
+    helpers.assertTrue(mob.abilities[701].damage, "read after the restriction ended")
+    local boss = ns.bestiaryDB.mobs[hammer]
+    helpers.assertEqual(boss.name, "Düsterhammer", "learned from the meter")
+    helpers.assertTrue(boss.maps[1], "map of the fight")
+    helpers.assertTrue(boss.abilities[702].damage, "ability of the learned mob")
+
+    -- The end of a boss fight names its bosses.
+    ns.bestiaryDB.mobs[hammer] = nil
+    mock.Fire("ENCOUNTER_END", 9, "Halle der Thanen", 1, 5, 1, {
+        { creatureID = hammer, creatureName = "Düsterhammer", remainingHealthPercent = 0 },
+        { creatureID = "secret", creatureName = "secret" },
+    })
+    boss = ns.bestiaryDB.mobs[hammer]
+    helpers.assertEqual(boss.name, "Düsterhammer", "boss name")
+    helpers.assertEqual(boss.boss, "Halle der Thanen", "encounter")
+
+    -- Loot alone gives an unknown creature its map.
+    ns.bestiaryDB.mobs[hammer] = nil
+    ns.Services.Bestiary.AddDrop(hammer, 4242)
+    helpers.assertTrue(ns.bestiaryDB.mobs[hammer].maps[1], "map of the loot")
+    ns.bestiaryDB.mobs[hammer] = nil
+
+    _G.issecretvalue = isSecret
+    mock.meter, mock.meterSessions = {}, {}
+end)
+
 helpers.test("The death recap and loss of control name abilities", function()
     local mob = ns.bestiaryDB.mobs[1234]
     mob.abilities = nil

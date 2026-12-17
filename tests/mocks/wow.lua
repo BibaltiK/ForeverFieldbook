@@ -1098,6 +1098,7 @@ function mock.Install()
     mock.controlSpells = {}
     mock.auraCasters = {}
     mock.meter = {}
+    mock.meterSessions = {}
     _G.UnitAffectingCombat = function()
         return mock.inCombat == true
     end
@@ -1127,8 +1128,12 @@ function mock.Install()
         end,
     }
     _G.C_DamageMeter = {
+        GetAvailableCombatSessions = function()
+            return mock.meterSessions
+        end,
+        -- The client hides sessions in combat and on restricted maps.
         GetCombatSessionFromID = function(_, meterType)
-            return { combatSources = mock.meter[meterType] or {} }
+            return { combatSources = mock.meterHidden and "secret" or mock.meter[meterType] or {} }
         end,
         GetCombatSessionSourceFromID = function(_, meterType, guid, creatureID)
             for _, source in ipairs(mock.meter[meterType]) do
@@ -1587,6 +1592,7 @@ function mock.Install()
         CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 },
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },
         DamageMeterType = { HealingDone = 2, DamageTaken = 7, EnemyDamageTaken = 10 },
+        AddOnRestrictionState = { Inactive = 0, Activating = 1, Active = 2 },
         FlightPathState = { Current = 0, Reachable = 1, Unreachable = 2 },
         UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 },
     }

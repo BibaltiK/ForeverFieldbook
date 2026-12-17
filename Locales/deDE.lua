@@ -328,6 +328,9 @@ ns.Locales.deDE = {
     ["spell hidden by the client"] = "Zauber vom Client verborgen",
     ["Crowd control aura"] = "Kontrolleffekt-Aura",
     ["instance id hidden by the client"] = "Instanz-ID vom Client verborgen",
+    ["Damage meter"] = "Schadensanzeige",
+    ["Boss"] = "Boss",
+    ["%d sessions hidden by the client, read later"] = "%d Kämpfe vom Client verborgen, werden später gelesen",
     ["%d times"] = "%d-mal",
 
     -- Library

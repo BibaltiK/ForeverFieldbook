@@ -12,6 +12,16 @@
   control show it too when their text names no kind. In debug mode a notice tells
   once per session whether the client hides the aura instance ids. Guides and tests
   updated.
+- Bestiary in dungeons, where the client hides the units themselves: creatures
+  are now learned from other sources. The damage meter adds every enemy of a fight
+  with its name and the map of the fight, so its abilities are recorded too; the end
+  of a boss fight adds its bosses and marks them with the encounter ("Boss" fact in
+  the detail pane); loot or a kill gives an unknown creature the current map. Meter
+  data that the client still hides after combat stays queued and is read once the
+  restriction ends, for example after leaving the dungeon (unless the meter was
+  reset); updates with a secret session id read every session the meter keeps. In
+  debug mode a notice counts the hidden fights and names each boss. Guides and tests
+  updated.
 
 ## v1.60.1-0.6.2
 

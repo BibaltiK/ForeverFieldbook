@@ -68,7 +68,12 @@ Das Addon beachtet moderne geheime und eingeschränkte Werte:
 - Der Client verbirgt Zauber und Auren von Kreaturen im Kampf. Zauberzahlen stammen
   aus direkter Beobachtung ohne Namen, Auren werden nach Kampfende gelesen, und
   schadende oder heilende Zauber stammen aus dem eigenen Schadensmesser, der aktiv
-  sein muss. Effekte ohne Schaden, die früh enden, zählen nur als Zauber.
+  sein muss. In Dungeons kann der Client den Schadensmesser auch nach dem Kampf
+  verbergen; solche Kämpfe werden gelesen, sobald er sie wieder zeigt, etwa nach dem
+  Verlassen des Dungeons, sofern der Schadensmesser vorher nicht zurückgesetzt wurde.
+  Da Dungeons auch die Einheiten selbst verbergen, kommen Kreaturen dort aus dem
+  Schadensmesser (jeder Gegner mit Namen), vom Ende eines Bosskampfs (seine Bosse,
+  mit dem Encounter markiert) und aus der Beute. Effekte ohne Schaden, die früh enden, zählen nur als Zauber.
 - Geheime Einheits-GUIDs werden nicht in Vergleichen verwendet. Einheiten und
   Gegenstände laufen über `Core/Compat.lua`, das geheime Werte absichert.
 - Bei Kontrolleffekten auf dich hält der Client Zauber und Art fast immer geheim;
