@@ -5,9 +5,9 @@ local Widgets = ns.Widgets
 local Theme = ns.UI.Theme
 local Constants = ns.Constants
 
-local TAB_HEIGHT = 28
+local TAB_HEIGHT = 26
 local SECTION_HEIGHT = 18
-local ICON_SIZE = 26
+local ICON_SIZE = 24
 -- Share of the remaining way that the marker moves per second.
 local GLIDE_SPEED = 14
 

@@ -27,6 +27,7 @@ verstanden.
 | `/ff fishing` | Tab „Angeln" öffnen. |
 | `/ff resources` | Tab „Rohstoffe" öffnen (`/ff gathering` funktioniert ebenfalls). |
 | `/ff encounters` | Tab „Begegnungen" öffnen. |
+| `/ff instances` | Tab „Instanzen" öffnen. |
 | `/ff chronicle` | Chronik öffnen. |
 | `/ff note <Text>` | Notiz an der aktuellen Position schreiben; ohne Text eine neue Notiz öffnen. |
 | `/ff target` | Fähigkeitenfenster auch ohne Ziel offen halten oder wieder schließen. |
@@ -62,7 +63,7 @@ werden.
 
 ## Fehlersuche
 
-- **Es wird nichts erfasst.** Prüfe **Erfassung pausieren** und die acht Schalter auf
+- **Es wird nichts erfasst.** Prüfe **Erfassung pausieren** und die neun Schalter auf
   der Seite [Erfassung](recording.md#kategorien). Bei pausierter Erfassung erscheint
   beim Login eine Erinnerung.
 - **Kills fehlen.** Ein Kadaver zählt pro Sitzung einmal, und Kills mit vom Client
@@ -87,6 +88,9 @@ werden.
   verfügbar; sonst wird die normale Kartenmarkierung verwendet.
 - **Keine Koordinaten im Dungeon.** Der Client gibt keine Dungeonpositionen heraus,
   daher werden dort keine Ortsmarkierungen gespeichert.
+- **Auf Karte zeigen zeigt nur einen Teil der Orte.** Markierungen erscheinen nur auf
+  der Karte ihrer Zone; wechsle die offene Weltkarte in eine andere Zone, um deren
+  Orte zu sehen. Kontinent- und Weltkarte zeigen keine.
 - **Text zu klein oder zu groß.** Nutze die Seite [Schriftgrößen](options.md#schriftgrößen);
   Bücher und Notizen erlauben einen größeren Versatz als andere Gruppen.
 - **Eine Notiz hat ihre Änderungen verloren.** Notizen werden nur mit **Speichern**

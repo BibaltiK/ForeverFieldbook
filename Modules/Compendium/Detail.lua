@@ -7,6 +7,7 @@ local Grouping = ns.Grouping
 local Bestiary = ns.Services.Bestiary
 local Items = ns.Services.Items
 local Vendor = ns.Services.Vendor
+local AuctionPrices = ns.Services.AuctionPrices
 local QuestItems = ns.Services.QuestItems
 local LootCodec = ns.Services.LootCodec
 local Locations = ns.Services.Locations
@@ -320,6 +321,15 @@ function CompendiumDetail.Build(parent)
         local offers = sortedOffers(entry.id)
         if #offers > 0 then
             lines[#lines + 1] = (L["Vendor price: %s"]):format(Vendor.FormatPrice(offers[1].price))
+        end
+        if ns.db and ns.db.options.showAuctionPrices then
+            local price, source, age, wholeDays = AuctionPrices.Get(entry.id)
+            if price then
+                lines[#lines + 1] = (L["Auction price: %s (%s)"]):format(
+                    Vendor.FormatPrice(price),
+                    AuctionPrices.SourceText(source, age, wholeDays)
+                )
+            end
         end
 
         local item = Items.Get(entry.id)

@@ -19,6 +19,9 @@ shown and recorded.
   targeted mob. **Show target window** keeps it open without a target, also after a
   reload, until you close it with a right-click or the button again; the same is done
   by `/ff target`. The lock in its bottom right corner fixes its place.
+- **Show auction prices** — shows auction prices in the details of the items and
+  professions tabs, read from Auctionator, TradeSkillMaster, AuctionMaster, Auction House DataBase or
+  Auctioneer, whichever is installed. On by default.
 - **Report rare creatures** — reports a rare creature in chat with a warning sound
   and tells when it was last seen.
 - **Zone filters follow the current zone** — lists with a zone filter first show only

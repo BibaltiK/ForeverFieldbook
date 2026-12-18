@@ -7,6 +7,7 @@ local _, ns = ...
 -- reagents come from the recipe of the same id.
 local Crafting = ns.Services.Crafting
 local Compat = ns.Compat
+local AuctionPrices = ns.Services.AuctionPrices
 local Items = ns.Services.Items
 local LootCodec = ns.Services.LootCodec
 local Search = ns.Services.Search
@@ -355,6 +356,18 @@ function Crafting.Value(recipe, items)
     end
 
     return math.floor(price * items + 0.5)
+end
+
+-- What `items` of the result fetch at the auction house, before its cut, from
+-- the price addon the player uses: the copper, then the source, age and
+-- whole-days flag of AuctionPrices.Get. Nil when no price addon knows the result.
+function Crafting.AuctionValue(recipe, items)
+    local price, source, age, wholeDays = AuctionPrices.Get(recipe.o)
+    if not price then
+        return nil
+    end
+
+    return math.floor(price * items + 0.5), source, age, wholeDays
 end
 
 -- Finds a recipe by its name, its result or a reagent.

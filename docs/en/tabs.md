@@ -158,6 +158,12 @@ purchase is recorded once it is in the mailbox. Mailed, merchant,
 worn and stored items do not count as finds. Cash-on-delivery items are recorded once
 you paid for them.
 
+The detail view shows the cheapest merchant price and, when **Show auction prices**
+is on, the auction price of the price addon you use: Auctionator, TradeSkillMaster,
+AuctionMaster, Auction House DataBase or Auctioneer, asked in that order. The addon
+and the age of its price follow in brackets, such as "Auctionator, 3 d ago". The
+Fieldbook does not scan the auction house and stores no auction prices.
+
 The detail view lists, in collapsible groups:
 
 - the merchants that sell the item, by zone, with their prices;
@@ -259,8 +265,15 @@ item, the reagents with their amounts and whether the recipe is learned. Only le
 recipes, those whose recipe item is in the items tab and those a quest not handed in
 yet names as objective are listed, not everything a profession can teach. For the
 latter, every recipe a profession window listed is remembered for the account, so a
-quest accepted later finds its recipe without opening the window again, also one
-another character's window listed. Like every record, recipes follow the data mode: character mode
+quest accepted later or a recipe item met later (for example at a merchant or in
+loot) finds its recipe without opening the window again, also one another
+character's window listed. Recipe items of a profession whose window was never open
+(also one you cannot learn) still list their recipe as seen: named after the item
+("Plans: …"), under the profession of the item and with the item as source. Result
+and reagents come from the item's tooltip; a reagent whose item is not known yet is
+shown greyed out by its name until the client knows it. If the tooltip says "Already
+known", the recipe counts as learned for that character. Once a profession window lists the recipe, the full
+entry replaces it. Like every record, recipes follow the data mode: character mode
 lists only what this character recorded. The learned state is per character.
 
 Every recipe names its source: **Trainer** when it was learned at a trainer, or the
@@ -287,7 +300,9 @@ The detail view shows the first and last craft, your skill at the last craft and
 many skill points the recipe gave. Under **Crafts to plan** you enter a number of
 crafts: the reagents are listed with the amount needed and the amount you carry, below
 each reagent the merchants, gathering places and creatures it comes from. **Cost and
-profit** compares the merchant price of the reagents with the sale value of the result;
+profit** compares the merchant price of the reagents with what the result fetches at a
+merchant and, when **Show auction prices** is on and a price addon knows it, at the
+auction house (before its cut). The profit uses the better of the two and says which;
 reagents without a known merchant price are counted separately. The item tooltip shows
 how many of an item you crafted.
 
@@ -391,7 +406,7 @@ of fish are not told apart from open water.
 
 Resources record every place where you gathered herbs, mined or skinned, by zone and
 subzone: each herb, vein and creature with the number of gathers, the chance of its
-items, your skill at the gathers, and the position of the finds (up to 20 per source
+items, your skill at the gathers, and the position of the finds (up to 30 per source
 and place; finds close to each other are merged). The list can be filtered by
 profession.
 
@@ -429,6 +444,34 @@ Right-clicking a player in the list opens the game's player menu, as for a name 
 chat: whisper, invite, add as friend, ignore and so on.
 
 ![Encounters](../../Artwork/Screen/06_Encounters.png)
+
+## Instances
+
+Dungeons, raids and scenarios you visited, one record per instance. Battlegrounds and
+arenas are not recorded.
+
+- Every visit is a **run** with its date, difficulty, duration, boss kills, deaths,
+  loot and money. Going back in within 15 minutes, for example as a ghost after a
+  wipe, continues the run; a reload inside keeps it as well. The first loot tells the
+  copy of the instance from the GUID of the corpse and corrects this guess: going back
+  into the same copy continues the run however late, a reset copy starts a new run. The last 30 runs are kept.
+- **Boss fights** come from the start and end of an encounter: kills, wipes and the
+  fastest kill. Once the end of a fight named its bosses, clicking the boss opens it
+  in the bestiary.
+- **Loot and money** are what you took from loot windows inside, money with your share
+  in a group. Items won by a roll that only reach you through chat are not counted.
+- **Deaths** inside count for the run and the instance.
+- The **entrance** is the place where the loading screen began. Teleports of the
+  dungeon finder leave it out.
+
+The detail pane also shows your level on your visits, the time spent inside and, where
+the client knows instance locks, the current lock with its reset and the bosses
+killed. Below follow the creatures, quests and documents found on the maps of the
+instance, its entrances and the notes linked to it.
+
+The list filters by kind, zone of the entrance and date, sorts by the last visit, A-Z
+or most visits, and groups by kind or continent; the search box also finds bosses and
+loot. The chronicle shows the first visit and the first kill of every boss.
 
 ## Chronicle
 

@@ -12,7 +12,7 @@ aufräumst.
 Die Optionsseite **Daten** listet jeden Datensatz mit seiner aktuellen Zahl:
 
 Notizen, Bestiarium, Bibliothek, Gegenstände, Quests, Rezepte, Angeln, Rohstoffe,
-Berufe, Begegnungen, Chronik, Ziele und Sammlung.
+Berufe, Begegnungen, Instanzen, Chronik, Ziele und Sammlung.
 
 Oben auf der Seite wählst du, ob sich Operationen auf die **Accountdaten** oder die
 **Charakterdaten** beziehen. Das ist unabhängig vom
@@ -74,9 +74,9 @@ Das Addon verwendet diese SavedVariables:
 | --- | --- | --- |
 | `ForeverFieldbookDB` | Konto | Optionen, Filter, Schriftgrößen, der Datenmodus pro Charakter sowie Platz und Größe des Feldbuchs, des Fähigkeitenfensters, des Besorgungsfensters und der Minimap-Schaltfläche. |
 | `ForeverFieldbookItemsDB` | Konto | Gegenstandseinträge mit Namen, Qualität, Fundzahl, Questverknüpfungen und Fundorten. |
-| `ForeverFieldbookSharedDB` | Konto | Die Kontodaten (`bundle`): Notizen, verfolgte Gegenstände, Schriftstücke mit Herkunft und Markierungen, Quests, Angeln, Rohstoffe, Herstellungen, Begegnungen, Chronik und Ziele; das Konto-Bestiarium (`bestiary`); und der Katalog aller Rezepte, die ein Berufefenster aufgelistet hat (`recipeCatalog`). |
+| `ForeverFieldbookSharedDB` | Konto | Die Kontodaten (`bundle`): Notizen, verfolgte Gegenstände, Schriftstücke mit Herkunft und Markierungen, Quests, Angeln, Rohstoffe, Herstellungen, Begegnungen, Instanzen, Chronik und Ziele; das Konto-Bestiarium (`bestiary`); und der Katalog aller Rezepte, die ein Berufefenster aufgelistet hat (`recipeCatalog`). |
 | `ForeverFieldbookRecipesDB` | Konto | Konto-Rezepte, im Account-Modus verwendet. |
-| `ForeverFieldbookCharDB` | Charakter | Dieselben Einträge wie das `bundle` des Kontos, nur für diesen Charakter, dazu die eigenen Daten des Charakters: bekannte und gelernte Rezepte, die Besorgungen mit ihren Gruppen und eingeklappten Zeilen und der Zustand der aktuellen Gruppe. |
+| `ForeverFieldbookCharDB` | Charakter | Dieselben Einträge wie das `bundle` des Kontos, nur für diesen Charakter, dazu die eigenen Daten des Charakters: bekannte und gelernte Rezepte, die Besorgungen mit ihren Gruppen und eingeklappten Zeilen, der Zustand der aktuellen Gruppe und der laufende Instanz-Durchlauf. |
 | `ForeverFieldbookBestiaryDB` | Charakter | Mob- und NPC-Einträge, Beute, Geld, Fähigkeiten, Dienste, Sichtungen und Orte. |
 | `ForeverFieldbookCharItemsDB` | Charakter | Charakterbezogene Gegenstandsdaten. |
 | `ForeverFieldbookCharRecipesDB` | Charakter | Charakter-Rezepte, im Charaktermodus verwendet. |

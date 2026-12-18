@@ -39,8 +39,10 @@ Services\Items.lua
 Services\Fishing.lua
 Services\Gathering.lua
 Services\Encounters.lua
+Services\Instances.lua
 Services\Loot.lua
 Services\Vendor.lua
+Services\AuctionPrices.lua
 Services\NpcServices.lua
 Services\Mail.lua
 Services\Inventory.lua
@@ -100,6 +102,8 @@ Modules\Gathering\Detail.lua
 Modules\Gathering\Browser.lua
 Modules\Encounters\Detail.lua
 Modules\Encounters\Browser.lua
+Modules\Instances\Detail.lua
+Modules\Instances\Browser.lua
 Modules\Quests\Detail.lua
 Modules\Quests\Browser.lua
 Modules\Chronicle\Detail.lua

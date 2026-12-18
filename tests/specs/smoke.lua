@@ -658,6 +658,150 @@ helpers.test("A quest takes the unlearned recipe it names from the catalog", fun
     ns.DataChanged()
 end)
 
+helpers.test("A recipe item recorded later lists its catalog recipe as seen", function()
+    local recipes = ns.recipesDB.recipes
+    mock.Fire("TRADE_SKILL_SHOW")
+    helpers.assertEqual(recipes[9003], nil, "only in the catalog")
+
+    -- E.g. offered by a merchant: the profession window is not opened again.
+    mock.itemClasses[4403] = Enum.ItemClass.Recipe
+    ns.Services.Items.Record(4403, "Rezept: Fremdtrank", nil, 0)
+    helpers.assertTrue(ns.accountRecipesDB.recipes[9003] ~= nil, "account scope lists it")
+    helpers.assertTrue(ns.characterRecipesDB.recipes[9003] ~= nil, "character scope lists it")
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[9003], nil, "only seen")
+
+    for _, itemID in ipairs({ 4403 }) do
+        ns.accountItemsDB.items[itemID], ns.characterItemsDB.items[itemID] = nil, nil
+    end
+    mock.itemClasses[4403] = nil
+    ns.accountRecipesDB.recipes[9003], ns.characterRecipesDB.recipes[9003] = nil, nil
+    wipe(ns.sharedDB.recipeCatalog)
+    ns.DataChanged()
+end)
+
+helpers.test("A recipe item of a profession never opened lists its recipe by the item", function()
+    local Recipes = ns.Services.Recipes
+    mock.itemClasses[4405] = Enum.ItemClass.Recipe
+    mock.recipeProfessions[4405] = "Schmiedekunst"
+    mock.itemClasses[4406] = Enum.ItemClass.Recipe
+    ns.Services.Items.Record(4405, "Pläne: Fundgürtel", nil, 0)
+    ns.Services.Items.Record(4406, "Ohne Doppelpunkt", nil, 0)
+
+    local recipe = ns.recipesDB.recipes[-4405]
+    helpers.assertTrue(recipe ~= nil, "listed under the item")
+    helpers.assertEqual(recipe.n, "Fundgürtel", "named after the item")
+    helpers.assertEqual(recipe.p, "Schmiedekunst", "profession of the item")
+    helpers.assertTrue(ns.characterRecipesDB.recipes[-4405] ~= nil, "character scope too")
+    helpers.assertEqual(ns.recipesDB.recipes[-4406], nil, "an item without a recipe name")
+    helpers.assertEqual(Recipes.SourceItem(recipe), 4405, "teaching item")
+    helpers.assertEqual(Recipes.ForName("Fundgürtel"), -4405, "found by name")
+
+    -- Result and reagents from the tooltip of the item, as the client shows it.
+    mock.itemTooltips[4407] = {
+        "Muster: Barbarische Gamaschen",
+        "Wird beim Aufheben gebunden",
+        "Barbarische Gamaschen",
+        "Benutzen: Stellt etwas her.",
+        "Benötigt Stufe 29",
+        "Benutzen: Lehrt Euch die Herstellung von barbarischen Gamaschen.",
+        "Schweres Leder (10), Feiner Faden (2), Moosachat",
+    }
+    mock.itemClasses[4407] = Enum.ItemClass.Recipe
+    mock.cachedItems["Barbarische Gamaschen"] = 4417
+    mock.cachedItems["Schweres Leder"] = 4234
+    ns.accountItemsDB.items[2321] = { n = "Feiner Faden", f = 0, s = 1 }
+    ns.Services.Items.Record(4407, "Muster: Barbarische Gamaschen", nil, 0)
+    local leggings = ns.accountRecipesDB.recipes[-4407]
+    helpers.assertEqual(leggings.o, 4417, "result from the tooltip")
+    local reagents = ns.Services.LootCodec.Decode(leggings.r)
+    helpers.assertEqual(reagents[4234], 10, "reagent known to the client")
+    helpers.assertEqual(reagents[2321], 2, "reagent from the compendium")
+    helpers.assertEqual(leggings.u["Moosachat"], 1, "unknown reagent kept by name")
+
+    mock.cachedItems["Moosachat"] = 1206
+    mock.Fire("GET_ITEM_INFO_RECEIVED", 1206)
+    mock.RunTimers()
+    helpers.assertEqual(ns.Services.LootCodec.Decode(leggings.r)[1206], 1, "resolved once loaded")
+    helpers.assertEqual(leggings.u, nil, "no unknown reagent left")
+
+    -- English clients put "Requires" in front of the reagents.
+    mock.itemTooltips[4408] = { "Plans: X", "Benutzen: Lehrt Euch X.", "Benötigt Moosachat (3)" }
+    mock.itemClasses[4408] = Enum.ItemClass.Recipe
+    ns.Services.Items.Record(4408, "Pläne: X", nil, 0)
+    helpers.assertEqual(ns.Services.LootCodec.Decode(ns.accountRecipesDB.recipes[-4408].r)[1206], 3, "prefix")
+
+    -- Several unknown reagents without amounts, as for "Rezept: Frostschutztrank".
+    mock.itemTooltips[4409] = {
+        "Rezept: Frostschutztrank",
+        "Frostschutztrank",
+        "Benutzen: Absorbiert Frostschaden.",
+        "Benutzen: Lehrt Euch die Herstellung eines Frostschutztranks.",
+        "Winterbiss, Golddorn, Verbleite Phiole",
+        "Benötigt Alchimie (190)",
+    }
+    mock.itemClasses[4409] = Enum.ItemClass.Recipe
+    mock.cachedItems["Verbleite Phiole"] = 3372
+    ns.Services.Items.Record(4409, "Rezept: Frostschutztrank", nil, 0)
+    local potion = ns.accountRecipesDB.recipes[-4409]
+    helpers.assertEqual(potion.r, "3372:1", "only the known reagent by id")
+    helpers.assertEqual(potion.u["Winterbiss"], 1, "first unknown reagent")
+    helpers.assertEqual(potion.u["Golddorn"], 1, "second unknown reagent")
+    helpers.assertEqual(potion.o, nil, "unknown result")
+
+    -- "Already known" in the tooltip: this character knows the recipe.
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[-4409], nil, "not known yet")
+    table.insert(mock.itemTooltips[4409], 2, "Bereits bekannt")
+    mock.Fire("PLAYER_LOGIN")
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[-4409], true, "known from the tooltip")
+    table.remove(mock.itemTooltips[4409], 2)
+    mock.Fire("PLAYER_LOGIN")
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[-4409], nil, "another character does not know it")
+
+    -- Entries read while 0 stood for unknown names are read again.
+    potion.r, potion.u, potion.o = "0:2,3372:1", nil, 0
+    mock.Fire("PLAYER_LOGIN")
+    helpers.assertEqual(potion.r, "3372:1", "item 0 removed")
+    helpers.assertEqual(potion.o, nil, "result 0 removed")
+    helpers.assertEqual(potion.u["Golddorn"], 1, "names kept instead")
+
+    for _, itemID in ipairs({ 4407, 4408, 4409 }) do
+        ns.accountItemsDB.items[itemID], ns.characterItemsDB.items[itemID] = nil, nil
+        ns.accountRecipesDB.recipes[-itemID], ns.characterRecipesDB.recipes[-itemID] = nil, nil
+        mock.itemClasses[itemID], mock.itemTooltips[itemID] = nil, nil
+    end
+    ns.accountItemsDB.items[2321] = nil
+    wipe(mock.cachedItems)
+
+    -- Recorded before: listed on login.
+    ns.accountRecipesDB.recipes[-4405], ns.characterRecipesDB.recipes[-4405] = nil, nil
+    mock.Fire("PLAYER_LOGIN")
+    helpers.assertTrue(ns.accountRecipesDB.recipes[-4405] ~= nil, "listed on login")
+
+    -- A recipe recorded before the catalog existed also replaces the item's entry.
+    ns.accountRecipesDB.recipes[9006] = { n = "Fundgürtel", p = "Schmiedekunst", s = 1 }
+    mock.Fire("PLAYER_LOGIN")
+    helpers.assertEqual(ns.accountRecipesDB.recipes[-4405], nil, "no second entry beside the recorded one")
+    helpers.assertTrue(ns.characterRecipesDB.recipes[-4405] ~= nil, "scopes without it keep the item's entry")
+    ns.accountRecipesDB.recipes[9006] = nil
+    mock.Fire("PLAYER_LOGIN")
+
+    -- A profession window lists the recipe later: its entry replaces the item's.
+    ns.sharedDB.recipeCatalog[9005] = { n = "Fundgürtel", p = "Schmiedekunst", o = 12345 }
+    mock.Fire("PLAYER_LOGIN")
+    helpers.assertEqual(ns.accountRecipesDB.recipes[-4405], nil, "item entry dropped")
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[-4405], nil, "with its learned state")
+    helpers.assertTrue(ns.accountRecipesDB.recipes[9005] ~= nil, "catalog recipe listed")
+    helpers.assertEqual(ns.accountRecipesDB.recipes[9005].i, nil, "no item key on a listed recipe")
+
+    for _, itemID in ipairs({ 4405, 4406 }) do
+        ns.accountItemsDB.items[itemID], ns.characterItemsDB.items[itemID] = nil, nil
+        mock.itemClasses[itemID], mock.recipeProfessions[itemID] = nil, nil
+    end
+    ns.accountRecipesDB.recipes[9005], ns.characterRecipesDB.recipes[9005] = nil, nil
+    wipe(ns.sharedDB.recipeCatalog)
+    ns.DataChanged()
+end)
+
 helpers.test("Character mode only uses recipe items of the character", function()
     local accountItems = ns.accountItemsDB.items
     accountItems[4401] = { n = "Rezept: Fundtrank", f = 0, s = 1 }
@@ -791,6 +935,18 @@ helpers.test("Crafts are counted with their results, skill-ups and characters", 
     helpers.assertEqual(cost, 0, "no merchant price")
     helpers.assertEqual(unpriced, 1, "reagent without a price")
     helpers.assertEqual(Crafting.Value({}, 3), nil, "no result, no value")
+    helpers.assertEqual(Crafting.AuctionValue({ o = 12345 }, 3), nil, "no price addon, no auction value")
+    _G.AucAdvanced = {
+        API = {
+            GetMarketValue = function()
+                return 150
+            end,
+        },
+    }
+    local auction, auctionSource = Crafting.AuctionValue({ o = 12345 }, 3)
+    _G.AucAdvanced = nil
+    helpers.assertEqual(auction, 450, "auction value of three items")
+    helpers.assertEqual(auctionSource, "Auctioneer", "source of the auction value")
     helpers.assertEqual(Crafting.Yield(craft, {}), 2, "items per craft")
 
     GameTooltip.hooks.OnTooltipCleared(GameTooltip)
@@ -900,6 +1056,8 @@ helpers.test("Mob loot rows show item icons and the item tooltip on hover", func
     helpers.assertTrue(lootRow ~= nil, "loot row")
     helpers.assertEqual(lootRow.entry.icon, 17345, "item icon")
     helpers.assertEqual(lootRow.entry.value, "100.0%", "drop chance")
+    local color = lootRow.entry.color
+    helpers.assertTrue(color ~= nil and color[1] == 0.0 and color[3] == 0.87, "colored by the rare quality")
     lootRow.__scripts.OnEnter(lootRow)
     helpers.assertEqual(GameTooltip.itemID, 12345, "item tooltip")
     lootRow.__scripts.OnLeave(lootRow)
@@ -1448,6 +1606,40 @@ helpers.test("The overview shows cards for the current place and any other recor
     charDB.quests, charDB.fishing, charDB.gathering = quests, fishing, gathering
 end)
 
+helpers.test("The place menu of the overview groups places by continent", function()
+    local mobs = ns.bestiaryDB.mobs
+    local continentType, zoneType = Enum.UIMapType.Continent, Enum.UIMapType.Zone
+    mock.mapNames[810], mock.mapNames[820] = "Kalimdor", "Eastern Kingdoms"
+    mock.mapNames[811], mock.mapNames[812], mock.mapNames[813] = "Durotar", "Dun Morogh", "Nowhere"
+    mock.mapInfo[810] = { mapType = continentType }
+    mock.mapInfo[820] = { mapType = continentType }
+    mock.mapInfo[811] = { mapType = zoneType, parentMapID = 810 }
+    mock.mapInfo[812] = { mapType = zoneType, parentMapID = 820 }
+    mock.mapInfo[813] = { mapType = zoneType }
+    mobs[8921] = { name = "Eber", kills = 1, sightings = 1, maps = { [811] = true } }
+    mobs[8922] = { name = "Troll", kills = 1, sightings = 1, maps = { [812] = true } }
+    mobs[8923] = { name = "Geist", kills = 1, sightings = 1, maps = { [813] = true } }
+
+    local view = refreshOverview()
+    helpers.assertTrue(mock.MenuItem("Ort", "") ~= nil, "the current place stays on top")
+    helpers.assertEqual(mock.MenuItem("Ort", "Durotar"), nil, "no flat list")
+    helpers.assertTrue(mock.MenuItem("Eastern Kingdoms", "Dun Morogh") ~= nil, "submenu of a continent")
+    helpers.assertTrue(mock.MenuItem("Ohne Kontinent", "Nowhere") ~= nil, "places outside any continent")
+    mock.MenuItem("Kalimdor", "Durotar").setSelected("Durotar")
+    helpers.assertEqual(view.placeMenu:GetText(), "Durotar", "a place from a submenu")
+
+    mobs[8922], mobs[8923] = nil, nil
+    view:Refresh()
+    helpers.assertEqual(view.placeMenu:GetText(), "Durotar", "the choice stays")
+    helpers.assertTrue(mock.MenuItem("Ort", "Durotar") ~= nil, "one continent needs no submenu")
+
+    mobs[8921] = nil
+    for _, mapID in ipairs({ 810, 811, 812, 813, 820 }) do
+        mock.mapNames[mapID], mock.mapInfo[mapID] = nil, nil
+    end
+    view:Refresh()
+end)
+
 -- Other tabs may use the same key, so look for the selected row itself.
 local function selected(key)
     return mock.Find(frame, function(widget)
@@ -1862,10 +2054,19 @@ helpers.test("Places are stored once and refined by precise ones", function()
     helpers.assertEqual(#Locations.Decode(record.spots), 2, "another map is another place")
     helpers.assertEqual(Locations.Format({ x = 455, y = 675 }), "45.5, 67.5")
 
-    for index = 1, 30 do
-        Locations.Add(record, { mapID = 3, x = index * 30, y = 10 }, true)
+    Locations.Add(record, { mapID = 1, x = 480, y = 670 }, false)
+    helpers.assertEqual(#Locations.Decode(record.spots), 2, "a place within the radius is merged")
+
+    for index = 1, 32 do
+        Locations.Add(record, { mapID = 3, x = index * 31, y = 10 }, true)
     end
-    helpers.assertEqual(#Locations.Decode(record.spots), 20, "the list is limited")
+    local spots = Locations.Decode(record.spots)
+    helpers.assertEqual(#spots, 32, "each map keeps its own places")
+    helpers.assertEqual(spots[1].mapID, 1, "a full map does not push out another")
+    helpers.assertEqual(spots[3].x, 93, "a full map drops its oldest place")
+
+    Locations.Add(record, { mapID = 3, x = 500, y = 500 }, false)
+    helpers.assertEqual(#Locations.Decode(record.spots), 32, "a full map takes no rough place")
 
     mock.playerPosition = nil
     helpers.assertEqual(Locations.Here(), nil, "no position in a dungeon")
@@ -3044,7 +3245,7 @@ helpers.test("Tabs are grouped, fit the smallest window and count new entries", 
     end
     helpers.assertEqual(
         table.concat(order, " "),
-        "dashboard goals search bestiary quests encounters compendium collection gathering fishing recipes crafting books notes chronicle"
+        "dashboard goals search bestiary quests encounters instances compendium collection gathering fishing recipes crafting books notes chronicle"
     )
     -- The smallest window leaves 600 - 58 - 50 pixels.
     helpers.assertTrue(tabs.totalHeight <= 492, "height")
@@ -3891,7 +4092,8 @@ helpers.test("The library groups writings by continent and zone", function()
         "continents, then zones, then writings"
     )
     helpers.assertEqual(view.scroll.data[2].indent, 14, "zones are indented")
-    helpers.assertEqual(view.scroll.data[3].indent, 14, "writings are indented")
+    helpers.assertEqual(view.scroll.data[3].indent, 28, "writings are indented below their zone")
+    helpers.assertEqual(view.scroll.data[#view.scroll.data].indent, 14, "writings without a zone below their header")
 
     ns.db.collapsed["continent:710"] = true
     view:Refresh()
@@ -4221,6 +4423,15 @@ helpers.test("NPC services are recorded when their window opens", function()
     mock.Fire("TAXIMAP_OPENED", 1)
     mock.RunTimers()
 
+    -- Without a subtitle the second line holds the level, which names no trainer.
+    mock.unitTooltips.npc = { "Groum Steinbart", "Stufe 30 Humanoid" }
+    mock.Fire("TRAINER_SHOW")
+    helpers.assertEqual(ns.Services.NpcServices.Text(ns.bestiaryDB.npcs[6100]), "Flugmeister, Lehrer, Reparatur")
+    mock.unitTooltips.npc = { "Groum Steinbart", "Jägerlehrer", "Stufe 30 Humanoid" }
+    mock.Fire("TRAINER_SHOW")
+    mock.unitTooltips.npc = nil
+    mock.RunTimers()
+
     _G.UnitGUID = originalGUID
     _G.UnitCanAttack = originalCanAttack
 
@@ -4228,11 +4439,12 @@ helpers.test("NPC services are recorded when their window opens", function()
     for _, scope in ipairs(ns.recordScopes) do
         local entry = scope.bestiary.npcs[6100]
         helpers.assertTrue(entry ~= nil, "npc recorded")
-        helpers.assertEqual(entry.services, "flight,repair", "each service once")
+        helpers.assertEqual(entry.services, "flight,repair,trainer", "each service once")
+        helpers.assertEqual(entry.trainer, "Jägerlehrer", "trainer subtitle")
         helpers.assertTrue(entry.spots ~= nil, "precise place")
     end
     local entry = ns.bestiaryDB.npcs[6100]
-    helpers.assertEqual(Services.Text(entry), "Flugmeister, Reparatur", "titles in order")
+    helpers.assertEqual(Services.Text(entry), "Flugmeister, Jägerlehrer, Reparatur", "titles in order")
 
     -- The service filter of the bestiary only lists NPCs with a chosen service.
     local function npcRow()
@@ -5767,4 +5979,235 @@ helpers.test("An item named by a quest follows a recipe of that name", function(
     known[2738] = nil
     ns.DataChanged()
     ns.db.options.errandsAllQuests = false
+end)
+
+helpers.test("Instances tell runs apart by the copy in looted GUIDs", function()
+    local Instances = ns.Services.Instances
+    local clock = os.time()
+    local realTime = _G.time
+    _G.time = function()
+        return clock
+    end
+    local function enter()
+        mock.instanceType, mock.instanceName, mock.instanceID = "party", "Burg Schattenfang", 48
+        mock.difficultyID, mock.difficultyName, mock.groupSize = 1, "Normal", 5
+        mock.Fire("PLAYER_ENTERING_WORLD")
+    end
+    local function leave()
+        mock.Fire("PLAYER_LEAVING_WORLD")
+        mock.instanceType, mock.instanceName, mock.instanceID = "none", nil, nil
+        mock.Fire("PLAYER_ENTERING_WORLD")
+    end
+    local function loot(guid)
+        mock.SetLoot({ { money = true, sources = { guid, 1 } } })
+        mock.Fire("LOOT_OPENED")
+        mock.SetLoot({})
+        mock.Fire("LOOT_CLOSED")
+    end
+
+    enter()
+    loot("Creature-0-1-33-100-3866-0000000001")
+    local record = Instances.Get(48)
+    helpers.assertEqual(record.runs[1].copy, nil, "a GUID of another instance")
+    loot("Creature-0-1-48-100-3866-0000000001")
+    helpers.assertEqual(record.runs[1].copy, "100", "copy of the first loot")
+
+    -- Back late into the same copy: the run goes on.
+    leave()
+    clock = clock + Instances.REENTRY + 1
+    enter()
+    helpers.assertEqual(#record.runs, 2, "guessed as a new run")
+    loot("Creature-0-1-48-100-3867-0000000002")
+    helpers.assertEqual(#record.runs, 1, "joined to the earlier run")
+    helpers.assertEqual(record.visits, 1)
+
+    -- Back soon into a reset copy: a new run.
+    leave()
+    clock = clock + 60
+    enter()
+    helpers.assertEqual(#record.runs, 1, "guessed as the same run")
+    loot("Creature-0-1-48-200-3866-0000000003")
+    helpers.assertEqual(#record.runs, 2, "reset copy")
+    helpers.assertEqual(record.runs[2].copy, "200")
+    helpers.assertEqual(record.visits, 2)
+    leave()
+
+    _G.time = realTime
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bundle.instances[48] = nil
+    end
+    ns.characterDB.meta.instanceRun = nil
+end)
+
+helpers.test("Instances record runs, boss fights, deaths, loot and money", function()
+    local Instances = ns.Services.Instances
+    local clock = os.time()
+    _G.time = function()
+        return clock
+    end
+    local function enter(id)
+        mock.instanceType, mock.instanceName, mock.instanceID = "party", "Todesminen", id
+        mock.difficultyID, mock.difficultyName, mock.groupSize = 1, "Normal", 5
+        mock.Fire("PLAYER_ENTERING_WORLD")
+    end
+    local function leave()
+        mock.Fire("PLAYER_LEAVING_WORLD")
+        mock.instanceType, mock.instanceName, mock.instanceID = "none", nil, nil
+        mock.Fire("PLAYER_ENTERING_WORLD")
+    end
+
+    -- The loading screen begins at the entrance.
+    mock.Fire("PLAYER_LEAVING_WORLD")
+    enter(36)
+    helpers.assertEqual(Instances.CurrentID(), 36, "run in progress")
+    for _, scope in ipairs(ns.recordScopes) do
+        local record = scope.bundle.instances[36]
+        helpers.assertEqual(record.visits, 1, "both scopes")
+        helpers.assertEqual(record.kind, "party")
+        helpers.assertEqual(#record.runs, 1)
+        helpers.assertEqual(record.runs[1].difficultyName, "Normal")
+        helpers.assertTrue(record.spots ~= nil, "entrance")
+    end
+
+    -- A wipe, a death and a kill of the same boss.
+    mock.Fire("ENCOUNTER_START", 1, "Edwin VanCleef", 1, 5)
+    clock = clock + 30
+    mock.Fire("ENCOUNTER_END", 1, "Edwin VanCleef", 1, 5, 0)
+    mock.Fire("PLAYER_DEAD")
+    mock.Fire("ENCOUNTER_START", 1, "Edwin VanCleef", 1, 5)
+    clock = clock + 95
+    mock.Fire("ENCOUNTER_END", 1, "Edwin VanCleef", 1, 5, 1, { { creatureID = 639, creatureName = "VanCleef" } })
+    mock.SetLoot({
+        {
+            link = "|cff0070dd|Hitem:5191|h[Cruel Barb]|h|r",
+            name = "Cruel Barb",
+            quality = 3,
+            sources = { "Creature-0-1-0-0-639-0000000639", 1 },
+        },
+        { money = true, sources = { "Creature-0-1-0-0-639-0000000639", 100 } },
+    })
+    mock.Fire("LOOT_OPENED")
+    mock.SetLoot({})
+    mock.money = mock.money + 250
+    mock.Fire("PLAYER_MONEY")
+    mock.Fire("LOOT_CLOSED")
+
+    local record = Instances.Get(36)
+    local boss = record.bosses[1]
+    helpers.assertEqual(boss.kills .. "/" .. boss.wipes, "1/1", "kill and wipe")
+    helpers.assertEqual(boss.best, 95, "duration of the kill")
+    helpers.assertTrue(boss.creatures[639], "boss creature")
+    helpers.assertEqual(record.deaths, 1, "death")
+    helpers.assertEqual(record.loot, "5191:1", "loot")
+    helpers.assertEqual(record.money, 250, "money")
+    local run = record.runs[1]
+    helpers.assertEqual(run.kills .. " " .. run.deaths .. " " .. run.money, "1 1 250", "run totals")
+
+    -- Running back in after the wipe continues the run, later visits start a new one.
+    clock = clock + 60
+    leave()
+    helpers.assertEqual(Instances.CurrentID(), nil, "left")
+    helpers.assertEqual(run.finish, clock, "run ended")
+    clock = clock + 120
+    enter(36)
+    helpers.assertEqual(#record.runs, 1, "same run after a short time")
+    helpers.assertEqual(record.visits, 1)
+    clock = clock + 40
+    leave()
+    helpers.assertEqual(record.time, 225, "time inside both times")
+    clock = clock + Instances.REENTRY + 1
+    mock.finderGroup = true
+    mock.Fire("PLAYER_LEAVING_WORLD")
+    enter(36)
+    mock.finderGroup = false
+    helpers.assertEqual(#record.runs, 2, "new run")
+    helpers.assertEqual(record.visits, 2)
+    helpers.assertEqual(record.runs[2].kills, 0, "fresh counters")
+
+    -- A reload inside keeps the run.
+    mock.Fire("PLAYER_LEAVING_WORLD")
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    helpers.assertEqual(#record.runs, 2, "no run after a reload")
+    helpers.assertEqual(Instances.CurrentID(), 36)
+    leave()
+
+    -- Loot outside of instances and battlegrounds is not recorded.
+    mock.instanceType = "pvp"
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    helpers.assertEqual(Instances.CurrentID(), nil, "battlegrounds are no instances")
+    mock.instanceType = "none"
+    Instances.AddLoot(5191, 1)
+    helpers.assertEqual(record.loot, "5191:1", "loot outside does not count")
+
+    -- Locks of the client are read when shown; clients without them have none.
+    mock.locks =
+        { { name = "Todesminen", reset = 3600, difficultyName = "Heroisch", bosses = 5, killed = 2, instanceID = 36 } }
+    local locks = Instances.Locks(36)
+    helpers.assertEqual(#locks, 1, "one lock")
+    helpers.assertEqual(locks[1].killed .. "/" .. locks[1].bosses, "2/5")
+    local count = _G.GetNumSavedInstances
+    _G.GetNumSavedInstances = nil
+    helpers.assertEqual(#Instances.Locks(36), 0, "no lock API")
+    _G.GetNumSavedInstances = count
+
+    -- The tab, the chronicle, the search and the notes know the instance.
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.InstancesBrowser.Build(host)
+    view:Reveal(36)
+    helpers.assertTrue(selected("instance:36"), "instance selected")
+    local bossRow = rowIn(view.detail.links, "boss:1")
+    helpers.assertEqual(bossRow.moduleID, "bestiary", "boss opens the bestiary")
+    helpers.assertEqual(bossRow.target, 639)
+    helpers.assertTrue(rowIn(view.detail.links, "item:5191") ~= nil, "loot row")
+    helpers.assertTrue(rowIn(view.detail.links, "run:" .. record.runs[2].start) ~= nil, "run row")
+    local lockShown = false
+    for _, row in ipairs(view.detail.facts.rows) do
+        lockShown = lockShown or (row.value:GetText() or ""):find("2/5 Bosse", 1, true) ~= nil
+    end
+    helpers.assertTrue(lockShown, "lock fact")
+    view.search:SetText("cruel")
+    view:Rebuild()
+    helpers.assertEqual(#view.scroll.data, 2, "kind header and the instance found by its loot")
+    view.search:SetText("")
+
+    local page = ns.Modules.SearchPage.Build(host)
+    page:SetQuery("vancleef")
+    helpers.assertTrue(rowIn(page.results, "instance:36") ~= nil, "search by boss")
+
+    local kinds = {}
+    for _, event in ipairs(ns.Services.Chronicle.Collect()) do
+        if event.target == 36 then
+            kinds[#kinds + 1] = event.kind
+        end
+    end
+    table.sort(kinds)
+    helpers.assertEqual(table.concat(kinds, " "), "boss instance", "chronicle events")
+
+    local link = ns.Services.Notes.LinkKey("instances", 36)
+    helpers.assertEqual(ns.Widgets.LinkRows.ForLink(link).target, 36, "linked note")
+    host:Hide()
+
+    _G.time = os.time
+    mock.locks = {}
+    for _, scope in ipairs(ns.recordScopes) do
+        wipe(scope.bundle.instances)
+        scope.bestiary.mobs[639] = nil
+    end
+    ns.characterDB.meta.instanceRun = nil
+    ns.DataChanged()
+end)
+
+helpers.test("Mobs never seen as a unit show no count of sightings", function()
+    local Bestiary = ns.Services.Bestiary
+    helpers.assertFalse(Bestiary.ShowsSightings({ sightings = 0, kills = 2 }, "mob"), "known from kills only")
+    helpers.assertTrue(Bestiary.ShowsSightings({ sightings = 3 }, "mob"), "seen mob")
+    helpers.assertTrue(Bestiary.ShowsSightings({ sightings = 0 }, "npc"), "npcs keep the count")
+
+    ns.bestiaryDB.mobs[8960] = { kills = 2, sightings = 0, maps = {}, firstSeen = os.time() }
+    local host = CreateFrame("Frame", nil, frame)
+    local detail = ns.Modules.BestiaryDetail.Build(host)
+    detail:SetEntry({ id = 8960, kind = "mob", kills = 2, sightings = 0, maps = {} })
+    helpers.assertEqual(detail.status:GetText(), "Kills: 2", "no sightings in the status line")
+    host:Hide()
+    ns.bestiaryDB.mobs[8960] = nil
 end)

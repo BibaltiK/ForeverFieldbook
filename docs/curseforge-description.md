@@ -66,6 +66,10 @@ Open it with **`/ff`**, the minimap button or the addon compartment.
 **Encounters**
 - Players you met through whispers, emotes, trades, duels and groups.
 
+**Instances**
+- Every dungeon and raid run with boss kills, wipes, fastest kill, deaths, loot and
+  money, plus the current instance lock.
+
 **Notes**
 - Your own notes with tags and item, quest and spell links.
 - A stored position that appears as a pin on the world map.
@@ -212,6 +216,10 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 
 **Begegnungen**
 - Spieler, die dir per Flüstern, Emote, Handel, Duell oder Gruppe begegnet sind.
+
+**Instanzen**
+- Jeder Dungeon- und Schlachtzugsdurchlauf mit Boss-Kills, Wipes, schnellstem Kill,
+  Toden, Beute und Gold, dazu die aktuelle Instanzsperre.
 
 **Notizen**
 - Eigene Notizen mit Tags und Links zu Gegenständen, Quests und Zaubern.

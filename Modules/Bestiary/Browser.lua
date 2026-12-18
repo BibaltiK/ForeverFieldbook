@@ -304,6 +304,7 @@ function BestiaryBrowser.Build(parent)
             spots = entry.spots,
             vendor = entry.vendor,
             services = entry.services,
+            trainer = entry.trainer,
             seen = entry.seen,
             levelMin = entry.levelMin,
             levelMax = entry.levelMax,
@@ -318,7 +319,8 @@ function BestiaryBrowser.Build(parent)
     end
 
     local function creatureRow(definition, creatureID, entry, displayName)
-        local value = L["Seen %d times"]:format(entry.sightings or 0)
+        local value = Bestiary.ShowsSightings(entry, definition.id) and L["Seen %d times"]:format(entry.sightings or 0)
+            or nil
         local valueOf = definition.id == "mob" and Bestiary.valueOf[sortMode]
         if valueOf then
             -- Show what the list is sorted by.

@@ -31,6 +31,7 @@ Chronicle.groups = {
     "book",
     "place",
     "encounter",
+    "instance",
     "note",
 }
 
@@ -46,6 +47,7 @@ local GROUP_LABELS = {
     book = "Documents",
     place = "Fishing and gathering places",
     encounter = "Encounters",
+    instance = "Instances",
     note = "Notes",
 }
 
@@ -91,6 +93,13 @@ local KINDS = {
         moduleID = "gathering",
     },
     encounter = { group = "encounter", text = "Met %s", icon = ns.Constants.icons.encounter, moduleID = "encounters" },
+    instance = {
+        group = "instance",
+        text = "First visit: %s",
+        icon = ns.Constants.icons.instance,
+        moduleID = "instances",
+    },
+    boss = { group = "instance", text = "Boss defeated: %s", icon = ns.Constants.icons.boss, moduleID = "instances" },
     note = { group = "note", text = "Note written: %s", icon = ns.Constants.icons.notes, moduleID = "notes" },
 }
 
@@ -229,6 +238,19 @@ local function addRecords(out)
     end
     for guid, entry in pairs(ns.charDB and ns.charDB.encounters or EMPTY) do
         push(out, entry.firstSeen, "encounter", entry.name, guid)
+    end
+    for instanceID, record in pairs(ns.charDB and ns.charDB.instances or EMPTY) do
+        push(
+            out,
+            record.firstSeen,
+            "instance",
+            Services.Instances.Title(record, instanceID),
+            instanceID,
+            record.firstSeenBy
+        )
+        for _, boss in pairs(record.bosses) do
+            push(out, boss.firstKill, "boss", boss.name, instanceID)
+        end
     end
     for noteID, note in pairs(ns.charDB and ns.charDB.notes or EMPTY) do
         local title = ns.Util.Trim(note.title)

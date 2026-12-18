@@ -46,7 +46,7 @@ Addon-Liste aktivieren und mit `/ff` oder über das Addon-Symbol öffnen.
 
 - **Alles in einem Fenster** – eine Übersicht sowie Tabs für Notizen, Sammlung,
   Bestiarium, Gegenstände, Quests, Bibliothek, Rezepte, Berufe, Angeln, Rohstoffe,
-  Begegnungen, Ziele, Chronik und Suche. Eine grüne Zahl zeigt, was seit dem letzten
+  Begegnungen, Instanzen, Ziele, Chronik und Suche. Eine grüne Zahl zeigt, was seit dem letzten
   Öffnen eines Tabs neu ist.
 - **Listen, die mitdenken** – Suchpräfixe wie `item:`, `mob:`, `zone:` und `tag:`,
   Mehrfachfilter, Datumsfilter, Gruppierung und Sortierung, alles pro Tab gemerkt.

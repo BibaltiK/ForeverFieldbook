@@ -76,7 +76,7 @@ function LinkRows.Recipe(recipeID, value)
         target = recipe and recipeID or nil,
         itemID = recipe and recipe.o,
         text = recipe and recipe.n or (L["Recipe #%d"]):format(recipeID),
-        icon = recipe and ns.Compat.ItemIcon(recipe.o) or Constants.icons.recipe,
+        icon = recipe and ns.Compat.ItemIcon(recipe.o or recipe.i) or Constants.icons.recipe,
         value = value,
     }
 end
@@ -174,6 +174,20 @@ function LinkRows.Encounter(guid, value)
     }
 end
 
+function LinkRows.Instance(instanceID, value)
+    local record = Services.Instances.Get(instanceID)
+    return {
+        key = "instance:" .. instanceID,
+        moduleID = "instances",
+        target = record and instanceID or nil,
+        text = Services.Instances.Title(record, instanceID),
+        icon = Constants.icons.instance,
+        mapSpot = record and Services.Locations.First(record),
+        borderColor = Constants.pins.instance.color,
+        value = value,
+    }
+end
+
 -- Spells have no tab, so these rows only name them.
 function LinkRows.Spell(spellID, value)
     local name, icon = ns.Compat.SpellInfo(spellID)
@@ -209,6 +223,7 @@ local byModule = {
     fishing = LinkRows.Fishing,
     gathering = LinkRows.Gathering,
     encounters = LinkRows.Encounter,
+    instances = LinkRows.Instance,
 }
 
 -- The record a note is linked to, or nil for an unknown link.

@@ -29,7 +29,8 @@ There are no libraries to install and no external services involved.
 The window opens on the **Overview**. It shows how many creatures, items, quests,
 recipes and documents are recorded, how many of them are new today, the open quests,
 creatures, resources, fishing places and merchants of your current place, and the
-latest entries of all tabs. A menu lets you switch to any other place with records.
+latest entries of all tabs. A menu lets you switch to any other place with records;
+once they lie on more than one continent, it lists them in one submenu per continent.
 
 Clicking a tile opens its tab. If something was added today, the tab opens with the
 newest entries first until you open the tab in some other way. Hovering a tile names

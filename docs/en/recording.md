@@ -27,11 +27,12 @@ The **Recording** options page switches these categories on or off independently
 | Resources | Herbs, ores and other resources you gather, and where. |
 | Professions | What you craft, how often and how many items it made. |
 | Encounters | Players you group, trade, whisper, duel, emote or exchange buffs with. Turning it off keeps no record of other players. |
+| Instances | Your runs through dungeons and raids: boss fights, deaths, loot and money. |
 | Library | Books, letters and plaques you read. Without it, no pages are turned automatically. |
 
 A category that is off records nothing new but keeps everything already recorded.
 Notes, goals, the chronicle, recipes and collection are written independently of
-these eight switches but are covered by the global pause.
+these nine switches but are covered by the global pause.
 
 Two main-page options refine recording: **Track nameplates** also records creatures
 shown above their heads (more sightings, more memory), and **Capture all pages when
@@ -50,6 +51,9 @@ opening** reads every page of an opened book automatically.
   option comes from the reward dialogue. Currency and reputation rewards are skipped.
 - Encounters count groups and direct interactions with players, not merely seeing
   them. Whisper and emote texts are never stored, only the player names.
+- Instances record a run from entering to leaving a dungeon, raid or scenario, with
+  the boss fights from the start and end of each encounter, deaths, and loot and money
+  from loot windows inside.
 - The chronicle takes its historic entries from the dates already kept by the other
   tabs. Level ups, deaths, discovered areas, new flight paths and hearthstone binds
   are recorded from this version on.

@@ -19,7 +19,7 @@ you can read them in order like a book, or use the table to start where you need
 | --- | --- |
 | [1. Getting started](getting-started.md) | Installation, opening the window, data mode, first steps. |
 | [2. The interface](interface.md) | Window, minimap button, navigation, lists, filters, date filter, search prefixes, detail views, map pins and tooltips. |
-| [3. Tabs and their records](tabs.md) | Every tab in detail: goals, search, notes, collection, bestiary, items, quests, library, recipes, professions with the errands, fishing, resources, encounters and chronicle. |
+| [3. Tabs and their records](tabs.md) | Every tab in detail: goals, search, notes, collection, bestiary, items, quests, library, recipes, professions with the errands, fishing, resources, encounters, instances and chronicle. |
 | [4. Recording](recording.md) | What is recorded, how to pause it, per-category switches and the limits of the client. |
 | [5. Options](options.md) | The Blizzard settings pages: display, recording, map, data, language, font sizes, windows and errands. |
 | [6. Data and backups](data.md) | Data sets, export, import, merge, replace, thinning out and resets. |

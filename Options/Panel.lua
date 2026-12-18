@@ -186,6 +186,13 @@ local function buildDisplay(y)
     y = y - ROW_STEP
     addCheckbox(
         y,
+        "showAuctionPrices",
+        L["Show auction prices"],
+        L["Shows auction prices in the details of the items and professions tabs, read from Auctionator, TradeSkillMaster, AuctionMaster, Auction House DataBase or Auctioneer, whichever is installed. The Fieldbook does not scan the auction house itself."]
+    )
+    y = y - ROW_STEP
+    addCheckbox(
+        y,
         "announceRares",
         L["Report rare creatures"],
         L["Reports a rare creature in the chat with a warning sound when you see it, and how long ago it was seen last."]
@@ -336,7 +343,7 @@ function Options:Build()
     end
 
     panel = CreateFrame("Frame", "ForeverFieldbookOptionsPanel", UIParent)
-    panel:SetSize(700, 640)
+    panel:SetSize(700, 670)
     -- The settings canvas reparents and shows the frame when the category is
     -- opened; hide it now so the widgets do not float over UIParent at login.
     panel:Hide()

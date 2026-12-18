@@ -26,6 +26,7 @@ keyboard shortcuts, troubleshooting and development notes.
 | `/ff fishing` | Open the fishing tab. |
 | `/ff resources` | Open the resources tab (`/ff gathering` also works). |
 | `/ff encounters` | Open the encounters tab. |
+| `/ff instances` | Open the instances tab. |
 | `/ff chronicle` | Open the chronicle. |
 | `/ff note <text>` | Write a note at your current position; without text, open a new note. |
 | `/ff target` | Keep the abilities window open without a target, or close it again. |
@@ -61,7 +62,7 @@ compartment.
 
 ## Troubleshooting
 
-- **Nothing is being recorded.** Check **Pause recording** and the eight switches on
+- **Nothing is being recorded.** Check **Pause recording** and the nine switches on
   the [Recording](recording.md#categories) page. A login reminder appears while
   recording is paused.
 - **Kills are missing.** A corpse counts once per session, and kills whose GUIDs the
@@ -82,6 +83,9 @@ compartment.
   installed; otherwise the game's own map pin is used.
 - **No coordinates in a dungeon.** The client does not expose dungeon positions, so
   no place pins are stored there.
+- **Show on map shows only some places.** Pins appear only on the map of their zone;
+  switch the open world map to another zone to see its places. The continent and
+  world map show none.
 - **Text is too small or too large.** Use the [Font sizes](options.md#font-sizes)
   page; books and notes allow a larger offset than other groups.
 - **A note lost its changes.** Notes are kept only with **Save**; leaving a note with

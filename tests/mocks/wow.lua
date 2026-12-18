@@ -1065,8 +1065,43 @@ function mock.Install()
     _G.IsInInstance = function()
         return mock.instanceType ~= "none", mock.instanceType
     end
+    -- Dungeons set instanceID, difficulty and groupSize as well.
     _G.GetInstanceInfo = function()
-        return mock.instanceName or "", mock.instanceType
+        return mock.instanceName or "",
+            mock.instanceType,
+            mock.difficultyID or 0,
+            mock.difficultyName or "",
+            5,
+            0,
+            false,
+            mock.instanceID,
+            mock.groupSize or 0
+    end
+    -- Instance locks as { name, reset, difficultyName, bosses, killed, instanceID }.
+    mock.locks = {}
+    _G.GetNumSavedInstances = function()
+        return #mock.locks
+    end
+    _G.GetSavedInstanceInfo = function(index)
+        local lock = mock.locks[index]
+        return lock.name,
+            1,
+            lock.reset,
+            2,
+            true,
+            false,
+            0,
+            false,
+            5,
+            lock.difficultyName,
+            lock.bosses,
+            lock.killed,
+            false,
+            lock.instanceID
+    end
+    _G.RequestRaidInfo = function() end
+    _G.IsPartyLFG = function()
+        return mock.finderGroup == true
     end
     _G.IsInGroup = function()
         return mock.grouped == true
@@ -1284,9 +1319,49 @@ function mock.Install()
             return 2
         end,
         GetItemInfoInstant = function(itemID)
-            return itemID, "Miscellaneous", "Junk", "", 5000 + itemID, mock.itemClasses[itemID] or 15, 0
+            local profession = mock.recipeProfessions[itemID]
+            local subClassName, subClassID = profession or "Junk", profession and 4 or 0
+            return itemID, "Miscellaneous", subClassName, "", 5000 + itemID, mock.itemClasses[itemID] or 15, subClassID
         end,
     }
+
+    -- Items the client has cached, by name, and item tooltips as lists of texts.
+    mock.cachedItems = {}
+    mock.itemTooltips = {}
+    -- Like the client, unknown names give 0.
+    _G.C_Item.GetItemIDForItemInfo = function(name)
+        return mock.cachedItems[name] or 0
+    end
+    _G.C_TooltipInfo = {
+        GetItemByID = function(itemID)
+            local texts = mock.itemTooltips[itemID]
+            if not texts then
+                return nil
+            end
+            local lines = {}
+            for index, text in ipairs(texts) do
+                lines[index] = { type = 0, leftText = text }
+            end
+            return { lines = lines }
+        end,
+        GetUnit = function(unit)
+            local texts = mock.unitTooltips[unit]
+            if not texts then
+                return nil
+            end
+            local lines = {}
+            for index, text in ipairs(texts) do
+                lines[index] = { type = index == 1 and 2 or 0, leftText = text }
+            end
+            return { lines = lines }
+        end,
+    }
+    -- Unit tooltips as lists of texts, by unit token.
+    mock.unitTooltips = {}
+    _G.LEVEL = "Stufe"
+    _G.ITEM_SPELL_TRIGGER_ONUSE = "Benutzen:"
+    _G.ITEM_SPELL_KNOWN = "Bereits bekannt"
+    _G.ITEM_REQ_SKILL = "Benötigt %1$s"
 
     _G.C_Item.GetItemClassInfo = function()
         return "Verschiedenes"
@@ -1299,6 +1374,7 @@ function mock.Install()
 
     mock.merchantStock = merchantStock
     mock.itemClasses = {}
+    mock.recipeProfessions = {}
     _G.GetMerchantNumItems = function()
         return #merchantStock
     end
@@ -1589,8 +1665,10 @@ function mock.Install()
         Profession = { Herbalism = 4, Mining = 6, Fishing = 10, Skinning = 11 },
         LootSlotType = { None = 0, Item = 1, Money = 2, Currency = 3 },
         ItemClass = { Recipe = 9, Questitem = 12 },
+        ItemRecipeSubclass = { Book = 0, Blacksmithing = 4 },
         CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 },
         TooltipDataType = { Item = 0, Unit = 2, Object = 4 },
+        TooltipDataLineType = { None = 0, Blank = 1, SellPrice = 11, Separator = 23 },
         DamageMeterType = { HealingDone = 2, DamageTaken = 7, EnemyDamageTaken = 10 },
         AddOnRestrictionState = { Inactive = 0, Activating = 1, Active = 2 },
         FlightPathState = { Current = 0, Reachable = 1, Unreachable = 2 },

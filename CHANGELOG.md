@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- Places: creatures and items keep up to 30 places per zone instead of 20 in total,
+  so a zone with many finds no longer pushes out the places of other zones. When a
+  zone is full, a precise place replaces the oldest one of that zone. Places within
+  3 % of the map (before 2 %) are merged, so pins on the world map no longer cover
+  each other. Places recorded before stay as they are. Help, guides and tests
+  updated; help and guides also explain which zone **Show on map** opens and that its
+  pins appear only on the map of their zone.
+- Bestiary: a trainer is named by its subtitle once its trainer window opens, e.g.
+  "Hunter Trainer" instead of "Trainer", in the services of the detail view, the list
+  and the overview, and in the chat notice. Trainers recorded before show the
+  subtitle after their next visit. Tests updated.
+- Items: the detail view shows the auction price of the price addon you already use,
+  with the addon and the age of its price ("Auctionator, 3 d ago"). It asks
+  Auctionator, TradeSkillMaster, AuctionMaster (also with AuctionMaster: Data),
+  Auction House DataBase and Auctioneer in that order through their public APIs;
+  DataStore_Auctions and ForeverForge Auction offer no price API. The Fieldbook does
+  not scan the auction house and stores no prices; a source that raises errors is
+  left out for the session. New option **Show auction prices** (on by default).
+  Guides, help and tests updated.
+- Professions: **Cost and profit** also shows the auction price of the result from
+  the same price addons, and the profit uses the better of merchant and auction house
+  ("Profit at the auction house", before its cut). In German the merchant line is
+  now called „Händler-Verkaufswert des Ergebnisses“.
+- Overview: the place menu lists the other places in one submenu per continent,
+  places outside any continent last, so it stays short with many recorded places.
+  The current place stays on top; with places on a single continent the list stays
+  flat. Guides and tests updated.
+- Library: grouped by continent and zone, the writings are indented one step past
+  their zone, so they stand apart from the zone headers.
+- Recipes: a recipe item met at a merchant, in loot or in the mail now lists its
+  recipe as **seen** right away, without opening the profession window again, also
+  for professions you cannot learn. If no profession window ever listed the recipe,
+  it is listed by the item: named after it ("Plans: …"), under the profession of the
+  item and with the item as source. Result and reagents come from the item's tooltip;
+  a reagent whose item is not known yet is shown greyed out by its name and filled in
+  once the client loads it. Its "Already known" line marks the recipe as learned
+  for the character. Once a window lists the recipe, the full entry replaces it. Recipe items recorded before are listed at
+  the next login. Guides and tests updated.
 - Professions: the reagents of the calculator show the amount in your bags first and
   the amount needed second ("0 / 1"), like the professions window and the errands;
   before, "1 / 0" read as one of none.
@@ -21,7 +59,24 @@
   restriction ends, for example after leaving the dungeon (unless the meter was
   reset); updates with a secret session id read every session the meter keeps. In
   debug mode a notice counts the hidden fights and names each boss. Guides and tests
-  updated.
+  updated. Mobs known only from kills, loot or the meter no longer show "Seen 0 times"
+  in the list and the detail pane.
+- New tab **Instances** (`/ff instances`): every dungeon, raid and scenario you visit
+  gets a record. A visit is a run with date, difficulty, duration, boss kills, deaths,
+  loot and money; going back in within 15 minutes (for example after a wipe) or a
+  reload inside continues it. The first loot reads the copy of the instance from the
+  corpse's GUID and corrects that guess: going back into the same copy continues the
+  run however late, a reset copy starts a new one (debug mode names the copy). The
+  last 30 runs are kept. Boss fights count kills, wipes and the fastest kill and open
+  the boss in the bestiary. The detail pane shows visits, time inside, your level, looted money, the current instance lock where the
+  client has one, the creatures, quests and documents of the instance, its entrance
+  on the map and linked notes. The list filters by kind, zone and date, sorts and
+  groups by kind or continent; the search, the overview's newest entries and the
+  chronicle (first visit, first kill of a boss) include instances. New recording
+  category **Instances** and data set of the same name. Loot won by a roll is not
+  counted. Help, guides and tests updated.
+- Tabs are 2 pixels lower so that all of them still fit the smallest window.
+- Bestiary: the loot of a creature is colored by item quality, like item rows elsewhere.
 
 ## v1.60.1-0.6.2
 

@@ -155,7 +155,10 @@ ns.UI.Help.topics = {
                     "Set goal",
                     "Marks the record as a goal. A star then shows it in the lists. Click Goal set to remove the goal.",
                 },
-                { "Show on map", "Opens the world map with a pin for every recorded place of the record." },
+                {
+                    "Show on map",
+                    "Shows every recorded place of the record. The map opens at your current zone if the record has a place there, otherwise at the zone of its first place.",
+                },
                 {
                     "Add note",
                     "Opens a new note linked to the record; it is stored when you save it. The record lists its notes, and the note opens the record again.",
@@ -173,14 +176,15 @@ ns.UI.Help.topics = {
         icon = icons.location,
         sections = {
             {
-                { "Click a place", "Opens the world map with that place." },
+                { "Click a place", "Opens the world map at its zone and highlights it." },
                 { "Right-click a place", "Sets a waypoint to it." },
                 { "Click a pin on the world map", "Sets a waypoint to it. Hover a pin for its name." },
                 {
                     "TomTom",
                     "When TomTom is installed and Use the TomTom arrow is on, waypoints are set there and its arrow shows the way. Otherwise the game's own map pin is used.",
                 },
-                "Creatures and gathered items keep up to 20 places each. A sighting uses your own position and is approximate; looting, trading and quest windows make a place precise.",
+                "Creatures and gathered items keep up to 30 places per zone; places close to each other are merged. A sighting uses your own position and is approximate; looting, trading and quest windows make a place precise. When a zone is full, a precise place replaces its oldest one; other zones keep their places.",
+                "Pins appear only on the map of their zone, not on the continent or world map. Switch the open map to another zone to see the places there.",
                 "Dungeons have no coordinates, and the map cannot be opened during combat.",
                 "Notes with a place appear as pins when Show notes on the world map is on. The size of the pins is set in the options.",
             },
@@ -286,7 +290,7 @@ ns.UI.Help.topics = {
                 { "/ff", "Opens or closes the window. /fieldbook works the same." },
                 {
                     "/ff and a tab",
-                    "Opens that tab: dashboard, search, goals, notes, collection, bestiary, books, items, quests, recipes, crafting, fishing, resources, encounters or chronicle.",
+                    "Opens that tab: dashboard, search, goals, notes, collection, bestiary, books, items, quests, recipes, crafting, fishing, resources, encounters, instances or chronicle.",
                 },
                 {
                     "/ff note and a text",
@@ -486,6 +490,10 @@ ns.UI.Help.topics = {
                     "Detail view",
                     "Lists merchants with prices, mobs with drop chances, fishing and gathering places, and the quests and recipes that need or reward the item.",
                 },
+                {
+                    "Auction price",
+                    "Shown when Auctionator, TradeSkillMaster, AuctionMaster, Auction House DataBase or Auctioneer knows the item, with the addon and the age of its price. Show auction prices in the options turns it off.",
+                },
                 { "Click an entry in the detail view", "Opens that merchant, mob, place, quest or recipe." },
                 {
                     "Errands button",
@@ -578,7 +586,7 @@ ns.UI.Help.topics = {
                 },
                 {
                     "Crafts to plan",
-                    "Lists the reagents for that many crafts with the amount in your bags, where to get them and the profit at merchant prices.",
+                    "Lists the reagents for that many crafts with the amount in your bags, where to get them and the profit at merchants or at the auction house, whichever is better.",
                 },
                 {
                     "To the errands",
@@ -628,6 +636,22 @@ ns.UI.Help.topics = {
                 { "Forget", "Deletes all encounters with that player after asking." },
                 { "Right-click a player", "Opens the game's player menu to whisper, invite or befriend them." },
                 "Hovering a known player in the game shows your encounters in the tooltip.",
+            },
+        },
+    },
+    {
+        module = "instances",
+        sections = {
+            {
+                "Dungeons, raids and scenarios you visited. Every visit is a run; going back in within 15 minutes, such as after a wipe, continues it. The first loot shows the copy of the instance: the same copy continues the run even later, a reset one starts a new run.",
+                { "Filter", "Kind, zone of the entrance and date." },
+                { "Sort and Group by", "Last visit, A-Z or most visits; grouped by kind or continent." },
+                {
+                    "Detail view",
+                    "Shows visits, time inside, your level, deaths, looted money and the current instance lock, then the boss fights with kills, wipes and the fastest kill, the loot, the runs and the creatures, quests and documents found there.",
+                },
+                { "Click a boss", "Opens it in the bestiary once the end of the fight named it." },
+                "Loot counts what you took from loot windows inside; items won by a roll are not counted.",
             },
         },
     },

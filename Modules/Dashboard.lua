@@ -60,6 +60,14 @@ local recentSources = {
         label = "Encounter",
         detail = Services.Encounters.LastKind,
     },
+    {
+        fetch = Services.Instances.Newest,
+        build = LinkRows.Instance,
+        label = "Instance",
+        detail = function(record)
+            return Services.Instances.KindLabel(record.kind)
+        end,
+    },
     { fetch = Services.Notes.Newest, build = LinkRows.Note, label = "Note" },
 }
 
@@ -419,18 +427,38 @@ local function resizeLine(frames, width)
     end
 end
 
--- The current place first, then all other places with records by name.
+local function byLabel(left, right)
+    return left.label < right.label
+end
+
+-- The current place first, then all other places with records by name. Places
+-- on more than one continent get a submenu per continent, those outside any
+-- continent last.
 local function placeItems(places, current)
-    local items = {}
-    for name in pairs(places) do
+    local groups, ordered = {}, {}
+    for name, mapIDs in pairs(places) do
         if name ~= current then
-            items[#items + 1] = { id = name, label = name }
+            local key, title = Grouping.ContinentGroup(next(mapIDs))
+            local group = groups[key]
+            if not group then
+                group = { label = title, items = {}, last = key == "none" }
+                groups[key] = group
+                ordered[#ordered + 1] = group
+            end
+            group.items[#group.items + 1] = { id = name, label = name }
         end
     end
-    table.sort(items, function(left, right)
+    for index = 1, #ordered do
+        table.sort(ordered[index].items, byLabel)
+    end
+    table.sort(ordered, function(left, right)
+        if left.last ~= right.last then
+            return right.last
+        end
         return left.label < right.label
     end)
 
+    local items = #ordered == 1 and ordered[1].items or ordered
     local short = current or L["Unknown place"]
     table.insert(items, 1, {
         id = CURRENT_PLACE,

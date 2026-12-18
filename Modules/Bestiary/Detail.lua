@@ -47,19 +47,11 @@ end
 local function lootRows(loot, kills)
     local rows = {}
     for itemID, drops in pairs(LootCodec.Decode(loot)) do
-        local item = Items.Get(itemID)
-        local questKind = QuestItems.Kind(itemID)
-        local row = {
-            key = "loot:" .. itemID,
-            itemID = itemID,
-            moduleID = "compendium",
-            target = item and itemID,
-            text = (item and item.n) or (L["Item #%d"]):format(itemID),
-            icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
-            questKind = questKind,
-            drops = drops,
-        }
-        ns.Widgets.SetDropChance(row, drops, kills, questKind == "item")
+        -- The item row brings the quality color of the item.
+        local row = LinkRows.Item(itemID)
+        row.key = "loot:" .. itemID
+        row.drops = drops
+        ns.Widgets.SetDropChance(row, drops, kills, row.questKind == "item")
         rows[#rows + 1] = row
     end
 
@@ -328,7 +320,10 @@ function BestiaryDetail.Build(parent)
         name:SetText(displayName)
         name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
 
-        local statusLines = { (L["Seen %d times"]):format(entry.sightings or 0) }
+        local statusLines = {}
+        if Bestiary.ShowsSightings(entry, entry.kind) then
+            statusLines[1] = (L["Seen %d times"]):format(entry.sightings or 0)
+        end
         if entry.kind == "mob" then
             table.insert(statusLines, 1, (L["Kills: %d"]):format(entry.kills or 0))
         end
@@ -381,6 +376,7 @@ function BestiaryDetail.Build(parent)
     end)
 
     object.panel = panel
+    object.status = status
     object.model = model
     object.links = links
     object.buttons = buttons

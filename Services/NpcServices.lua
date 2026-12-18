@@ -2,7 +2,8 @@ local _, ns = ...
 
 -- Services that NPCs offer, such as flight masters, trainers or bankers. A
 -- service is recorded when its window opens, together with the precise place of
--- the NPC. Records keep them in `services` as "flight,trainer,...".
+-- the NPC. Records keep them in `services` as "flight,trainer,...", and the
+-- subtitle of a trainer, such as "Hunter Trainer", in `trainer`.
 local NpcServices = ns.Services.NpcServices
 local Bestiary = ns.Services.Bestiary
 local Compat = ns.Compat
@@ -43,11 +44,13 @@ function NpcServices.List(entry)
     return list
 end
 
--- The titles of all services of a record, or nil when it has none.
+-- The titles of all services of a record, or nil when it has none. A trainer
+-- is named by its subtitle once it is known.
 function NpcServices.Text(entry)
     local list = NpcServices.List(entry)
     for index = 1, #list do
-        list[index] = NpcServices.Title(list[index])
+        local service = list[index]
+        list[index] = service == "trainer" and entry.trainer or NpcServices.Title(service)
     end
 
     return #list > 0 and table.concat(list, ", ") or nil
@@ -69,11 +72,15 @@ function NpcServices.Record(service)
     end
 
     Bestiary.Record("npc")
+    local subtitle = service == "trainer" and Compat.UnitSubtitle("npc") or nil
     for _, scope in ipairs(ns.recordScopes) do
         local entry = scope.bestiary.npcs[creatureID] or scope.bestiary.mobs[creatureID]
+        if entry and subtitle then
+            entry.trainer = subtitle
+        end
         if entry and add(entry, service) and scope.character then
             local name = entry.name or ns.L["Unknown creature #%d"]:format(creatureID)
-            ns.Announce(NpcServices.Title(service), name, ns.ChatColors.merchant)
+            ns.Announce(subtitle or NpcServices.Title(service), name, ns.ChatColors.merchant)
         end
     end
 

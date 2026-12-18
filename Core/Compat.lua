@@ -43,6 +43,47 @@ function Compat.ItemInfo(itemID)
     return { id = itemID, name = name, link = link, quality = quality, icon = icon }
 end
 
+-- The id of an item named so, or nil unless the client has the item cached; the
+-- client answers 0 for names it does not know.
+function Compat.ItemIDByName(name)
+    if type(name) ~= "string" or name == "" then
+        return nil
+    end
+
+    local itemID = C_Item.GetItemIDForItemInfo(name)
+    if itemID == nil or Compat.IsSecret(itemID) or itemID <= 0 then
+        return nil
+    end
+
+    return itemID
+end
+
+-- Line types of an item tooltip that carry no text of the item.
+local SKIPPED_TOOLTIP_LINES = {
+    [Enum.TooltipDataLineType.Blank] = true,
+    [Enum.TooltipDataLineType.SellPrice] = true,
+    [Enum.TooltipDataLineType.Separator] = true,
+}
+
+-- The left texts of the item's tooltip in order, or nil while the client has
+-- none for it.
+function Compat.ItemTooltipTexts(itemID)
+    local data = C_TooltipInfo and C_TooltipInfo.GetItemByID(itemID)
+    if type(data) ~= "table" or type(data.lines) ~= "table" then
+        return nil
+    end
+
+    local texts = {}
+    for _, line in ipairs(data.lines) do
+        local text = line.leftText
+        if not SKIPPED_TOOLTIP_LINES[line.type] and type(text) == "string" and not Compat.IsSecret(text) then
+            texts[#texts + 1] = text
+        end
+    end
+
+    return texts
+end
+
 -- The price a merchant pays for the item in copper, or nil while it is not loaded.
 function Compat.SellPrice(itemID)
     local price = select(11, C_Item.GetItemInfo(itemID))
@@ -53,17 +94,36 @@ function Compat.SellPrice(itemID)
     return price
 end
 
--- Icon and class of items never change, and lists ask for them per row, so
--- both are read once per session.
-local itemIcons, itemClasses = {}, {}
+-- Icon, class and subclass of items never change, and lists ask for them per
+-- row, so they are read once per session.
+local itemIcons, itemClasses, recipeProfessions = {}, {}, {}
+-- Recipe books teach no recipe of a profession. Clients without the enum use the
+-- same subclass id.
+local BOOK_SUBCLASS = Enum.ItemRecipeSubclass and Enum.ItemRecipeSubclass.Book or 0
+
+-- The subclass name of a recipe item is the name of its profession, e.g.
+-- "Schmiedekunst", or false when it names none.
+local function recipeProfession(subClassName, subClassID)
+    if Compat.IsSecret(subClassID) or Compat.IsSecret(subClassName) or subClassID == BOOK_SUBCLASS then
+        return false
+    end
+    if type(subClassName) ~= "string" or subClassName == "" then
+        return false
+    end
+
+    return subClassName
+end
 
 local function readInstant(itemID)
-    local _, _, _, _, icon, classID = C_Item.GetItemInfoInstant(itemID)
+    local _, _, subClassName, _, icon, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
     if icon ~= nil and not Compat.IsSecret(icon) then
         itemIcons[itemID] = icon
     end
     if classID ~= nil and not Compat.IsSecret(classID) then
         itemClasses[itemID] = classID
+        if classID == Enum.ItemClass.Recipe then
+            recipeProfessions[itemID] = recipeProfession(subClassName, subClassID)
+        end
     end
 end
 
@@ -89,6 +149,16 @@ function Compat.ItemClass(itemID)
     end
 
     return itemClasses[itemID]
+end
+
+-- The profession a recipe item belongs to, by the client's localized name, or
+-- nil for books and other items.
+function Compat.RecipeProfession(itemID)
+    if Compat.ItemClass(itemID) ~= Enum.ItemClass.Recipe then
+        return nil
+    end
+
+    return recipeProfessions[itemID] or nil
 end
 
 function Compat.ItemCount(itemID)
@@ -143,6 +213,19 @@ function Compat.InteractionCreatureID()
     end
 
     return Compat.CreatureIDFromGUID(guid)
+end
+
+-- The subtitle under the name of a creature, such as "Hunter Trainer", or nil
+-- when it has none. Without a subtitle the second tooltip line holds the level.
+function Compat.UnitSubtitle(unit)
+    local data = C_TooltipInfo and C_TooltipInfo.GetUnit(unit)
+    local line = type(data) == "table" and type(data.lines) == "table" and data.lines[2]
+    local text = type(line) == "table" and line.leftText
+    if type(text) ~= "string" or Compat.IsSecret(text) or text == "" or text:find(LEVEL, 1, true) then
+        return nil
+    end
+
+    return text
 end
 
 -- Returns nil for secret and empty values.
@@ -869,6 +952,74 @@ function Compat.InstanceName()
     end
 
     return readable(name)
+end
+
+-- Instance types of dungeons, raids and scenarios; battlegrounds and arenas are not recorded.
+local RECORDED_INSTANCES = { party = true, raid = true, scenario = true }
+
+-- The dungeon, raid or scenario the player is in as { id, name, kind,
+-- difficultyID, difficultyName, groupSize }, or nil anywhere else.
+function Compat.CurrentInstance()
+    local name, instanceType, difficultyID, difficultyName, _, _, _, instanceID, groupSize = GetInstanceInfo()
+    instanceType, instanceID = readable(instanceType), readable(instanceID)
+    if not instanceType or not RECORDED_INSTANCES[instanceType] or not instanceID then
+        return nil
+    end
+
+    return {
+        id = instanceID,
+        name = readable(name),
+        kind = instanceType,
+        difficultyID = readable(difficultyID),
+        difficultyName = readable(difficultyName),
+        groupSize = readable(groupSize),
+    }
+end
+
+-- Returns the id and name of a boss fight from ENCOUNTER_START or ENCOUNTER_END,
+-- and whether it was won; `success` is 1 for a kill.
+function Compat.Encounter(encounterID, encounterName, success)
+    return readable(encounterID), readable(encounterName), readable(success) == 1
+end
+
+-- The instance locks of the character as { id, name, resetAt, difficultyName,
+-- extended, bosses, killed }. Clients without instance locks have none.
+function Compat.SavedInstances()
+    local locks = {}
+    if not GetNumSavedInstances or not GetSavedInstanceInfo then
+        return locks
+    end
+
+    local now = time()
+    for index = 1, readable(GetNumSavedInstances()) or 0 do
+        local name, _, reset, _, locked, extended, _, _, _, difficultyName, bosses, killed, _, instanceID =
+            GetSavedInstanceInfo(index)
+        if Compat.Boolean(locked) and readable(instanceID) and readable(reset) then
+            locks[#locks + 1] = {
+                id = instanceID,
+                name = readable(name),
+                resetAt = now + reset,
+                difficultyName = readable(difficultyName),
+                extended = Compat.Boolean(extended) == true,
+                bosses = readable(bosses),
+                killed = readable(killed),
+            }
+        end
+    end
+
+    return locks
+end
+
+-- True in a group of the dungeon finder, which teleports into the instance.
+function Compat.InFinderGroup()
+    return IsPartyLFG ~= nil and Compat.Boolean(IsPartyLFG()) == true
+end
+
+-- Asks the server for the instance locks; UPDATE_INSTANCE_INFO follows.
+function Compat.RequestInstanceLocks()
+    if RequestRaidInfo then
+        RequestRaidInfo()
+    end
 end
 
 function Compat.PetSpeciesID(petGUID)

@@ -240,6 +240,13 @@ function Bestiary.Record(unit)
     end)
 end
 
+-- Mobs known only from kills, loot or the damage meter were never seen as a
+-- unit, such as in dungeons where the client hides them. Their count of
+-- sightings means nothing and is not shown.
+function Bestiary.ShowsSightings(entry, kind)
+    return kind ~= "mob" or (entry.sightings or 0) > 0
+end
+
 -- A creature id exists in only one of the stores.
 function Bestiary.Find(creatureID)
     return Bestiary.Get("mob", creatureID) or Bestiary.Get("npc", creatureID)

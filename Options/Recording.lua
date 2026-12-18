@@ -44,6 +44,11 @@ local CATEGORIES = {
         description = "Players you group, trade, whisper, duel, emote or exchange buffs with. Turn off to keep no record of other players.",
     },
     {
+        id = "instances",
+        label = "Instances",
+        description = "Your runs through dungeons and raids: boss fights, deaths, loot and money.",
+    },
+    {
         id = "books",
         label = "Library",
         description = "Books, letters and plaques you read. Without it, no pages are turned automatically.",

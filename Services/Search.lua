@@ -347,6 +347,14 @@ Search.relations = {
             return anySpot(entry.spots, test)
         end,
     },
+    instances = {
+        zone = function(record, _, test)
+            return anyKey(record.maps, test) or anySpot(record.spots, test)
+        end,
+        item = function(record, _, test)
+            return anyLoot(record.loot, test)
+        end,
+    },
     notes = {
         zone = function(note, _, test)
             return anySpot(note.spot, test)

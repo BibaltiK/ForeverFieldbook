@@ -206,7 +206,7 @@ function RecipesBrowser.Build(parent)
                     entry = detailEntry(recipeID, recipe),
                     text = name,
                     subtitle = ("%s · %s"):format(profession, ns.Services.Recipes.SourceText(recipe)),
-                    icon = ns.Compat.ItemIcon(recipe.o) or Constants.icons.recipe,
+                    icon = ns.Compat.ItemIcon(recipe.o or recipe.i) or Constants.icons.recipe,
                     value = isKnown and L["learned"] or L["seen"],
                     valueColor = isKnown and Theme.colors.positive or nil,
                     sortName = name,

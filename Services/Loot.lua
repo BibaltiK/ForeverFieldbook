@@ -9,6 +9,7 @@ local Items = ns.Services.Items
 local Locations = ns.Services.Locations
 local Fishing = ns.Services.Fishing
 local Gathering = ns.Services.Gathering
+local Instances = ns.Services.Instances
 local Compat = ns.Compat
 local Colors = ns.ChatColors
 
@@ -117,6 +118,7 @@ local function captureSource(guid, quantity, itemID, name, quality, isFishing)
     known[dropKey] = true
     rememberedCount = rememberedCount + 1
     Items.Record(itemID, name, quality, quantity)
+    Instances.AddLoot(itemID, quantity)
 
     local creatureID = creatureIDFromGUID(guid)
     if creatureID then
@@ -195,6 +197,7 @@ function Loot.OnMoneyChanged()
         end
     end
 
+    Instances.AddMoney(gained)
     ns.Debug(ns.L["Loot"], ns.Services.Vendor.FormatPrice(gained), Colors.loot)
     ns.DataChanged()
 end
@@ -254,6 +257,11 @@ function Loot.Capture()
 
     local slots = GetNumLootItems()
     ns.Debug(ns.L["Loot window"], ns.L["%d slots"]:format(slots), Colors.loot)
+
+    -- The corpses tell which copy of an instance the run is in.
+    for slot = 1, slots do
+        Instances.NoteGUID(Compat.LootSources(slot)[1])
+    end
 
     local isFishing = Compat.IsFishingLoot()
     local caught = {}

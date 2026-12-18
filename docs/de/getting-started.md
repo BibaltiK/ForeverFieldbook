@@ -31,7 +31,8 @@ Das Fenster öffnet sich auf der **Übersicht**. Sie zeigt, wie viele Kreaturen,
 Gegenstände, Quests, Rezepte und Dokumente erfasst sind, wie viele davon heute neu
 sind, die offenen Quests sowie Kreaturen, Rohstoffe, Angelplätze und Händler des
 aktuellen Orts und die neuesten Einträge aller Tabs. Über ein Menü wechselst du zu
-jedem anderen Ort mit Einträgen.
+jedem anderen Ort mit Einträgen; liegen sie auf mehreren Kontinenten, zeigt es je
+Kontinent ein Untermenü.
 
 Ein Klick auf eine Kachel öffnet den zugehörigen Tab. Wurde heute etwas hinzugefügt,
 öffnet er mit den neuesten Einträgen zuerst, bis du ihn auf andere Weise öffnest.

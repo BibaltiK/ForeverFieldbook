@@ -35,6 +35,8 @@ Constants.icons = {
     fishing = "Interface\\Icons\\Trade_Fishing",
     gathering = "Interface\\Icons\\Trade_Herbalism",
     encounter = "Interface\\Icons\\INV_Misc_GroupLooking",
+    instance = "Interface\\Icons\\INV_Misc_Key_03",
+    boss = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
     npc = "Interface\\Icons\\INV_Misc_Head_Human_01",
     vendor = "Interface\\Icons\\INV_Misc_Coin_01",
     location = "Interface\\Icons\\INV_Misc_Map_01",
@@ -82,6 +84,7 @@ Constants.pins = {
     note = { color = { 1.0, 0.72, 0.3 }, icon = Constants.icons.notes },
     service = { color = { 0.35, 0.85, 0.8 }, icon = Constants.icons.npc },
     rare = { color = { 0.65, 0.8, 0.95 }, icon = Constants.icons.bestiary },
+    instance = { color = { 0.85, 0.35, 0.95 }, icon = Constants.icons.instance },
 }
 
 Constants.layout = {

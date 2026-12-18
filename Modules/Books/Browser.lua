@@ -246,7 +246,9 @@ function BooksBrowser.Build(parent)
 
                 local row = rowFor(key, entry)
                 continent.count = continent.count + 1
+                -- A writing sits one step to the right of its header.
                 if continentKey == "none" then
+                    row.indent = ZONE_INDENT
                     continent.rows[#continent.rows + 1] = row
                 else
                     local zoneKey, zoneTitle = Grouping.ZoneGroup(entry.maps)
@@ -257,7 +259,7 @@ function BooksBrowser.Build(parent)
                         continent.zones[zoneKey] = zone
                         continent.zoneList[#continent.zoneList + 1] = zone
                     end
-                    row.indent = ZONE_INDENT
+                    row.indent = 2 * ZONE_INDENT
                     zone.rows[#zone.rows + 1] = row
                 end
             end

@@ -27,7 +27,7 @@ function Items.Record(itemID, name, quality, quantity, silent)
         return
     end
 
-    local renamed = false
+    local renamed, added = false, false
     local now = time()
     local who = ns.Compat.PlayerFullName()
     for _, scope in ipairs(ns.recordScopes) do
@@ -36,6 +36,7 @@ function Items.Record(itemID, name, quality, quantity, silent)
         if not entry then
             entry = { f = 0, s = now, sb = who }
             items[itemID] = entry
+            added = true
             if scope.character and not silent then
                 ns.Announce(ns.L["New item"], name or ns.L["Item #%d"]:format(itemID), ns.ChatColors.item)
             end
@@ -63,6 +64,13 @@ function Items.Record(itemID, name, quality, quantity, silent)
     -- Active quests find their items by name, so a new name can be a match.
     if renamed then
         ns.Services.QuestItems.RequestScan()
+    end
+
+    -- A new recipe item lists the recipe it teaches as seen.
+    if (added or renamed) and ns.Compat.ItemClass(itemID) == Enum.ItemClass.Recipe then
+        if ns.Services.Recipes.AdoptForItem(itemID, name or Items.Name(itemID)) then
+            ns.DataChanged()
+        end
     end
 end
 

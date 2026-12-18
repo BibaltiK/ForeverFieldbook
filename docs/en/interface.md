@@ -127,12 +127,19 @@ Most detail views share the buttons at the bottom:
 
 ## Places and the world map
 
-Creatures and gathered items remember up to 20 places each. The player's position is
-used, so a sighting is approximate; looting, trading and quest windows make a place
-precise. Dungeons have no coordinates.
+Creatures and gathered items remember up to 30 places per zone. Places less than 3 %
+of the map apart count as one place. The player's position is used, so a sighting is
+approximate; looting, trading and quest windows make a place precise and replace the
+places around it. When a zone is full, a precise place replaces the oldest place of
+that zone, and a sighting is not added; the places of other zones stay. Dungeons have
+no coordinates.
 
-A click on a place or **Show on map** opens the world map with a pin for every place
-of the entry. A right-click sets a waypoint. Pins show the found item or the kind of
+A click on a place opens the world map at its zone and highlights it. **Show on map**
+shows every place of the entry: it opens your current zone if the entry has a place
+there, otherwise the zone of its first place. Pins appear only on the zone map, not on
+the continent or world map; switch the open map to another zone to see the places
+there. Items also show the places of the creatures that drop or sell them. A
+right-click on a place sets a waypoint. Pins show the found item or the kind of
 entry with a ring in the colour of that kind; hovering a pin names it, and a click on
 it sets a waypoint. Their size is set in the options. The map cannot be opened during
 combat.

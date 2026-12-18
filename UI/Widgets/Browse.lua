@@ -67,9 +67,27 @@ local function enableReset(dropdown, sections, onResetState)
     end)
 end
 
+-- The shown text of the entry `value` among `items` and their submenus.
+local function labelIn(items, value)
+    for index = 1, #items do
+        local item = items[index]
+        if item.items then
+            local label = labelIn(item.items, value)
+            if label then
+                return label
+            end
+        elseif item.id == value then
+            return item.short or ns.L[item.label]
+        end
+    end
+
+    return nil
+end
+
 -- WoW-style dropdown built on the client's filter dropdown template. Each
 -- section is a titled group of radio entries: { title, items = { {id, label} },
--- getValue(), setValue(id) }. Sections with `multiple` come from Widgets.Facets and
+-- getValue(), setValue(id) }. An item with its own `items` instead of an `id`
+-- opens a submenu of these radio entries. Sections with `multiple` come from Widgets.Facets and
 -- open a submenu of check boxes. With `showValue`, the button shows the selected
 -- label of the first section, or the `short` text of the item; otherwise it
 -- shows `text`. Menus higher than `maxHeight` scroll. A section with `build`
@@ -79,15 +97,7 @@ function Widgets.CreateMenuDropdown(parent, options)
     local sections = options.sections
 
     local function labelOf(section)
-        local value = section.getValue()
-        for index = 1, #section.items do
-            local item = section.items[index]
-            if item.id == value then
-                return item.short or ns.L[item.label]
-            end
-        end
-
-        return ns.L[section.items[1].label]
+        return labelIn(section.items, section.getValue()) or ns.L[section.items[1].label]
     end
 
     function dropdown:Sync()
@@ -99,18 +109,27 @@ function Widgets.CreateMenuDropdown(parent, options)
         self:ValidateResetState()
     end
 
+    local function addRadioItems(description, section, items)
+        for itemIndex = 1, #items do
+            local item = items[itemIndex]
+            if item.items then
+                local submenu = description:CreateButton(ns.L[item.label])
+                submenu:SetScrollMode(SUBMENU_HEIGHT)
+                addRadioItems(submenu, section, item.items)
+            else
+                description:CreateRadio(ns.L[item.label], function(id)
+                    return section.getValue() == id
+                end, function(id)
+                    section.setValue(id)
+                    dropdown:Sync()
+                end, item.id)
+            end
+        end
+    end
+
     local function addRadios(rootDescription, section)
         rootDescription:CreateTitle(section.title)
-
-        for itemIndex = 1, #section.items do
-            local item = section.items[itemIndex]
-            rootDescription:CreateRadio(ns.L[item.label], function(id)
-                return section.getValue() == id
-            end, function(id)
-                section.setValue(id)
-                dropdown:Sync()
-            end, item.id)
-        end
+        addRadioItems(rootDescription, section, section.items)
     end
 
     dropdown:SetupMenu(function(_, rootDescription)

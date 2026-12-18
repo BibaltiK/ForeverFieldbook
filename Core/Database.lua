@@ -10,6 +10,8 @@ local function accountDefaults()
             showIDs = false,
             showKillTooltip = true,
             showTargetInfo = true,
+            -- Item details show the price of the auction price addon the player uses.
+            showAuctionPrices = true,
             -- Removing an errand from its menu asks first.
             confirmErrandRemove = true,
             -- Accepted quests add what they need to the errands.
@@ -41,6 +43,7 @@ local function accountDefaults()
                 fishing = true,
                 gathering = true,
                 encounters = true,
+                instances = true,
                 books = true,
                 crafting = true,
             },
@@ -156,6 +159,11 @@ local function accountDefaults()
             chronicleDate = {},
             chronicleKinds = {},
             chronicleGroup = "month",
+            instancesKinds = {},
+            instancesZones = {},
+            instancesDate = {},
+            instancesSort = "recent",
+            instancesGroup = "kind",
             fishingSort = "name",
             fishingGroup = "zone",
             fishingZones = {},
@@ -205,7 +213,8 @@ function ns.SetRecordingPaused(paused)
 end
 
 -- Data that follows the active mode: notes, opened writings, tracked collection
--- items, quests, fishing and gathering places, crafts, met players, the events
+-- items, quests, fishing and gathering places, crafts, met players, visited
+-- instances, the events
 -- of the chronicle, the goals and the dates of newly acquired mounts and pets.
 local function bundleDefaults()
     return {
@@ -219,6 +228,7 @@ local function bundleDefaults()
         gathering = {},
         crafting = {},
         encounters = {},
+        instances = {},
         chronicle = {},
         goals = {},
     }
@@ -243,6 +253,8 @@ local function characterDefaults()
         -- the player joined or formed the group on purpose.
         group = {},
         groupChosen = false,
+        -- `instanceRun` names the run of a dungeon or raid in progress, see
+        -- Services/Instances.lua.
     }
     return defaults
 end

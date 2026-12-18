@@ -137,12 +137,21 @@ Die meisten Detailansichten teilen sich die Schaltflächen unten:
 
 ## Orte und Weltkarte
 
-Kreaturen und geerntete Gegenstände merken sich bis zu 20 Orte. Die Position des
+Kreaturen und geerntete Gegenstände merken sich je Zone bis zu 30 Orte. Orte, die
+weniger als 3 % der Karte auseinanderliegen, gelten als ein Ort. Die Position des
 Spielers wird verwendet, eine Sichtung ist daher ungefähr; Plündern, Handeln und
-Questfenster machen einen Ort exakt. In Dungeons gibt es keine Koordinaten.
+Questfenster machen einen Ort exakt und ersetzen die Orte um ihn herum. Ist eine Zone
+voll, ersetzt ein exakter Ort den ältesten Ort dieser Zone, und eine Sichtung wird
+nicht aufgenommen; die Orte anderer Zonen bleiben. In Dungeons gibt es keine
+Koordinaten.
 
-Ein Klick auf einen Ort oder **Auf Karte zeigen** öffnet die Weltkarte mit einer
-Markierung für jeden Ort des Eintrags. Ein Rechtsklick setzt einen Waypoint.
+Ein Klick auf einen Ort öffnet die Weltkarte in seiner Zone und hebt ihn hervor.
+**Auf Karte zeigen** zeigt alle Orte des Eintrags: Es öffnet deine aktuelle Zone, wenn
+der Eintrag dort einen Ort hat, sonst die Zone seines ersten Orts. Markierungen
+erscheinen nur auf der Zonenkarte, nicht auf der Kontinent- oder Weltkarte; wechsle
+die offene Karte in eine andere Zone, um die Orte dort zu sehen. Gegenstände zeigen
+auch die Orte der Kreaturen, die sie fallen lassen oder verkaufen. Ein Rechtsklick auf
+einen Ort setzt einen Waypoint.
 Markierungen zeigen den gefundenen Gegenstand oder die Art des Eintrags, mit einem
 Ring in der Farbe der Art; beim Überfahren nennt eine Markierung ihren Namen, ein Klick
 auf sie setzt einen Waypoint. Die Größe wird in den Optionen eingestellt. Im Kampf

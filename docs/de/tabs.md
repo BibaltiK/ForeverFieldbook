@@ -170,6 +170,13 @@ der Gegenstand im Postfach liegt. Zugeschickte, gekaufte, getragene und gelagert
 Gegenstände zählen nicht als Funde. Gegenstände gegen Nachnahme werden nach der
 Bezahlung erfasst.
 
+Die Detailansicht zeigt den günstigsten Händlerpreis und, wenn **Auktionspreise
+anzeigen** an ist, den Auktionspreis des Preis-Addons, das du nutzt: Auctionator,
+TradeSkillMaster, AuctionMaster, Auction House DataBase oder Auctioneer, in dieser
+Reihenfolge gefragt. In Klammern folgen das Addon und das Alter seines Preises, etwa
+„Auctionator, vor 3 T“. Das Fieldbook durchsucht das Auktionshaus nicht und speichert
+keine Auktionspreise.
+
 Die Detailansicht listet in einklappbaren Gruppen:
 
 - die Händler, die den Gegenstand verkaufen, nach Zone, mit ihren Preisen;
@@ -281,9 +288,17 @@ Ergebnis, die Zutaten mit ihren Mengen und ob das Rezept gelernt ist. Es werden 
 gelernte Rezepte, solche, deren Rezeptgegenstand im Gegenstände-Tab liegt, und solche,
 die eine noch nicht abgegebene Quest als Ziel nennt, aufgelistet, nicht alles, was ein
 Beruf lehren kann. Dafür merkt sich das Feldbuch für den Account jedes Rezept, das ein
-Berufefenster aufgelistet hat; eine später angenommene Quest findet ihr Rezept so, ohne
-dass du das Fenster erneut öffnest, auch wenn es das Fenster eines anderen Charakters
-war. Wie alle Einträge folgen Rezepte
+Berufefenster aufgelistet hat; eine später angenommene Quest oder ein später gesehener
+Rezeptgegenstand (etwa beim Händler oder in der Beute) findet sein Rezept so, ohne dass
+du das Fenster erneut öffnest, auch wenn es das Fenster eines anderen Charakters war.
+Rezeptgegenstände eines Berufs, dessen Fenster noch nie offen war (auch eines, den du
+nicht lernen kannst), listen ihr Rezept trotzdem als gesehen: mit dem Namen aus dem
+Gegenstand („Pläne: …“), dem Beruf des Gegenstands und dem Gegenstand als Quelle.
+Ergebnis und Zutaten stammen aus dem Tooltip des Gegenstands; eine Zutat, deren
+Gegenstand noch unbekannt ist, steht ausgegraut mit ihrem Namen da, bis der Client sie
+kennt. Zeigt der Tooltip „Bereits bekannt“, gilt das Rezept für diesen Charakter als
+gelernt. Listet später ein Berufefenster das Rezept, ersetzt der
+vollständige Eintrag diesen. Wie alle Einträge folgen Rezepte
 dem Datenmodus: Der Charaktermodus listet nur, was dieser Charakter erfasst hat. Der
 Lernzustand ist pro Charakter.
 
@@ -315,8 +330,10 @@ letzten Herstellung und wie viele Fertigkeitspunkte das Rezept gebracht hat. Unt
 **Geplante Herstellungen** gibst du eine Anzahl ein: Die Reagenzien stehen dann mit
 benötigter und mitgeführter Menge da, unter jedem Reagenz die Händler, Sammelorte und
 Kreaturen, von denen es stammt. **Kosten und Gewinn** vergleicht den Händlerpreis der
-Reagenzien mit dem Verkaufswert des Ergebnisses; Reagenzien ohne bekannten Händlerpreis
-werden gesondert gezählt. Der Gegenstands-Tooltip zeigt, wie viele du von einem
+Reagenzien mit dem, was das Ergebnis beim Händler bringt, und, wenn **Auktionspreise
+anzeigen** an ist und ein Preis-Addon es kennt, im Auktionshaus (vor dessen Gebühr). Der
+Gewinn nimmt den besseren der beiden Werte und nennt ihn; Reagenzien ohne bekannten
+Händlerpreis werden gesondert gezählt. Der Gegenstands-Tooltip zeigt, wie viele du von einem
 Gegenstand hergestellt hast.
 
 ### Besorgungen
@@ -432,7 +449,7 @@ werden nicht von offenen Gewässern unterschieden.
 Rohstoffe erfassen jeden Ort, an dem du Kräuter geerntet, Erz abgebaut oder Tiere
 gehäutet hast, nach Zone und Unterzone: jedes Kraut, jeden Ader und jede Kreatur mit
 der Zahl der Ernten, den Chancen ihrer Gegenstände, deiner Fertigkeit beim Sammeln und
-den Positionen der Funde (bis zu 20 pro Quelle und Ort; nah beieinander liegende Funde
+den Positionen der Funde (bis zu 30 pro Quelle und Ort; nah beieinander liegende Funde
 werden zusammengefasst). Die Liste lässt sich nach Beruf filtern.
 
 Eine Ernte zählt, wenn ihr Zauber ein Plünderfenster öffnet, also jede einzelne
@@ -472,6 +489,37 @@ bei einem Namen im Chat: Anflüstern, Einladen, als Freund hinzufügen, Ignorier
 so weiter.
 
 ![Begegnungen](../../Artwork/Screen/06_Encounters.png)
+
+## Instanzen
+
+Dungeons, Schlachtzüge und Szenarien, die du besucht hast, ein Eintrag pro Instanz.
+Schlachtfelder und Arenen werden nicht erfasst.
+
+- Jeder Besuch ist ein **Durchlauf** mit Datum, Schwierigkeitsgrad, Dauer, besiegten
+  Bossen, Toden, Beute und Gold. Gehst du innerhalb von 15 Minuten wieder hinein, etwa
+  als Geist nach einem Wipe, läuft der Durchlauf weiter; auch ein Reload in der Instanz
+  behält ihn. Die erste Beute verrät über die GUID der Leiche die Kopie der Instanz und
+  korrigiert diese Vermutung: Dieselbe Kopie setzt den Durchlauf auch später fort, eine
+  zurückgesetzte beginnt einen neuen. Die letzten 30 Durchläufe bleiben gespeichert.
+- **Bosskämpfe** stammen aus Beginn und Ende eines Encounters: Kills, Wipes und der
+  schnellste Kill. Sobald das Ende eines Kampfes seine Bosse genannt hat, öffnet ein
+  Klick auf den Boss ihn im Bestiarium.
+- **Beute und Gold** sind, was du drinnen aus Plünderfenstern genommen hast, Gold mit
+  deinem Anteil in der Gruppe. Erwürfelte Gegenstände, die dich nur über den Chat
+  erreichen, zählen nicht.
+- **Tode** in der Instanz zählen für den Durchlauf und die Instanz.
+- Der **Eingang** ist der Ort, an dem der Ladebildschirm begann. Teleports des
+  Dungeonbrowsers lassen ihn aus.
+
+Die Detailansicht zeigt außerdem dein Level bei den Besuchen, die Zeit in der Instanz
+und, wo der Client Instanzsperren kennt, die aktuelle Sperre mit Zurücksetzung und
+besiegten Bossen. Darunter folgen die Kreaturen, Quests und Schriftstücke von den
+Karten der Instanz, ihre Eingänge und die verknüpften Notizen.
+
+Die Liste filtert nach Art, Zone des Eingangs und Datum, sortiert nach letztem Besuch,
+A–Z oder den meisten Besuchen und gruppiert nach Art oder Kontinent; das Suchfeld
+findet auch Bosse und Beute. Die Chronik zeigt den ersten Besuch und den ersten Kill
+jedes Bosses.
 
 ## Chronik
 

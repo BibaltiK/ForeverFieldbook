@@ -19,6 +19,9 @@ Tooltip. Hier stellst du ein, was angezeigt und erfasst wird.
   die anvisierte Kreatur. **Zielfenster zeigen** hält es auch ohne Ziel offen, auch nach
   einem Neuladen, bis du es per Rechtsklick oder erneut mit der Schaltfläche schließt;
   dasselbe bewirkt `/ff target`. Das Schloss unten rechts fixiert seinen Platz.
+- **Auktionspreise anzeigen** — zeigt in den Details der Tabs Gegenstände und Berufe
+  Auktionspreise aus Auctionator, TradeSkillMaster, AuctionMaster, Auction House DataBase
+  oder Auctioneer, je nachdem, was installiert ist. Standardmäßig an.
 - **Seltene Gegner melden** — meldet eine seltene Kreatur im Chat mit Warnton und sagt,
   wann sie zuletzt gesehen wurde.
 - **Zonenfilter folgen der aktuellen Zone** — Listen mit Zonenfilter zeigen zuerst nur

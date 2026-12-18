@@ -28,10 +28,24 @@ local function itemRow(key, itemID, count)
     }
 end
 
-local function reagentRows(reagents)
+-- Reagents named by a recipe item's tooltip whose item is not known yet.
+local function namedRow(name, count)
+    return {
+        key = "reagent-name:" .. name,
+        unknown = true,
+        text = name,
+        icon = Constants.icons.item,
+        value = "x" .. count,
+    }
+end
+
+local function reagentRows(reagents, named)
     local rows = {}
     for itemID, count in pairs(LootCodec.Decode(reagents)) do
         rows[#rows + 1] = itemRow("reagent", itemID, count)
+    end
+    for name, count in pairs(named or {}) do
+        rows[#rows + 1] = namedRow(name, count)
     end
 
     table.sort(rows, function(left, right)
@@ -39,7 +53,7 @@ local function reagentRows(reagents)
             return left.text < right.text
         end
 
-        return left.itemID < right.itemID
+        return (left.itemID or 0) < (right.itemID or 0)
     end)
 
     return rows
@@ -145,7 +159,8 @@ function RecipesDetail.Build(parent)
             )
         )
 
-        body:SetText(ns.db and ns.db.options.showIDs and "ID: " .. entry.id or "")
+        -- A recipe known only by its recipe item has no id of its own.
+        body:SetText(ns.db and ns.db.options.showIDs and entry.id > 0 and "ID: " .. entry.id or "")
 
         local groups = {}
         local sources = sourceRows(entry.recipe)
@@ -155,7 +170,7 @@ function RecipesDetail.Build(parent)
         if entry.outputID then
             groups[#groups + 1] = { key = "result", title = L["Result"], rows = { itemRow("result", entry.outputID) } }
         end
-        local reagents = reagentRows(entry.reagents)
+        local reagents = reagentRows(entry.reagents, entry.recipe.u)
         if #reagents > 0 then
             groups[#groups + 1] = { key = "reagents", title = L["Reagents"], rows = reagents }
         end

@@ -8,6 +8,7 @@ local Crafting = ns.Services.Crafting
 local Items = ns.Services.Items
 local LootCodec = ns.Services.LootCodec
 local Vendor = ns.Services.Vendor
+local AuctionPrices = ns.Services.AuctionPrices
 local LinkRows = ns.Widgets.LinkRows
 local Util = ns.Util
 
@@ -92,18 +93,39 @@ local function priceRow(key, text, copper, color)
     }
 end
 
--- Merchant price of the reagents against the sale value of the result.
+-- Merchant price of the reagents against what the result fetches at a
+-- merchant and at the auction house. The profit uses the better of the two.
 local function profitRows(entry, times)
-    local cost, unpriced = Crafting.Cost(entry.recipe, times)
-    local value = Crafting.Value(entry.recipe, Crafting.Yield(entry.craft, entry.recipe) * times)
+    local recipe = entry.recipe
+    local items = Crafting.Yield(entry.craft, recipe) * times
+    local cost, unpriced = Crafting.Cost(recipe, times)
+    local value = Crafting.Value(recipe, items)
     local rows = {
         priceRow("cost", L["Reagents from merchants"], cost),
         priceRow("value", L["Sale value of the result"], value),
     }
-    if value then
-        local profit = value - cost
+
+    local auction, source, age, wholeDays
+    if recipe.o and ns.db and ns.db.options.showAuctionPrices then
+        auction, source, age, wholeDays = Crafting.AuctionValue(recipe, items)
+    end
+    if auction then
+        local text = L["Auction price (%s)"]:format(AuctionPrices.SourceText(source, age, wholeDays))
+        rows[#rows + 1] = priceRow("auction", text, auction)
+    end
+
+    local atAuction = auction and (not value or auction > value)
+    local best = atAuction and auction or value
+    if best then
+        local profit = best - cost
+        local label
+        if atAuction then
+            label = profit >= 0 and L["Profit at the auction house"] or L["Loss at the auction house"]
+        else
+            label = profit >= 0 and L["Profit at merchants"] or L["Loss at merchants"]
+        end
         local color = profit >= 0 and Theme.colors.positive or LOSS_COLOR
-        rows[#rows + 1] = priceRow("profit", profit >= 0 and L["Profit"] or L["Loss"], math.abs(profit), color)
+        rows[#rows + 1] = priceRow("profit", label, math.abs(profit), color)
     end
     if unpriced > 0 then
         rows[#rows + 1] = { key = "price:unpriced", text = L["Reagents without a merchant price: %d"]:format(unpriced) }

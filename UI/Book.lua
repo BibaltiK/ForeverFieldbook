@@ -468,7 +468,7 @@ local function handleSlash(input)
         Book:Open(command)
     else
         print(
-            L["Usage: /ff [dashboard|search|goals|notes|collection|bestiary|books|items|quests|recipes|crafting|fishing|gathering|encounters|chronicle|target|errands|pause|settings] or /ff note <text>"]
+            L["Usage: /ff [dashboard|search|goals|notes|collection|bestiary|books|items|quests|recipes|crafting|fishing|gathering|encounters|instances|chronicle|target|errands|pause|settings] or /ff note <text>"]
         )
     end
 end

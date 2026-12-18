@@ -7,8 +7,10 @@ local _, ns = ...
 local Locations = ns.Services.Locations
 local Compat = ns.Compat
 
-local MAX_SPOTS = 20
-local RADIUS = 20
+-- Per map, so a zone with many finds cannot push out the places of others.
+local MAX_SPOTS_PER_MAP = 30
+-- In tenths of a percent of the map; about the size of a pin on the world map.
+local RADIUS = 30
 
 function Locations.Decode(text)
     local spots = {}
@@ -67,23 +69,33 @@ local function isNear(spot, other)
 end
 
 -- Adds `spot` to the record. A precise spot replaces the ones around it, an
--- approximate one is dropped when the place is already known.
+-- approximate one is dropped when the place is already known. When the map of
+-- the spot is full, a precise spot replaces the oldest one of that map.
 function Locations.Add(record, spot, precise)
     local kept = {}
+    local oldestOnMap
+    local onMap = 0
     local spots = Locations.Decode(record.spots)
     for index = 1, #spots do
-        if not isNear(spots[index], spot) then
-            kept[#kept + 1] = spots[index]
-        elseif not precise then
-            return
+        local other = spots[index]
+        if isNear(other, spot) then
+            if not precise then
+                return
+            end
+        else
+            kept[#kept + 1] = other
+            if other.mapID == spot.mapID then
+                onMap = onMap + 1
+                oldestOnMap = oldestOnMap or #kept
+            end
         end
     end
 
-    if #kept >= MAX_SPOTS then
+    if onMap >= MAX_SPOTS_PER_MAP then
         if not precise then
             return
         end
-        table.remove(kept, 1)
+        table.remove(kept, oldestOnMap)
     end
 
     kept[#kept + 1] = spot

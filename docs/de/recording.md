@@ -27,11 +27,12 @@ Die Optionsseite **Erfassung** schaltet diese Kategorien unabhängig ein oder au
 | Rohstoffe | Kräuter, Erze und andere Rohstoffe, die du sammelst, und wo. |
 | Berufe | Was du herstellst, wie oft und wie viele Gegenstände dabei entstanden sind. |
 | Begegnungen | Spieler, mit denen du gruppierst, handelst, flüsterst, duellierst, Emotes austauschst oder Stärkungen teilst. Aus schaltet jede Aufzeichnung anderer Spieler ab. |
+| Instanzen | Deine Durchläufe durch Dungeons und Schlachtzüge: Bosskämpfe, Tode, Beute und Gold. |
 | Bibliothek | Bücher, Briefe und Tafeln, die du liest. Ohne sie werden keine Seiten automatisch umgeblättert. |
 
 Eine ausgeschaltete Kategorie zeichnet nichts Neues auf, behält aber alles bereits
 Erfasste. Notizen, Ziele, Chronik, Rezepte und Sammlung werden unabhängig von diesen
-acht Schaltern geschrieben, unterliegen aber der globalen Pause.
+neun Schaltern geschrieben, unterliegen aber der globalen Pause.
 
 Zwei Optionen der Hauptseite verfeinern die Erfassung: **Namensplaketten erfassen**
 bezieht auch Kreaturen oberhalb ihrer Köpfe ein (mehr Sichtungen, mehr Speicher), und
@@ -52,6 +53,9 @@ bezieht auch Kreaturen oberhalb ihrer Köpfe ein (mehr Sichtungen, mehr Speicher
   übersprungen.
 - Begegnungen zählen Gruppen und direkte Interaktionen mit Spielern, nicht bloßes
   Sehen. Flüster- und Emote-Texte werden nie gespeichert, nur die Spielernamen.
+- Instanzen erfassen einen Durchlauf vom Betreten bis zum Verlassen eines Dungeons,
+  Schlachtzugs oder Szenarios, mit den Bosskämpfen aus Beginn und Ende jedes
+  Encounters, Toden sowie Beute und Gold aus Plünderfenstern in der Instanz.
 - Die Chronik übernimmt historische Einträge aus den Daten der anderen Tabs.
   Stufenaufstiege, Tode, entdeckte Gebiete, neue Flugrouten und Ruhestein-Bindungen
   werden ab dieser Version erfasst.

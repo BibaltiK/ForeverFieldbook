@@ -156,6 +156,22 @@ local categories = {
         end,
     },
     {
+        moduleID = "instances",
+        collect = function(query)
+            local rows = {}
+            for instanceID, record in pairs(ns.charDB and ns.charDB.instances or {}) do
+                if
+                    Services.Instances.Matches(record, query.text)
+                    and Search.MatchesRelations("instances", record, instanceID, query)
+                then
+                    rows[#rows + 1] = LinkRows.Instance(instanceID)
+                end
+            end
+
+            return rows
+        end,
+    },
+    {
         moduleID = "books",
         collect = function(query)
             local rows = {}

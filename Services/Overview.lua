@@ -77,6 +77,9 @@ local tabRecords = {
     encounters = function()
         return ns.charDB and ns.charDB.encounters, firstSeenAt
     end,
+    instances = function()
+        return ns.charDB and ns.charDB.instances, firstSeenAt
+    end,
 }
 
 -- Number of entries of a tab and how many of them were added since `since`.
