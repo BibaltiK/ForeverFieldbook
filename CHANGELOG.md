@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.7.0
 
 - Places: creatures and items keep up to 30 places per zone instead of 20 in total,
   so a zone with many finds no longer pushes out the places of other zones. When a
