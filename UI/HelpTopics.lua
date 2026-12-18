@@ -643,15 +643,18 @@ ns.UI.Help.topics = {
         module = "instances",
         sections = {
             {
-                "Dungeons, raids and scenarios you visited. Every visit is a run; going back in within 15 minutes, such as after a wipe, continues it. The first loot shows the copy of the instance: the same copy continues the run even later, a reset one starts a new run.",
+                "Dungeons, raids and scenarios you visited. Every visit is a run; going back in within 15 minutes, such as after a wipe, continues it unless the instance was reset.",
                 { "Filter", "Kind, zone of the entrance and date." },
                 { "Sort and Group by", "Last visit, A-Z or most visits; grouped by kind or continent." },
                 {
                     "Detail view",
-                    "Shows visits, time inside, your level, deaths, looted money and the current instance lock, then the boss fights with kills, wipes and the fastest kill, the loot, the runs and the creatures, quests and documents found there.",
+                    "Shows visits, time inside, your level, deaths, looted money and the current instance lock, then the boss fights with kills, wipes and the fastest kill, the loot of each boss and the other loot, the runs and the creatures, quests and documents found there.",
                 },
-                { "Click a boss", "Opens it in the bestiary once the end of the fight named it." },
-                "Loot counts what you took from loot windows inside; items won by a roll are not counted.",
+                {
+                    "Click a boss",
+                    "Opens it in the bestiary: the creature the end of the fight named, else the first creature that died right after it, else the creature of the bestiary with the boss's name.",
+                },
+                "Loot is what reaches your bags inside, also items won by a roll. Items still rolled for or left in the corpse only count as seen; purchases, trades and quest rewards are no loot.",
             },
         },
     },

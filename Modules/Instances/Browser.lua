@@ -242,7 +242,7 @@ function InstancesBrowser.Build(parent)
 
     function object:Refresh()
         bar:Sync()
-        ns.Compat.RequestInstanceLocks()
+        Instances.RequestLocks()
         self:Rebuild()
     end
 

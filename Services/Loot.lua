@@ -102,8 +102,11 @@ end
 
 -- Every readable source counts for the compendium. Only creatures also become
 -- kills and mob loot, because objects, chests and herbs have no mob record. The
--- source of a catch is only the bobber, so its name is not kept.
-local function captureSource(guid, quantity, itemID, name, quality, isFishing)
+-- source of a catch is only the bobber, so its name is not kept. A locked slot,
+-- such as an item that is still rolled for, and every slot inside an instance
+-- only count as seen: inside, the items count once they reach the bags (see
+-- Services/Instances.lua).
+local function captureSource(guid, quantity, itemID, name, quality, isFishing, locked)
     if Compat.IsSecret(guid) or type(guid) ~= "string" then
         return false
     end
@@ -117,10 +120,13 @@ local function captureSource(guid, quantity, itemID, name, quality, isFishing)
 
     known[dropKey] = true
     rememberedCount = rememberedCount + 1
-    Items.Record(itemID, name, quality, quantity)
-    Instances.AddLoot(itemID, quantity)
-
     local creatureID = creatureIDFromGUID(guid)
+    local inside = Instances.CurrentID() ~= nil
+    Items.Record(itemID, name, quality, (locked or inside) and 0 or quantity)
+    if inside then
+        Instances.NoteDrop(itemID, creatureID, locked)
+    end
+
     if creatureID then
         recordKill(guid, creatureID)
         Bestiary.AddDrop(creatureID, itemID)
@@ -258,21 +264,16 @@ function Loot.Capture()
     local slots = GetNumLootItems()
     ns.Debug(ns.L["Loot window"], ns.L["%d slots"]:format(slots), Colors.loot)
 
-    -- The corpses tell which copy of an instance the run is in.
-    for slot = 1, slots do
-        Instances.NoteGUID(Compat.LootSources(slot)[1])
-    end
-
     local isFishing = Compat.IsFishingLoot()
     local caught = {}
     local changed = false
     for slot = 1, slots do
-        local itemID, name, quality, isQuestItem, questID, isActive = Compat.LootSlotItem(slot)
+        local itemID, name, quality, isQuestItem, questID, isActive, locked = Compat.LootSlotItem(slot)
         if itemID then
             local isNew = false
             local sources = Compat.LootSources(slot)
             for index = 1, #sources, 2 do
-                if captureSource(sources[index], sources[index + 1] or 1, itemID, name, quality, isFishing) then
+                if captureSource(sources[index], sources[index + 1] or 1, itemID, name, quality, isFishing, locked) then
                     isNew = true
                 end
             end

@@ -194,6 +194,20 @@ function Util.FormatRecentTime(timestamp)
     return Util.FormatTime(timestamp)
 end
 
+-- Turns a format string of the client such as "Discovered: %s" into a pattern
+-- that captures its text.
+function Util.FormatPattern(format)
+    if type(format) ~= "string" then
+        return nil
+    end
+
+    -- Placeholders such as %s or %1$s are swapped for markers before escaping.
+    local pattern = format:gsub("%%%%", "\003"):gsub("%%%d*%$?s", "\001"):gsub("%%%d*%$?d", "\002")
+    pattern = pattern:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+    pattern = pattern:gsub("\001", "(.+)"):gsub("\002", "%%d+"):gsub("\003", "%%%%")
+    return "^" .. pattern .. "$"
+end
+
 -- A span of time in its two largest units, such as "2 d 5 h" or "12 min".
 function Util.FormatDuration(seconds)
     local L = ns.L

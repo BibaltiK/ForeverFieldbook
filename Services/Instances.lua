@@ -2,18 +2,23 @@ local _, ns = ...
 
 -- Dungeons, raids and scenarios by instance id. Every visit is a run. Leaving
 -- ends it, but going back in within REENTRY seconds continues it, such as a
--- ghost that walks in again after a wipe. The first loot tells the copy of the
--- instance (see copyOf) and corrects that guess: a visit to the copy of the
--- previous run continues it however late, a reset copy starts a new run. A
--- record holds:
+-- ghost that walks in again after a wipe, unless the instance was reset
+-- meanwhile. A record holds:
 -- name, kind, firstSeen, firstSeenBy, lastSeen, lastSeenBy, visits, time (seconds
--- inside), deaths, money, loot (LootCodec), levelMin, levelMax, spots (entrances,
+-- inside), deaths, money, loot (LootCodec), seen (LootCodec of the items seen in
+-- loot windows or rolls, each once), levelMin, levelMax, spots (entrances,
 -- see Locations), maps = { [mapID] = true },
 -- bosses = { [encounterID] = { name, kills, wipes, best, firstKill, lastKill,
--- creatures = { [creatureID] = true } } } and
--- runs = { { start, finish, difficulty, difficultyName, groupSize, kills, deaths, money, loot, copy } }.
+-- loot, seen, creatures = { [creatureID] = true } } } and
+-- runs = { { start, finish, difficulty, difficultyName, groupSize, kills, deaths, money, loot } }.
 -- The run in progress is the last one; `meta.instanceRun` of the character
--- names it and its copy, so it survives a reload.
+-- names it, so it survives a reload.
+--
+-- Loot is what reaches the bags or worn slots during a run, so items won by a
+-- roll count and items left in a corpse or rolled to others do not. Gains at a
+-- merchant, trade, mailbox, bank or quest turn-in are no loot. An item counts for
+-- a boss when it came from the boss's corpse, was rolled for shortly after the
+-- kill or arrived right after it without a loot window.
 local Instances = ns.Services.Instances
 local Compat = ns.Compat
 local Items = ns.Services.Items
@@ -25,6 +30,18 @@ local MAX_RUNS = 30
 Instances.MAX_RUNS = MAX_RUNS
 local REENTRY = 900
 Instances.REENTRY = REENTRY
+local EMPTY = {}
+-- Rolls shortly after a boss kill are for its loot.
+local BOSS_ROLL_TIME = 300
+-- Items that arrive this soon after a kill without a loot window are the boss's
+-- personal loot.
+local BOSS_LOOT_TIME = 60
+-- Quest rewards and trades reach the bags shortly after the turn-in or the
+-- closed window.
+local SETTLE_TIME = 3
+-- Some clients name only the encounter and report the boss's death a moment
+-- after its end; the first creature that dies this soon after is the boss.
+local KILL_WINDOW = 5
 
 -- Kinds in menu order, with the English keys of their label.
 Instances.kinds = {
@@ -42,6 +59,19 @@ end
 local entrance
 -- When the boss fight in progress began.
 local pullAt
+-- The last boss killed in the run: its encounter id and when.
+local lastBoss, lastBossAt
+-- A won encounter whose boss creature is still unknown, and when it ended.
+local unnamedBoss, unnamedAt
+-- Item counts of bags and worn slots at the last scan, and the table the next
+-- scan fills. Nil `owned` waits for the bags to be loaded after a login.
+local owned, scanned = nil, {}
+-- Windows and menus during which bag gains are no loot.
+local busy = { merchant = false, trade = false, mail = false, bank = false }
+local quietUntil = 0
+-- What an item about to arrive came from: the encounter id of a boss, or 0 for
+-- other loot, and when that was noted.
+local pendingBoss, pendingAt = {}, {}
 
 local function store()
     return ns.charDB and ns.charDB.instances
@@ -77,8 +107,8 @@ function Instances.Matches(record, needle)
         return true
     end
 
-    for _, boss in pairs(record.bosses) do
-        if Search.Matches(boss.name, needle) then
+    for encounterID, boss in pairs(record.bosses) do
+        if Search.Matches(Instances.BossTitle(boss, encounterID), needle) then
             return true
         end
     end
@@ -109,6 +139,49 @@ function Instances.Bosses(record)
     end)
 
     return list
+end
+
+-- The server answers frequent requests for the locks with "You are doing that
+-- too fast", and the open tab refreshes after every change of the records.
+local LOCK_REQUEST_INTERVAL = 60
+local locksRequestedAt
+
+-- Asks the server for the instance locks, at most once per interval.
+function Instances.RequestLocks()
+    local now = time()
+    if locksRequestedAt and now - locksRequestedAt < LOCK_REQUEST_INTERVAL then
+        return
+    end
+
+    locksRequestedAt = now
+    Compat.RequestInstanceLocks()
+end
+
+-- The creature of a boss: one the end of the fight named, else the mob of the
+-- bestiary with the boss's name, as some clients only name the encounter.
+function Instances.BossCreature(boss)
+    local creatureID = next(boss.creatures or EMPTY)
+    if creatureID or not boss.name then
+        return creatureID
+    end
+
+    return ns.Services.Bestiary.FindMob(boss.name)
+end
+
+-- The name of a boss: its creature's, followed by the encounter's when that
+-- differs, as in "Magmatus (Infurnus)".
+function Instances.BossTitle(boss, encounterID)
+    local creatureID = Instances.BossCreature(boss)
+    local creature = creatureID and ns.Services.Bestiary.Find(creatureID)
+    local name = creature and creature.name
+    if not name then
+        return boss.name or ns.L["Boss #%d"]:format(encounterID)
+    end
+    if boss.name and boss.name ~= name then
+        return ("%s (%s)"):format(name, boss.name)
+    end
+
+    return name
 end
 
 -- The current locks of the instance from Compat.SavedInstances, one per difficulty.
@@ -193,7 +266,7 @@ end
 
 -- Calls `apply(record, run, ...)` for the run in progress in every scope.
 -- `apply` is a function of this file, so no closure is made per call.
-local function forActive(apply, a, b)
+local function forActive(apply, a, b, c)
     local active = activeRun()
     if not active then
         return false
@@ -203,7 +276,7 @@ local function forActive(apply, a, b)
         local record = scope.bundle.instances[active.id]
         local run = record and record.runs[#record.runs]
         if run then
-            apply(record, run, a, b)
+            apply(record, run, a, b, c)
         end
     end
 
@@ -235,76 +308,69 @@ local function addMap(record, _, mapID)
     record.maps[mapID] = true
 end
 
--- The copy of the instance a creature or object belongs to: its GUID carries it
--- as zone uid, `<type>-0-<server>-<instanceID>-<zoneUID>-<id>-<spawn>`. Nil for
--- other GUIDs and those of another instance.
-local function copyOf(guid, instanceID)
-    if Compat.IsSecret(guid) or type(guid) ~= "string" then
-        return nil
-    end
-
-    local mapID, zoneUID = guid:match("^%a+%-%d+%-%d+%-(%d+)%-(%d+)%-")
-    if tonumber(mapID) ~= instanceID or zoneUID == "0" then
-        return nil
-    end
-
-    return zoneUID
+local function readOwned(out)
+    wipe(out)
+    Compat.BagCounts(out)
+    return Compat.EquippedCounts(out)
 end
 
--- Joins a run that turned out to be in the copy of the previous run into that
--- one, so the earlier run goes on.
-local function joinPrevious(record, run, copy)
-    local runs = record.runs
-    local previous = runs[#runs - 1]
-    if not previous or previous.copy ~= copy then
-        run.copy = copy
+local function isBusy()
+    return busy.merchant or busy.trade or busy.mail or busy.bank or time() < quietUntil
+end
+
+-- Compares the bags and worn slots with the last scan; what was added is loot.
+local function scanOwned()
+    if not activeRun() then
         return
     end
 
-    previous.kills = previous.kills + run.kills
-    previous.deaths = previous.deaths + run.deaths
-    previous.money = previous.money + run.money
-    for itemID, count in pairs(LootCodec.Decode(run.loot)) do
-        previous.loot = LootCodec.Add(previous.loot, itemID, count)
+    readOwned(scanned)
+    if owned and not isBusy() then
+        for itemID, count in pairs(scanned) do
+            local gained = count - (owned[itemID] or 0)
+            if gained > 0 then
+                Instances.AddLoot(itemID, gained)
+            end
+        end
     end
-    runs[#runs] = nil
-    record.visits = record.visits - 1
+    owned, scanned = scanned, owned or {}
 end
 
--- A creature or object of the instance, such as a looted corpse, tells which
--- copy the run is in.
-function Instances.NoteGUID(guid)
-    local active = activeRun()
-    local copy = active and copyOf(guid, active.id)
-    if not copy or copy == active.copy then
+-- The counts a run starts from. After a login or reload the bags may still be
+-- loading, so the next scan only takes them.
+local function resetOwned(loading)
+    wipe(pendingBoss)
+    wipe(pendingAt)
+    lastBoss, lastBossAt = nil, nil
+    -- A loading screen closes every window, also when no event told so.
+    for key in pairs(busy) do
+        busy[key] = false
+    end
+    if loading then
+        owned = nil
         return
     end
-    ns.Debug(ns.L["Instance copy"], copy, ns.ChatColors.chronicle)
 
-    if not active.copy then
-        active.copy = copy
-        forActive(joinPrevious, copy)
-        return
-    end
-
-    -- The instance was reset, so the visit since going back in is a new run.
-    local current = Compat.CurrentInstance()
-    if current and current.id == active.id and ns.IsRecording("instances") then
-        startRun(current, active.entered)
-        forActive(joinPrevious, copy)
-        ns.characterDB.meta.instanceRun.copy = copy
-    end
+    owned = readOwned(owned or {})
 end
 
-function Instances.Update()
+-- Called on entering the world, where `loading` tells a login or reload, and
+-- on every change of the zone. Only a loading screen leaves an instance, so a
+-- change of the zone never ends or replaces the run in progress.
+function Instances.Update(event, isInitialLogin, isReloadingUi)
     if not ns.characterDB then
         return
     end
 
-    local now = time()
     local meta = ns.characterDB.meta
     local run = meta.instanceRun
-    local current = Compat.CurrentInstance()
+    local current, unknown = Compat.CurrentInstance()
+    if unknown or (event == "ZONE_CHANGED_NEW_AREA" and run and not run.left) then
+        return
+    end
+
+    local loading = isInitialLogin == true or isReloadingUi == true
+    local now = time()
     if run and not run.left and (not current or current.id ~= run.id) then
         leave(run, now)
     end
@@ -315,29 +381,110 @@ function Instances.Update()
     if run and run.id == current.id then
         if not run.left then
             run.out = nil
+            if loading then
+                resetOwned(true)
+            end
             return
         end
-        if now - run.left <= REENTRY then
+        if now - run.left <= REENTRY and not run.reset then
             resume(run, now)
+            resetOwned(loading)
             return
         end
     end
 
     if ns.IsRecording("instances") then
         startRun(current, now)
+        resetOwned(loading)
     end
 end
 
-local function addLoot(record, run, itemID, quantity)
+local function addLoot(record, run, itemID, quantity, encounterID)
     record.loot = LootCodec.Add(record.loot, itemID, quantity)
     run.loot = LootCodec.Add(run.loot, itemID, quantity)
+    local boss = encounterID and record.bosses[encounterID]
+    if boss then
+        boss.loot = LootCodec.Add(boss.loot, itemID, quantity)
+    end
 end
 
--- An item looted while a run is in progress.
-function Instances.AddLoot(itemID, quantity)
-    if ns.IsRecording("instances") then
-        forActive(addLoot, itemID, quantity)
+-- The boss an item is loot of, or nil: where it came from, else a kill just before.
+local function bossOf(itemID, now)
+    local noted = pendingBoss[itemID]
+    if noted and now - pendingAt[itemID] <= BOSS_ROLL_TIME then
+        pendingBoss[itemID] = nil
+        return noted ~= 0 and noted or nil
     end
+
+    return lastBoss and now - lastBossAt <= BOSS_LOOT_TIME and lastBoss or nil
+end
+
+-- An item that reached the bags or worn slots during the run.
+function Instances.AddLoot(itemID, quantity)
+    if not ns.IsRecording("instances") or not activeRun() then
+        return
+    end
+
+    local info = Compat.ItemInfo(itemID)
+    Items.Record(itemID, info and info.name, info and info.quality, quantity)
+    forActive(addLoot, itemID, quantity, bossOf(itemID, time()))
+end
+
+-- The encounter id of the boss the creature is, or nil.
+local function encounterOf(creatureID)
+    local active = activeRun()
+    local record = creatureID and active and Instances.Get(active.id)
+    if not record then
+        return nil
+    end
+
+    -- Without the creatures of a fight the name of the corpse tells the boss.
+    local creature = ns.Services.Bestiary.Find(creatureID)
+    local name = creature and creature.name
+    for encounterID, boss in pairs(record.bosses) do
+        if boss.creatures then
+            if boss.creatures[creatureID] then
+                return encounterID
+            end
+        elseif name and boss.name == name then
+            return encounterID
+        end
+    end
+
+    return nil
+end
+
+local function notePending(itemID, encounterID)
+    pendingBoss[itemID] = encounterID or 0
+    pendingAt[itemID] = time()
+end
+
+-- An item the player may take from a loot window; `creatureID` is its corpse.
+-- Marks an item as seen in the instance and, with `encounterID`, at its boss.
+local function addSeen(record, _, itemID, encounterID)
+    if not LootCodec.Decode(record.seen)[itemID] then
+        record.seen = LootCodec.Add(record.seen, itemID, 1)
+    end
+    local boss = encounterID and record.bosses[encounterID]
+    if boss and not LootCodec.Decode(boss.seen)[itemID] then
+        boss.seen = LootCodec.Add(boss.seen, itemID, 1)
+    end
+end
+
+local function noteSeen(itemID, encounterID)
+    if ns.IsRecording("instances") then
+        forActive(addSeen, itemID, encounterID)
+    end
+end
+
+-- An item in a loot window; `creatureID` is its corpse. A locked slot, such as
+-- one that is still rolled for, is only seen; the player may take the others.
+function Instances.NoteDrop(itemID, creatureID, locked)
+    local encounterID = encounterOf(creatureID)
+    if not locked then
+        notePending(itemID, encounterID)
+    end
+    noteSeen(itemID, encounterID)
 end
 
 local function addMoney(record, run, copper)
@@ -399,8 +546,59 @@ function Instances.RecordFight(encounterID, name, won, creatures)
         creatures = creatures,
     }
     pullAt = nil
+    if won then
+        lastBoss, lastBossAt = encounterID, now
+        unnamedBoss = #creatures == 0 and encounterID or nil
+        unnamedAt = now
+    end
     if forActive(addFight, fight, now) then
         ns.Debug(ns.L[won and "Boss defeated" or "Wipe"], name or tostring(encounterID), ns.ChatColors.kill)
+    end
+end
+
+local function addBossCreature(record, _, encounterID, creatureID)
+    local boss = record.bosses[encounterID]
+    if boss and not boss.creatures then
+        boss.creatures = { [creatureID] = true }
+        ns.Services.Bestiary.SetBoss(creatureID, boss.name)
+    end
+end
+
+-- A creature died. The first one right after a won encounter without named
+-- bosses is its boss. Secret GUIDs and players or pets are skipped.
+local function noteDeath(guid)
+    local creatureID = unnamedBoss and Compat.CreatureIDFromGUID(guid)
+    if not creatureID or not guid:find("^Creature%-") then
+        return
+    end
+
+    local encounterID = unnamedBoss
+    unnamedBoss = nil
+    if time() - unnamedAt <= KILL_WINDOW and ns.IsRecording("instances") then
+        forActive(addBossCreature, encounterID, creatureID)
+    end
+end
+
+-- Bosses recorded before their creature was learned: the mob of the bestiary
+-- with the boss's name, else the one that died first within KILL_WINDOW after
+-- the last kill of the boss.
+local function learnBossCreatures(scope)
+    local mobs = scope.bestiary.mobs
+    for _, record in pairs(scope.bundle.instances) do
+        for encounterID, boss in pairs(record.bosses) do
+            local named = not boss.creatures and boss.name and ns.Services.Bestiary.FindMob(boss.name)
+            local killedAt = not boss.creatures and not named and boss.lastKill
+            local best, bestAt = named, nil
+            for creatureID, mob in pairs(killedAt and mobs or EMPTY) do
+                local at = mob.lastKill
+                if at and at >= killedAt and at - killedAt <= KILL_WINDOW and (not bestAt or at < bestAt) then
+                    best, bestAt = creatureID, at
+                end
+            end
+            if best then
+                addBossCreature(record, nil, encounterID, best)
+            end
+        end
     end
 end
 
@@ -446,9 +644,105 @@ ns.On("ENCOUNTER_END", Instances, function(_, encounterID, encounterName, _, _, 
     Instances.RecordFight(id, name, won, creatures)
 end)
 
+ns.On("UNIT_DIED", Instances, function(_, guid)
+    noteDeath(guid)
+end)
+
+ns.On("PARTY_KILL", Instances, function(_, _, targetGUID)
+    noteDeath(targetGUID)
+end)
+
+ns.On("PLAYER_LOGIN", Instances, function()
+    for _, scope in ipairs(ns.recordScopes) do
+        learnBossCreatures(scope)
+    end
+end)
+
 ns.On("PLAYER_DEAD", Instances, function()
     if ns.IsRecording("instances") then
         forActive(addDeath)
+    end
+end)
+
+ns.On("BAG_UPDATE_DELAYED", Instances, scanOwned)
+
+-- A roll shortly after a boss kill is for the boss's loot.
+ns.On("START_LOOT_ROLL", Instances, function(_, rollID)
+    local itemID = activeRun() and Compat.RollItem(rollID)
+    if not itemID then
+        return
+    end
+
+    local recent = lastBoss and time() - lastBossAt <= BOSS_ROLL_TIME
+    local encounterID = recent and lastBoss or nil
+    notePending(itemID, encounterID)
+    noteSeen(itemID, encounterID)
+end)
+
+local function watch(key, openEvent, closeEvent)
+    ns.On(openEvent, Instances, function()
+        busy[key] = true
+    end)
+    ns.On(closeEvent, Instances, function()
+        busy[key] = false
+        quietUntil = time() + SETTLE_TIME
+    end)
+end
+
+watch("merchant", "MERCHANT_SHOW", "MERCHANT_CLOSED")
+watch("trade", "TRADE_SHOW", "TRADE_CLOSED")
+watch("mail", "MAIL_SHOW", "MAIL_CLOSED")
+watch("bank", "BANKFRAME_OPENED", "BANKFRAME_CLOSED")
+
+ns.On("QUEST_TURNED_IN", Instances, function()
+    quietUntil = time() + SETTLE_TIME
+end)
+
+-- A reset makes the next visit a new run, however soon. It is noticed when the
+-- player resets the instances and when the client reports a reset; a report
+-- that the reset failed takes it back.
+local function leftRun()
+    local run = ns.characterDB and ns.characterDB.meta.instanceRun
+    return run and run.left and run or nil
+end
+
+local function markReset(reset)
+    local run = leftRun()
+    if not run or run.reset == reset then
+        return
+    end
+
+    run.reset = reset
+    local title = Instances.Title(ns.characterDB.instances[run.id], run.id)
+    ns.Debug(ns.L[reset and "Instance reset" or "Instance not reset"], title, ns.ChatColors.chronicle)
+end
+
+Compat.OnInstancesReset(function()
+    markReset(true)
+end)
+
+local resetPatterns = {
+    [true] = { ns.Util.FormatPattern(_G.INSTANCE_RESET_SUCCESS) },
+    [false] = {
+        ns.Util.FormatPattern(_G.INSTANCE_RESET_FAILED),
+        ns.Util.FormatPattern(_G.INSTANCE_RESET_FAILED_OFFLINE),
+        ns.Util.FormatPattern(_G.INSTANCE_RESET_FAILED_ZONING),
+    },
+}
+
+ns.On("CHAT_MSG_SYSTEM", Instances, function(_, message)
+    local run = leftRun()
+    if not run or type(message) ~= "string" or Compat.IsSecret(message) then
+        return
+    end
+
+    local record = ns.characterDB.instances[run.id]
+    for reset, patterns in pairs(resetPatterns) do
+        for _, pattern in pairs(patterns) do
+            if record and message:match(pattern) == record.name then
+                markReset(reset)
+            end
+        end
     end
 end)
 

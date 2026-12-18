@@ -80,11 +80,11 @@ local function bossRows(record)
     local rows = {}
     for _, fight in ipairs(Instances.Bosses(record)) do
         local boss = fight.boss
-        local creatureID = next(boss.creatures or EMPTY)
+        local creatureID = Instances.BossCreature(boss)
         local row = creatureID and LinkRows.Creature(creatureID)
             or { key = "boss:" .. fight.encounterID, icon = Constants.icons.boss }
         row.key = "boss:" .. fight.encounterID
-        row.text = boss.name or L["Boss #%d"]:format(fight.encounterID)
+        row.text = Instances.BossTitle(boss, fight.encounterID)
         row.value = bossValue(boss)
         if boss.firstKill then
             row.note = L["First kill: %s"]:format(Util.FormatTime(boss.firstKill))
@@ -96,12 +96,17 @@ local function bossRows(record)
     return rows
 end
 
-local function lootRows(record)
+-- Items of `loot` with their count. An item can show under several bosses, so
+-- `prefix` keeps the keys of the rows apart.
+local function lootRows(loot, prefix)
     local rows = {}
-    for itemID, count in pairs(LootCodec.Decode(record.loot)) do
-        local row = LinkRows.Item(itemID, "x" .. count)
-        row.count = count
-        rows[#rows + 1] = row
+    for itemID, count in pairs(loot) do
+        if count > 0 then
+            local row = LinkRows.Item(itemID, "x" .. count)
+            row.key = prefix .. ":" .. itemID
+            row.count = count
+            rows[#rows + 1] = row
+        end
     end
 
     table.sort(rows, function(left, right)
@@ -113,6 +118,56 @@ local function lootRows(record)
     end)
 
     return rows
+end
+
+-- Appends the items of `seen` that were never received after the loot.
+local function appendSeen(rows, seen, received, prefix)
+    local seenRows = {}
+    for itemID in pairs(seen) do
+        if not received[itemID] then
+            -- The name keeps the colour of its quality; the grey icon marks it.
+            local row = LinkRows.Item(itemID, L["seen only"])
+            row.key = prefix .. ":seen:" .. itemID
+            row.fadedIcon = true
+            seenRows[#seenRows + 1] = row
+        end
+    end
+
+    table.sort(seenRows, function(left, right)
+        return left.text < right.text
+    end)
+    for index = 1, #seenRows do
+        rows[#rows + 1] = seenRows[index]
+    end
+
+    return rows
+end
+
+-- One group of loot per boss in the order of the boss fights, then the rest.
+-- Items that dropped but went to others or stayed in the corpse show as seen.
+local function addLootGroups(groups, record)
+    local received = LootCodec.Decode(record.loot)
+    local rest = LootCodec.Decode(record.loot)
+    local restSeen = LootCodec.Decode(record.seen)
+    for _, fight in ipairs(Instances.Bosses(record)) do
+        local loot = LootCodec.Decode(fight.boss.loot)
+        local seen = LootCodec.Decode(fight.boss.seen)
+        for itemID, count in pairs(loot) do
+            rest[itemID] = (rest[itemID] or 0) - count
+        end
+        for itemID in pairs(seen) do
+            restSeen[itemID] = nil
+        end
+        local prefix = "bossloot:" .. fight.encounterID
+        local rows = appendSeen(lootRows(loot, prefix), seen, received, prefix)
+        local name = Instances.BossTitle(fight.boss, fight.encounterID)
+        -- The title is a format string for the count, so a % in the name is escaped.
+        local title = L["Loot of %s"]:format((name:gsub("%%", "%%%%"))) .. ": %d"
+        LinkRows.AddGroup(groups, "loot:" .. fight.encounterID, title, rows)
+    end
+
+    local rows = appendSeen(lootRows(rest, "loot"), restSeen, received, "loot")
+    LinkRows.AddGroup(groups, "loot", L["Other loot: %d"], rows)
 end
 
 local function runNote(run)
@@ -204,6 +259,10 @@ local function bossCreatures(record)
         for creatureID in pairs(boss.creatures or EMPTY) do
             set[creatureID] = true
         end
+        local creatureID = Instances.BossCreature(boss)
+        if creatureID then
+            set[creatureID] = true
+        end
     end
 
     return set
@@ -258,7 +317,7 @@ function InstancesDetail.Build(parent)
 
         local groups = {}
         LinkRows.AddGroup(groups, "bosses", L["Bosses: %d"], bossRows(record))
-        LinkRows.AddGroup(groups, "loot", L["Loot: %d"], lootRows(record))
+        addLootGroups(groups, record)
         LinkRows.AddGroup(groups, "runs", L["Runs: %d"], runRows(record))
         LinkRows.AddGroup(groups, "creatures", L["Creatures: %d"], creatureRows(record, bossCreatures(record)))
         LinkRows.AddGroup(groups, "quests", L["Quests: %d"], questRows(record))

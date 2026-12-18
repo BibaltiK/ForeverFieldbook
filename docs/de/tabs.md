@@ -498,15 +498,26 @@ Schlachtfelder und Arenen werden nicht erfasst.
 - Jeder Besuch ist ein **Durchlauf** mit Datum, Schwierigkeitsgrad, Dauer, besiegten
   Bossen, Toden, Beute und Gold. Gehst du innerhalb von 15 Minuten wieder hinein, etwa
   als Geist nach einem Wipe, läuft der Durchlauf weiter; auch ein Reload in der Instanz
-  behält ihn. Die erste Beute verrät über die GUID der Leiche die Kopie der Instanz und
-  korrigiert diese Vermutung: Dieselbe Kopie setzt den Durchlauf auch später fort, eine
-  zurückgesetzte beginnt einen neuen. Die letzten 30 Durchläufe bleiben gespeichert.
+  behält ihn. Ein Zurücksetzen der Instanz über das Porträtmenü oder laut Meldung
+  „… wurde zurückgesetzt“ macht den nächsten Besuch zu einem neuen Durchlauf; ein
+  fehlgeschlagenes Zurücksetzen nicht. Die letzten 30 Durchläufe bleiben
+  gespeichert.
 - **Bosskämpfe** stammen aus Beginn und Ende eines Encounters: Kills, Wipes und der
-  schnellste Kill. Sobald das Ende eines Kampfes seine Bosse genannt hat, öffnet ein
-  Klick auf den Boss ihn im Bestiarium.
-- **Beute und Gold** sind, was du drinnen aus Plünderfenstern genommen hast, Gold mit
-  deinem Anteil in der Gruppe. Erwürfelte Gegenstände, die dich nur über den Chat
-  erreichen, zählen nicht.
+  schnellste Kill. Ein Klick auf den Boss öffnet ihn im Bestiarium: die Kreatur, die
+  das Ende des Kampfes genannt hat, sonst die erste Kreatur, die innerhalb von fünf
+  Sekunden nach dem Ende stirbt, sonst die Kreatur des Bestiariums mit dem Namen des
+  Bosses. Hat der Encounter einen eigenen Namen, zeigt der Boss beide, etwa
+  „Magmatus (Infurnus)“. Über die Kreatur wird auch die Leiche des Bosses erkannt.
+- **Beute** ist, was drinnen in deinen Taschen oder angelegt ankommt, auch erwürfelte
+  Gegenstände. Was noch verwürfelt wird oder in der Leiche bleibt, gilt nur als
+  gesehen (für die Dropchance der Kreatur); Käufe, Handel, Post, Bank und
+  Questbelohnungen sind keine Beute. **Gold** ist, was aus Plünderfenstern ankommt, mit
+  deinem Anteil in der Gruppe.
+- **Bossbeute** steht unter ihrem Boss: Gegenstände aus der Leiche des Bosses, solche,
+  um die innerhalb von fünf Minuten nach dem Kill gewürfelt wurde, und solche, die
+  innerhalb einer Minute nach dem Kill ohne Plünderfenster ankommen (persönliche
+  Beute). Alles andere steht unter weiterer Beute. Gegenstände, die gedroppt sind, aber
+  an andere gingen oder in der Leiche blieben, folgen als **nur gesehen**, in der Farbe ihrer Qualität mit grauem Symbol.
 - **Tode** in der Instanz zählen für den Durchlauf und die Instanz.
 - Der **Eingang** ist der Ort, an dem der Ladebildschirm begann. Teleports des
   Dungeonbrowsers lassen ihn aus.

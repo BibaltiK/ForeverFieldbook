@@ -52,8 +52,8 @@ opening** reads every page of an opened book automatically.
 - Encounters count groups and direct interactions with players, not merely seeing
   them. Whisper and emote texts are never stored, only the player names.
 - Instances record a run from entering to leaving a dungeon, raid or scenario, with
-  the boss fights from the start and end of each encounter, deaths, and loot and money
-  from loot windows inside.
+  the boss fights from the start and end of each encounter, deaths, the loot that
+  reaches your bags inside (also rolls you won) and the money from loot windows.
 - The chronicle takes its historic entries from the dates already kept by the other
   tabs. Level ups, deaths, discovered areas, new flight paths and hearthstone binds
   are recorded from this version on.

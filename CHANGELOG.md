@@ -64,19 +64,33 @@
 - New tab **Instances** (`/ff instances`): every dungeon, raid and scenario you visit
   gets a record. A visit is a run with date, difficulty, duration, boss kills, deaths,
   loot and money; going back in within 15 minutes (for example after a wipe) or a
-  reload inside continues it. The first loot reads the copy of the instance from the
-  corpse's GUID and corrects that guess: going back into the same copy continues the
-  run however late, a reset copy starts a new one (debug mode names the copy). The
+  reload inside continues it, unless the instance was reset: from the portrait menu
+  or reported by the client ("… has been reset"), but not when the reset failed. The
   last 30 runs are kept. Boss fights count kills, wipes and the fastest kill and open
-  the boss in the bestiary. The detail pane shows visits, time inside, your level, looted money, the current instance lock where the
+  the boss in the bestiary, found by the creature the fight named, else by the first
+  creature that died within five seconds of the end (encounters with a name of their
+  own, such as "Magmatus (Infurnus)"; bosses recorded before are learned from the kill
+  times of the bestiary) or by the boss's name; the creature also tells the boss's
+  corpse. Loot is what reaches your bags or worn slots inside,
+  including items won by a roll; items still rolled for or left in the corpse only
+  count as seen, and purchases, trades, mail, the bank and quest rewards are no loot.
+  Boss loot (from the boss's corpse, rolled for within five minutes of the kill, or
+  arriving within a minute of it) is listed under its boss, the rest as other loot;
+  items that dropped but went to others or stayed in the corpse follow as "seen
+  only", in their quality colour with a grey icon.
+  Only a loading screen ends a run; zone changes inside and instance data the client
+  keeps secret do not. The instance lock is asked of the server at most once a minute,
+  so an open tab no longer causes "You are doing that too fast". The detail pane shows visits, time inside, your level, looted money, the current instance lock where the
   client has one, the creatures, quests and documents of the instance, its entrance
   on the map and linked notes. The list filters by kind, zone and date, sorts and
   groups by kind or continent; the search, the overview's newest entries and the
   chronicle (first visit, first kill of a boss) include instances. New recording
-  category **Instances** and data set of the same name. Loot won by a roll is not
-  counted. Help, guides and tests updated.
+  category **Instances** and data set of the same name. Help, guides and tests
+  updated.
 - Tabs are 2 pixels lower so that all of them still fit the smallest window.
 - Bestiary: the loot of a creature is colored by item quality, like item rows elsewhere.
+- Loot windows: an item that is still rolled for, or reserved for another player,
+  only counts as seen in the items tab instead of as a find.
 
 ## v1.60.1-0.6.2
 

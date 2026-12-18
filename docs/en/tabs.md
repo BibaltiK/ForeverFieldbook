@@ -452,14 +452,25 @@ arenas are not recorded.
 
 - Every visit is a **run** with its date, difficulty, duration, boss kills, deaths,
   loot and money. Going back in within 15 minutes, for example as a ghost after a
-  wipe, continues the run; a reload inside keeps it as well. The first loot tells the
-  copy of the instance from the GUID of the corpse and corrects this guess: going back
-  into the same copy continues the run however late, a reset copy starts a new run. The last 30 runs are kept.
+  wipe, continues the run; a reload inside keeps it as well. A reset of the instance,
+  from the portrait menu or reported by the message "… has been reset", makes the next
+  visit a new run; a failed reset does not. The last 30 runs
+  are kept.
 - **Boss fights** come from the start and end of an encounter: kills, wipes and the
-  fastest kill. Once the end of a fight named its bosses, clicking the boss opens it
-  in the bestiary.
-- **Loot and money** are what you took from loot windows inside, money with your share
-  in a group. Items won by a roll that only reach you through chat are not counted.
+  fastest kill. Clicking a boss opens it in the bestiary: the creature the end of the
+  fight named, else the first creature that died within five seconds of the end, else
+  the creature of the bestiary with the boss's name. When the encounter has a name of
+  its own, the boss shows both, as in "Magmatus (Infurnus)". The creature also tells
+  which corpse is the boss's.
+- **Loot** is what reaches your bags or worn slots inside, including items won by a
+  roll. Items still rolled for or left in the corpse only count as seen (for the drop
+  chance of the creature); purchases, trades, mail, the bank and quest rewards are no
+  loot. **Money** is what arrives from loot windows, with your share in a group.
+- **Boss loot** shows under its boss: items from the boss's corpse, items rolled for
+  within five minutes of the kill, and items that arrive within a minute of the kill
+  without a loot window (personal loot). Everything else is listed as other loot.
+  Items that dropped but went to others or stayed in the corpse follow as **seen
+  only**, in the colour of their quality with a grey icon.
 - **Deaths** inside count for the run and the instance.
 - The **entrance** is the place where the loading screen began. Teleports of the
   dungeon finder leave it out.

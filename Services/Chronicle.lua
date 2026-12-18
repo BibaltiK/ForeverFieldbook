@@ -248,8 +248,8 @@ local function addRecords(out)
             instanceID,
             record.firstSeenBy
         )
-        for _, boss in pairs(record.bosses) do
-            push(out, boss.firstKill, "boss", boss.name, instanceID)
+        for encounterID, boss in pairs(record.bosses) do
+            push(out, boss.firstKill, "boss", Services.Instances.BossTitle(boss, encounterID), instanceID)
         end
     end
     for noteID, note in pairs(ns.charDB and ns.charDB.notes or EMPTY) do
@@ -321,23 +321,9 @@ function Chronicle.Days(events)
     return days
 end
 
--- Turns a format string of the client such as "Discovered: %s" into a pattern
--- that captures its text.
-local function formatPattern(format)
-    if type(format) ~= "string" then
-        return nil
-    end
-
-    -- Placeholders such as %s or %1$s are swapped for markers before escaping.
-    local pattern = format:gsub("%%%%", "\003"):gsub("%%%d*%$?s", "\001"):gsub("%%%d*%$?d", "\002")
-    pattern = pattern:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
-    pattern = pattern:gsub("\001", "(.+)"):gsub("\002", "%%d+"):gsub("\003", "%%%%")
-    return "^" .. pattern .. "$"
-end
-
 local discoveryPatterns = {
-    formatPattern(_G.ERR_ZONE_EXPLORED),
-    formatPattern(_G.ERR_ZONE_EXPLORED_XP),
+    ns.Util.FormatPattern(_G.ERR_ZONE_EXPLORED),
+    ns.Util.FormatPattern(_G.ERR_ZONE_EXPLORED_XP),
 }
 
 local function discoveredArea(message)

@@ -247,6 +247,22 @@ function Bestiary.ShowsSightings(entry, kind)
     return kind ~= "mob" or (entry.sightings or 0) > 0
 end
 
+-- The mob of that name, or nil. A mob marked as the boss of that name comes
+-- first, then the one with the most kills.
+function Bestiary.FindMob(name)
+    local best, bestScore
+    for creatureID, entry in pairs(storeFor("mob") or {}) do
+        if entry.name == name or entry.boss == name then
+            local score = (entry.boss == name and 1000000 or 0) + (entry.kills or 0)
+            if not best or score > bestScore or (score == bestScore and creatureID < best) then
+                best, bestScore = creatureID, score
+            end
+        end
+    end
+
+    return best
+end
+
 -- A creature id exists in only one of the stores.
 function Bestiary.Find(creatureID)
     return Bestiary.Get("mob", creatureID) or Bestiary.Get("npc", creatureID)

@@ -54,7 +54,7 @@ function Widgets.SetEntryIcon(texture, entry)
             texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         end
     end
-    local grey = entry.unknown == true or entry.dimmed == true
+    local grey = entry.unknown == true or entry.dimmed == true or entry.fadedIcon == true
     texture:SetDesaturated(grey)
     texture:SetAlpha(grey and 0.5 or 1)
 end
@@ -289,7 +289,8 @@ end
 -- band (a background band),
 -- portrait (creature id, shown instead of the icon), mapSpot (a place whose piece of the map is shown instead of the icon),
 -- iconInset, borderColor, unknown (greyed out), dimmed (grey text and a grey
--- background, for entries that are hidden but shown on request), questKind,
+-- background, for entries that are hidden but shown on request), fadedIcon (a
+-- grey icon only, the text keeps its colour), questKind,
 -- bar (share from 0 to 1 next to the value) with barWidth and barColor,
 -- height (instead of the list's row height), indent, fold ("expanded" or
 -- "collapsed" shows an arrow left of the icon, "none" only keeps its column)

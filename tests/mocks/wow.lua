@@ -954,7 +954,7 @@ function mock.Install()
             1,
             nil,
             loot.quality,
-            false,
+            loot.locked or false,
             loot.isQuestItem or false,
             loot.questID,
             loot.isActive
@@ -1100,6 +1100,14 @@ function mock.Install()
             lock.instanceID
     end
     _G.RequestRaidInfo = function() end
+    _G.INSTANCE_RESET_SUCCESS = "%s wurde zurückgesetzt."
+    _G.INSTANCE_RESET_FAILED = "%s kann nicht zurückgesetzt werden, da sich noch Spieler darin befinden."
+    _G.ResetInstances = function() end
+    -- Item links of the open rolls by roll id.
+    mock.rolls = {}
+    _G.GetLootRollItemLink = function(rollID)
+        return mock.rolls[rollID]
+    end
     _G.IsPartyLFG = function()
         return mock.finderGroup == true
     end

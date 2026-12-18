@@ -653,7 +653,7 @@ function Compat.LootSlotItem(slot)
         return nil
     end
 
-    local _, name, _, _, quality, _, isQuestItem, questID, isActive = GetLootSlotInfo(slot)
+    local _, name, _, _, quality, locked, isQuestItem, questID, isActive = GetLootSlotInfo(slot)
     if Compat.IsSecret(name) then
         name = nil
     end
@@ -665,7 +665,13 @@ function Compat.LootSlotItem(slot)
         questID = nil
     end
 
-    return itemID, name, quality, Compat.Boolean(isQuestItem), questID, Compat.Boolean(isActive)
+    return itemID,
+        name,
+        quality,
+        Compat.Boolean(isQuestItem),
+        questID,
+        Compat.Boolean(isActive),
+        Compat.Boolean(locked) == true
 end
 
 function Compat.IsMoneySlot(slot)
@@ -944,6 +950,29 @@ function Compat.BagCounts(out)
     return out
 end
 
+-- Adds the worn items and bags to `out` as out[itemID] = count, so equipping
+-- an item from the bags changes no count.
+function Compat.EquippedCounts(out)
+    for slot = INVSLOT_FIRST_EQUIPPED, C_Container.ContainerIDToInventoryID(Enum.BagIndex.ReagentBag) do
+        local itemID = GetInventoryItemID("player", slot)
+        if itemID and not Compat.IsSecret(itemID) then
+            out[itemID] = (out[itemID] or 0) + 1
+        end
+    end
+
+    return out
+end
+
+-- The item id of a roll of the group loot, or nil.
+function Compat.RollItem(rollID)
+    local link = GetLootRollItemLink(rollID)
+    if link == nil or Compat.IsSecret(link) then
+        return nil
+    end
+
+    return ns.Util.ParseItemID(link)
+end
+
 -- Name of the dungeon, raid or other instance the player is in, or nil outside.
 function Compat.InstanceName()
     local name, instanceType = GetInstanceInfo()
@@ -958,9 +987,15 @@ end
 local RECORDED_INSTANCES = { party = true, raid = true, scenario = true }
 
 -- The dungeon, raid or scenario the player is in as { id, name, kind,
--- difficultyID, difficultyName, groupSize }, or nil anywhere else.
+-- difficultyID, difficultyName, groupSize }, or nil anywhere else. Returns nil
+-- and true while the client keeps the type or id secret, so that is not
+-- mistaken for leaving.
 function Compat.CurrentInstance()
     local name, instanceType, difficultyID, difficultyName, _, _, _, instanceID, groupSize = GetInstanceInfo()
+    if Compat.IsSecret(instanceType) or Compat.IsSecret(instanceID) then
+        return nil, true
+    end
+
     instanceType, instanceID = readable(instanceType), readable(instanceID)
     if not instanceType or not RECORDED_INSTANCES[instanceType] or not instanceID then
         return nil
@@ -1008,6 +1043,14 @@ function Compat.SavedInstances()
     end
 
     return locks
+end
+
+-- Calls `callback` whenever the player resets the instances, such as from the
+-- menu of the own portrait.
+function Compat.OnInstancesReset(callback)
+    if ResetInstances then
+        hooksecurefunc("ResetInstances", callback)
+    end
 end
 
 -- True in a group of the dungeon finder, which teleports into the instance.

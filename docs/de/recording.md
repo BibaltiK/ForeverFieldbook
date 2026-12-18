@@ -55,7 +55,8 @@ bezieht auch Kreaturen oberhalb ihrer Köpfe ein (mehr Sichtungen, mehr Speicher
   Sehen. Flüster- und Emote-Texte werden nie gespeichert, nur die Spielernamen.
 - Instanzen erfassen einen Durchlauf vom Betreten bis zum Verlassen eines Dungeons,
   Schlachtzugs oder Szenarios, mit den Bosskämpfen aus Beginn und Ende jedes
-  Encounters, Toden sowie Beute und Gold aus Plünderfenstern in der Instanz.
+  Encounters, Toden, der Beute, die drinnen in deinen Taschen ankommt (auch gewonnene
+  Würfe), und dem Gold aus Plünderfenstern.
 - Die Chronik übernimmt historische Einträge aus den Daten der anderen Tabs.
   Stufenaufstiege, Tode, entdeckte Gebiete, neue Flugrouten und Ruhestein-Bindungen
   werden ab dieser Version erfasst.

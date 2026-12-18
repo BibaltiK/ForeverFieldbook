@@ -5981,7 +5981,7 @@ helpers.test("An item named by a quest follows a recipe of that name", function(
     ns.db.options.errandsAllQuests = false
 end)
 
-helpers.test("Instances tell runs apart by the copy in looted GUIDs", function()
+helpers.test("Loot windows never start a run, a reset of the instance does", function()
     local Instances = ns.Services.Instances
     local clock = os.time()
     local realTime = _G.time
@@ -6006,30 +6006,71 @@ helpers.test("Instances tell runs apart by the copy in looted GUIDs", function()
     end
 
     enter()
-    loot("Creature-0-1-33-100-3866-0000000001")
     local record = Instances.Get(48)
-    helpers.assertEqual(record.runs[1].copy, nil, "a GUID of another instance")
+    -- Corpses of one visit can carry different zone ids in their GUIDs.
     loot("Creature-0-1-48-100-3866-0000000001")
-    helpers.assertEqual(record.runs[1].copy, "100", "copy of the first loot")
-
-    -- Back late into the same copy: the run goes on.
-    leave()
-    clock = clock + Instances.REENTRY + 1
-    enter()
-    helpers.assertEqual(#record.runs, 2, "guessed as a new run")
-    loot("Creature-0-1-48-100-3867-0000000002")
-    helpers.assertEqual(#record.runs, 1, "joined to the earlier run")
+    loot("Creature-0-1-48-200-3866-0000000002")
+    loot("Creature-0-1-48-100-3866-0000000003")
+    helpers.assertEqual(#record.runs, 1, "one run however the corpses differ")
     helpers.assertEqual(record.visits, 1)
 
-    -- Back soon into a reset copy: a new run.
+    -- Zone changes inside and secret instance values never end the run.
+    mock.instanceType = "none"
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    mock.instanceType = "party"
+    helpers.assertEqual(Instances.CurrentID(), 48, "a zone change inside")
+    local originalSecret = _G.issecretvalue
+    _G.issecretvalue = function(value)
+        return value == "party"
+    end
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    _G.issecretvalue = originalSecret
+    helpers.assertEqual(Instances.CurrentID(), 48, "a secret instance type")
+    helpers.assertEqual(record.runs[1].finish, nil, "still in progress")
+
+    -- The locks are asked for at most once a minute.
+    local requests = 0
+    local originalRequest = _G.RequestRaidInfo
+    _G.RequestRaidInfo = function()
+        requests = requests + 1
+    end
+    for _ = 1, 5 do
+        Instances.RequestLocks()
+    end
+    clock = clock + 61
+    Instances.RequestLocks()
+    _G.RequestRaidInfo = originalRequest
+    helpers.assertEqual(requests, 2, "requests to the server")
+
+    -- Soon back in: the same run, unless the instance was reset meanwhile.
     leave()
     clock = clock + 60
     enter()
-    helpers.assertEqual(#record.runs, 1, "guessed as the same run")
-    loot("Creature-0-1-48-200-3866-0000000003")
-    helpers.assertEqual(#record.runs, 2, "reset copy")
-    helpers.assertEqual(record.runs[2].copy, "200")
-    helpers.assertEqual(record.visits, 2)
+    helpers.assertEqual(#record.runs, 1, "the run goes on")
+    leave()
+    mock.Fire("CHAT_MSG_SYSTEM", "Burg Schattenfang wurde zurückgesetzt.")
+    clock = clock + 60
+    enter()
+    helpers.assertEqual(#record.runs, 2, "a reset starts a new run")
+    helpers.assertTrue(record.runs[1].finish ~= nil, "the earlier run ended")
+    leave()
+
+    -- Resetting from the portrait menu, also without the message.
+    mock.hooks.ResetInstances()
+    clock = clock + 60
+    enter()
+    helpers.assertEqual(#record.runs, 3, "the own reset starts a new run")
+    leave()
+
+    -- A failed reset keeps the run.
+    mock.hooks.ResetInstances()
+    mock.Fire(
+        "CHAT_MSG_SYSTEM",
+        "Burg Schattenfang kann nicht zurückgesetzt werden, da sich noch Spieler darin befinden."
+    )
+    clock = clock + 60
+    enter()
+    helpers.assertEqual(#record.runs, 3, "the run goes on after a failed reset")
     leave()
 
     _G.time = realTime
@@ -6041,7 +6082,8 @@ end)
 
 helpers.test("Instances record runs, boss fights, deaths, loot and money", function()
     local Instances = ns.Services.Instances
-    local clock = os.time()
+    -- Later than the pause after the windows closed by earlier tests.
+    local clock = os.time() + 60
     _G.time = function()
         return clock
     end
@@ -6077,11 +6119,19 @@ helpers.test("Instances record runs, boss fights, deaths, loot and money", funct
     mock.Fire("ENCOUNTER_START", 1, "Edwin VanCleef", 1, 5)
     clock = clock + 95
     mock.Fire("ENCOUNTER_END", 1, "Edwin VanCleef", 1, 5, 1, { { creatureID = 639, creatureName = "VanCleef" } })
+    -- The boss's corpse: one item to take, one still rolled for.
     mock.SetLoot({
         {
             link = "|cff0070dd|Hitem:5191|h[Cruel Barb]|h|r",
             name = "Cruel Barb",
             quality = 3,
+            sources = { "Creature-0-1-0-0-639-0000000639", 1 },
+        },
+        {
+            link = "|cffa335ee|Hitem:5192|h[Thief's Blade]|h|r",
+            name = "Thief's Blade",
+            quality = 4,
+            locked = true,
             sources = { "Creature-0-1-0-0-639-0000000639", 1 },
         },
         { money = true, sources = { "Creature-0-1-0-0-639-0000000639", 100 } },
@@ -6091,6 +6141,37 @@ helpers.test("Instances record runs, boss fights, deaths, loot and money", funct
     mock.money = mock.money + 250
     mock.Fire("PLAYER_MONEY")
     mock.Fire("LOOT_CLOSED")
+    helpers.assertEqual(ns.Services.Items.Get(5191).f, 0, "taken items count once they arrive")
+    helpers.assertEqual(ns.Services.Items.Get(5192).f, 0, "a rolled item only counts as seen")
+    helpers.assertEqual(ns.Services.Bestiary.Get("mob", 639).loot, "5191:1,5192:1", "both dropped")
+
+    -- The roll for another boss item is won without opening the corpse.
+    mock.rolls[7] = "|cffa335ee|Hitem:5193|h[Smite's Mighty Hammer]|h|r"
+    mock.Fire("START_LOOT_ROLL", 7, 60)
+    mock.bags[0] = { { 5191, 1 }, { 5193, 1 } }
+    mock.Fire("BAG_UPDATE_DELAYED")
+
+    -- Trash loot later on, and a purchase that is no loot.
+    clock = clock + 120
+    mock.SetLoot({
+        {
+            link = "|cff1eff00|Hitem:5194|h[Miner's Cape]|h|r",
+            name = "Miner's Cape",
+            quality = 2,
+            sources = { "Creature-0-1-0-0-1729-0000001729", 1 },
+        },
+    })
+    mock.Fire("LOOT_OPENED")
+    mock.SetLoot({})
+    mock.Fire("LOOT_CLOSED")
+    mock.bags[0][3] = 5194
+    mock.Fire("BAG_UPDATE_DELAYED")
+    mock.Fire("MERCHANT_SHOW")
+    mock.bags[0][4] = { 159, 5 }
+    mock.Fire("BAG_UPDATE_DELAYED")
+    mock.Fire("MERCHANT_CLOSED")
+    mock.Fire("BAG_UPDATE_DELAYED")
+    clock = clock - 120
 
     local record = Instances.Get(36)
     local boss = record.bosses[1]
@@ -6098,7 +6179,11 @@ helpers.test("Instances record runs, boss fights, deaths, loot and money", funct
     helpers.assertEqual(boss.best, 95, "duration of the kill")
     helpers.assertTrue(boss.creatures[639], "boss creature")
     helpers.assertEqual(record.deaths, 1, "death")
-    helpers.assertEqual(record.loot, "5191:1", "loot")
+    helpers.assertEqual(record.loot, "5191:1,5193:1,5194:1", "what arrived in the bags")
+    helpers.assertEqual(boss.loot, "5191:1,5193:1", "taken from the corpse and won by a roll")
+    helpers.assertEqual(boss.seen, "5191:1,5192:1,5193:1", "every item of the boss was seen")
+    helpers.assertEqual(record.seen, "5191:1,5192:1,5193:1,5194:1", "seen in the instance, each once")
+    helpers.assertEqual(ns.Services.Items.Get(5193).f, 1, "a won roll is a find")
     helpers.assertEqual(record.money, 250, "money")
     local run = record.runs[1]
     helpers.assertEqual(run.kills .. " " .. run.deaths .. " " .. run.money, "1 1 250", "run totals")
@@ -6137,7 +6222,7 @@ helpers.test("Instances record runs, boss fights, deaths, loot and money", funct
     helpers.assertEqual(Instances.CurrentID(), nil, "battlegrounds are no instances")
     mock.instanceType = "none"
     Instances.AddLoot(5191, 1)
-    helpers.assertEqual(record.loot, "5191:1", "loot outside does not count")
+    helpers.assertEqual(record.loot, "5191:1,5193:1,5194:1", "loot outside does not count")
 
     -- Locks of the client are read when shown; clients without them have none.
     mock.locks =
@@ -6158,7 +6243,13 @@ helpers.test("Instances record runs, boss fights, deaths, loot and money", funct
     local bossRow = rowIn(view.detail.links, "boss:1")
     helpers.assertEqual(bossRow.moduleID, "bestiary", "boss opens the bestiary")
     helpers.assertEqual(bossRow.target, 639)
-    helpers.assertTrue(rowIn(view.detail.links, "item:5191") ~= nil, "loot row")
+    helpers.assertTrue(rowIn(view.detail.links, "bossloot:1:5191") ~= nil, "loot under its boss")
+    helpers.assertTrue(rowIn(view.detail.links, "loot:5194") ~= nil, "other loot")
+    helpers.assertTrue(rowIn(view.detail.links, "loot:5191") == nil, "boss loot only once")
+    local seenRow = rowIn(view.detail.links, "bossloot:1:seen:5192")
+    helpers.assertTrue(seenRow ~= nil and seenRow.fadedIcon, "a rolled item that went to another is seen")
+    helpers.assertEqual(seenRow.value, "nur gesehen")
+    helpers.assertTrue(seenRow.color ~= nil and not seenRow.dimmed, "seen items keep their quality colour")
     helpers.assertTrue(rowIn(view.detail.links, "run:" .. record.runs[2].start) ~= nil, "run row")
     local lockShown = false
     for _, row in ipairs(view.detail.facts.rows) do
@@ -6189,6 +6280,8 @@ helpers.test("Instances record runs, boss fights, deaths, loot and money", funct
 
     _G.time = os.time
     mock.locks = {}
+    mock.bags[0] = nil
+    mock.rolls = {}
     for _, scope in ipairs(ns.recordScopes) do
         wipe(scope.bundle.instances)
         scope.bestiary.mobs[639] = nil
@@ -6210,4 +6303,92 @@ helpers.test("Mobs never seen as a unit show no count of sightings", function()
     helpers.assertEqual(detail.status:GetText(), "Kills: 2", "no sightings in the status line")
     host:Hide()
     ns.bestiaryDB.mobs[8960] = nil
+end)
+
+helpers.test("The creature dying right after an encounter is its boss", function()
+    local Instances = ns.Services.Instances
+    mock.instanceType, mock.instanceName, mock.instanceID = "party", "Die Halle der Thanen", 3065
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    ns.bestiaryDB.mobs[8971] = { name = "Magmatus", kills = 1, sightings = 0, maps = {} }
+    -- The encounter has a name of its own and the boss dies a moment after its end.
+    mock.Fire("ENCOUNTER_END", 10, "Infurnus", 1, 5, 1)
+    mock.Fire("UNIT_DIED", "Player-1-00000001")
+    mock.Fire("PARTY_KILL", "Player-1-00000001", "Creature-0-1-3065-1-8971-0000008971")
+    mock.Fire("UNIT_DIED", "Creature-0-1-3065-1-8972-0000008972")
+
+    local record = Instances.Get(3065)
+    helpers.assertEqual(next(record.bosses[10].creatures), 8971, "the first creature that died")
+    helpers.assertEqual(next(record.bosses[10].creatures, 8971), nil, "only that creature")
+    helpers.assertEqual(Instances.BossTitle(record.bosses[10], 10), "Magmatus (Infurnus)")
+    helpers.assertEqual(ns.bestiaryDB.mobs[8971].boss, "Infurnus", "the mob is marked as the boss")
+    helpers.assertEqual(ns.Services.Bestiary.FindMob("Infurnus"), 8971, "found by the encounter's name")
+
+    -- Bosses recorded before are learned from the kill times of the bestiary.
+    for _, scope in ipairs(ns.recordScopes) do
+        local boss = scope.bundle.instances[3065].bosses[10]
+        boss.creatures = nil
+        boss.lastKill = 1000
+        scope.bestiary.mobs[8971] = { name = "Magmatus", kills = 1, lastKill = 1003, maps = {} }
+        scope.bestiary.mobs[8972] = { name = "Lavawicht", kills = 1, lastKill = 1004, maps = {} }
+        scope.bestiary.mobs[8973] = { name = "Felswicht", kills = 1, lastKill = 999, maps = {} }
+    end
+    mock.Fire("PLAYER_LOGIN")
+    helpers.assertEqual(next(record.bosses[10].creatures), 8971, "the first kill after the boss's")
+
+    mock.Fire("PLAYER_LEAVING_WORLD")
+    mock.instanceType, mock.instanceName, mock.instanceID = "none", nil, nil
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bundle.instances[3065] = nil
+        scope.bestiary.mobs[8971] = nil
+        scope.bestiary.mobs[8972] = nil
+        scope.bestiary.mobs[8973] = nil
+    end
+    ns.characterDB.meta.instanceRun = nil
+    ns.DataChanged()
+end)
+
+helpers.test("Bosses without named creatures are found in the bestiary by name", function()
+    local Instances = ns.Services.Instances
+    mock.instanceType, mock.instanceName, mock.instanceID = "party", "Die Halle der Thanen", 3065
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    ns.bestiaryDB.mobs[8970] = { name = "Faldrim Anvilmar", kills = 1, sightings = 0, maps = {} }
+    -- Clients without the creatures of a fight only name the encounter.
+    mock.Fire("ENCOUNTER_END", 9, "Faldrim Anvilmar", 1, 5, 1)
+
+    local record = Instances.Get(3065)
+    helpers.assertEqual(record.bosses[9].creatures, nil, "no creatures from the fight")
+    helpers.assertEqual(Instances.BossCreature(record.bosses[9]), 8970, "the mob of that name")
+
+    mock.SetLoot({
+        {
+            link = "|cff0070dd|Hitem:5200|h[Ambossklinge]|h|r",
+            name = "Ambossklinge",
+            quality = 3,
+            locked = true,
+            sources = { "Creature-0-1-3065-1-8970-0000008970", 1 },
+        },
+    })
+    mock.Fire("LOOT_OPENED")
+    mock.SetLoot({})
+    mock.Fire("LOOT_CLOSED")
+    helpers.assertEqual(record.bosses[9].seen, "5200:1", "the corpse's loot belongs to the boss")
+
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.InstancesBrowser.Build(host)
+    view:Reveal(3065)
+    local bossRow = rowIn(view.detail.links, "boss:9")
+    helpers.assertEqual(bossRow.moduleID, "bestiary", "the boss opens the bestiary")
+    helpers.assertEqual(bossRow.target, 8970)
+    host:Hide()
+
+    mock.Fire("PLAYER_LEAVING_WORLD")
+    mock.instanceType, mock.instanceName, mock.instanceID = "none", nil, nil
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bundle.instances[3065] = nil
+        scope.bestiary.mobs[8970] = nil
+    end
+    ns.characterDB.meta.instanceRun = nil
+    ns.DataChanged()
 end)
