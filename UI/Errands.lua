@@ -16,7 +16,10 @@ local LinkRows = ns.Widgets.LinkRows
 -- on an item with reagents folds them in or out, Ctrl-click opens it; the
 -- buttons at the top fold all. The gear at the top filters what is shown, like
 -- the quest log; a right-click on an errand, a quest or an own group opens a
--- menu to hide, group or remove it.
+-- menu to hide, track, group or remove it.
+-- Like the quest tracker, errands can be tracked: while any is, the window
+-- gives way to a small tracker of only those, whose plus shows the whole list
+-- again; the minus of the list goes back to the tracker.
 -- It opens when something is added to the list; /ff errands opens and closes it.
 local ErrandsWindow = {}
 ns.UI.Errands = ErrandsWindow
@@ -67,6 +70,10 @@ local QUEST_SECTION, OWN_SECTION, HIDDEN_SECTION = "section:quests", "section:ow
 -- Rows of hidden errands start with a key of their own, apart from those of
 -- the same quest or group in the other sections.
 local SHOWN_PREFIX, HIDDEN_PREFIX = "errand:", "hidden:"
+-- Rows of the tracker fold apart from those of the list.
+local TRACKED_PREFIX = "tracked:"
+-- The tracker has no scroll bar: it is narrower and as high as its rows.
+local TRACKER_WIDTH = 320
 -- The radio entry of the group menu for errands without a group.
 local NO_GROUP = 0
 -- The filter menu: keys of settings().filters by section. Hidden errands stay
@@ -87,7 +94,9 @@ local FILTER_SECTIONS = {
         },
     },
 }
-local window
+local window, tracker
+-- Fold keys of the tracker's rows, which it does not fold all.
+local trackerFoldKeys = {}
 -- Row keys of the items the character folded in, kept across reloads; new
 -- items start folded out.
 local function folded()
@@ -96,6 +105,22 @@ end
 
 local function settings()
     return ns.db.errands
+end
+
+-- The tracker keeps its own place and lock; its look and its behaviour in
+-- combat are those of the window.
+local TRACKER_META = {
+    __index = function(_, key)
+        return ns.db.errands[key]
+    end,
+}
+
+local function trackerSettings()
+    local position = ns.db.errands.tracker
+    if not getmetatable(position) then
+        setmetatable(position, TRACKER_META)
+    end
+    return position
 end
 
 -- The creature with the best drop chance and how many others drop the item.
@@ -515,6 +540,7 @@ local function forgetRemovedFolds(roots)
     for _, root in ipairs(roots) do
         present[rootKeyOf(root, false)] = true
         present[rootKeyOf(root, true)] = true
+        present[TRACKED_PREFIX .. nodeKey(root)] = true
     end
     local state = folded()
     for key in pairs(state) do
@@ -580,8 +606,8 @@ local function setButtonAtlas(button, atlas)
     button:SetHighlightAtlas(atlas, "ADD")
 end
 
-local function createButton(size, atlas, tooltip, onClick)
-    local button = CreateFrame("Button", nil, window)
+local function createButton(parent, size, atlas, tooltip, onClick)
+    local button = CreateFrame("Button", nil, parent)
     button:SetSize(size, size)
     setButtonAtlas(button, atlas)
     button.tooltip = tooltip
@@ -591,10 +617,20 @@ local function createButton(size, atlas, tooltip, onClick)
     return button
 end
 
--- Minimizes the window to its title, or gives it back its size.
+-- Minimizes the window to its title, or gives it back its size; while errands
+-- are tracked, gives way to the tracker instead.
 local function toggleMinimized()
     local position = settings()
-    position.minimized = not position.minimized
+    if window.hasTracked then
+        position.showAll = false
+    else
+        position.minimized = not position.minimized
+    end
+    ErrandsWindow.Refresh()
+end
+
+local function showAll()
+    settings().showAll = true
     ErrandsWindow.Refresh()
 end
 
@@ -638,14 +674,23 @@ local function removeErrand(entry)
     ns.Widgets.Confirm(L["Remove %s from your errands?"]:format(entry.text), remove)
 end
 
-local function allHidden(errands)
+-- Whether every one of the errands has `flag` set: h hidden, w tracked.
+local function allFlagged(errands, flag)
     for _, errand in ipairs(errands) do
-        if not errand.h then
+        if not errand[flag] then
             return false
         end
     end
 
     return true
+end
+
+-- Tracking errands brings up the tracker in place of the whole list.
+local function setTracked(errands, tracked)
+    if tracked then
+        settings().showAll = false
+    end
+    Errands.SetTracked(errands, tracked)
 end
 
 -- The groups by name, for the menu that moves an errand.
@@ -680,8 +725,8 @@ local function addGroupMenu(rootDescription, errand)
     end)
 end
 
--- The menu of a right-click on an errand, a quest or an own group: hide or show
--- it, move an errand of no quest into a group, rename or dissolve a group, and
+-- The menu of a right-click on an errand, a quest or an own group: track it or
+-- stop, hide or show it, move an errand of no quest into a group, rename or dissolve a group, and
 -- remove it.
 local function openMenu(entry, row)
     local errand, groupID = entry.errand, entry.errandGroup
@@ -692,7 +737,11 @@ local function openMenu(entry, row)
 
     MenuUtil.CreateContextMenu(row, function(_, rootDescription)
         rootDescription:CreateTitle(entry.text)
-        local hidden = allHidden(errands)
+        local tracked = allFlagged(errands, "w")
+        rootDescription:CreateButton(tracked and L["Untrack"] or L["Track"], function()
+            setTracked(errands, not tracked)
+        end)
+        local hidden = allFlagged(errands, "h")
         rootDescription:CreateButton(hidden and L["Show"] or L["Hide"], function()
             Errands.SetHidden(errands, not hidden)
         end)
@@ -715,13 +764,31 @@ local function openMenu(entry, row)
     end)
 end
 
+-- A click folds an item with something below it; with Ctrl it opens the item,
+-- creature, recipe or quest in the Fieldbook like any other row.
+local function selectRow(entry)
+    if entry.sectionKey then
+        local state = folded()
+        state[entry.sectionKey] = not state[entry.sectionKey] or nil
+        ErrandsWindow.Refresh()
+    elseif entry.target and IsControlKeyDown() then
+        ns.UI.Book:Select(entry.moduleID, entry.target)
+    elseif entry.foldKey then
+        local state = folded()
+        state[entry.foldKey] = not state[entry.foldKey] or nil
+        ErrandsWindow.Refresh()
+    elseif entry.target then
+        ns.UI.Book:Select(entry.moduleID, entry.target)
+    end
+end
+
 local function build()
     window = ns.Widgets.CreateFloatingWindow(WIDTH, settings, closeWindow, ErrandsWindow.Refresh)
 
     window.title = Theme.CreateText(window, "GameFontNormal", L["Errands"], "details")
     -- Like the quest tracker: the big button minimizes the whole window.
     window.minimize =
-        createButton(MINIMIZE_BUTTON_SIZE, "ui-questtrackerbutton-collapse-all", L["Minimize"], toggleMinimized)
+        createButton(window, MINIMIZE_BUTTON_SIZE, "ui-questtrackerbutton-collapse-all", L["Minimize"], toggleMinimized)
     window.minimize:SetPoint("TOPRIGHT", -PADDING + 4, -PADDING + 4)
     -- The gear of the quest log, with the same kind of menu.
     window.filter = CreateFrame("DropdownButton", nil, window, "UIPanelIconDropdownButtonTemplate")
@@ -745,6 +812,7 @@ local function build()
     -- The small buttons of the tracker's sections fold all items, at the right
     -- end of the line of the status.
     window.collapseAll = createButton(
+        window,
         FOLD_BUTTON_SIZE,
         "ui-questtrackerbutton-secondary-collapse",
         L["Collapse all"],
@@ -754,6 +822,7 @@ local function build()
     )
     window.collapseAll:SetPoint("LEFT", window.status, "RIGHT", FOLD_BUTTON_GAP, 0)
     window.expandAll = createButton(
+        window,
         FOLD_BUTTON_SIZE,
         "ui-questtrackerbutton-secondary-expand",
         L["Expand all"],
@@ -768,23 +837,7 @@ local function build()
         rowHeight = ROW_HEIGHT,
         iconSize = ICON_SIZE,
         foldSigns = true,
-        -- A click folds an item with something below it; with Ctrl it opens the
-        -- item, creature, recipe or quest in the Fieldbook like any other row.
-        onSelect = function(entry)
-            if entry.sectionKey then
-                local state = folded()
-                state[entry.sectionKey] = not state[entry.sectionKey] or nil
-                ErrandsWindow.Refresh()
-            elseif entry.target and IsControlKeyDown() then
-                ns.UI.Book:Select(entry.moduleID, entry.target)
-            elseif entry.foldKey then
-                local state = folded()
-                state[entry.foldKey] = not state[entry.foldKey] or nil
-                ErrandsWindow.Refresh()
-            elseif entry.target then
-                ns.UI.Book:Select(entry.moduleID, entry.target)
-            end
-        end,
+        onSelect = selectRow,
         onRightClick = openMenu,
     })
     window.list.scroll:SetPoint("TOPLEFT", window.status, "BOTTOMLEFT", -4, -6)
@@ -800,6 +853,32 @@ local function build()
     window:MakeResizable(MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT)
     -- What a minimized window hides below its title.
     window.body = { window.status, window.collapseAll, window.expandAll, window.list.scroll, window.hint }
+end
+
+-- The small tracker: a title, the plus that shows the whole list, and the rows
+-- of the tracked errands.
+local function buildTracker()
+    tracker = ns.Widgets.CreateFloatingWindow(TRACKER_WIDTH, trackerSettings, closeWindow, ErrandsWindow.Refresh)
+    tracker.showAll =
+        createButton(tracker, MINIMIZE_BUTTON_SIZE, "ui-questtrackerbutton-expand-all", L["Show all errands"], showAll)
+    tracker.showAll:SetPoint("TOPRIGHT", -PADDING + 4, -PADDING + 4)
+
+    tracker.title = Theme.CreateText(tracker, "GameFontNormal", L["Tracked errands"], "details")
+    tracker.title:SetPoint("TOPLEFT", PADDING, -PADDING)
+    tracker.title:SetPoint("RIGHT", tracker.showAll, "LEFT", -4, 0)
+    tracker.title:SetJustifyH("LEFT")
+    tracker.title:SetWordWrap(false)
+
+    tracker.list = ns.Widgets.CreateScrollList(tracker, {
+        rowHeight = ROW_HEIGHT,
+        iconSize = ICON_SIZE,
+        foldSigns = true,
+        noScrollBar = true,
+        onSelect = selectRow,
+        onRightClick = openMenu,
+    })
+    tracker.list.scroll:SetPoint("TOPLEFT", tracker.title, "BOTTOMLEFT", -4, -6)
+    tracker.list.scroll:SetPoint("BOTTOMRIGHT", tracker, "BOTTOMRIGHT", -PADDING, FOOTER_HEIGHT + 4)
 end
 
 -- The height follows the rows: up to AUTO_MAX_HEIGHT, or once the user sized
@@ -818,7 +897,8 @@ local function fitHeight()
 end
 
 -- Shows the title only, or everything; the button turns into a plus meanwhile.
-local function applyMinimized(minimized)
+-- While errands are tracked it goes back to the tracker instead.
+local function applyMinimized(minimized, hasTracked)
     for _, region in ipairs(window.body) do
         region:SetShown(not minimized)
     end
@@ -826,22 +906,63 @@ local function applyMinimized(minimized)
         window.minimize,
         minimized and "ui-questtrackerbutton-expand-all" or "ui-questtrackerbutton-collapse-all"
     )
-    window.minimize.tooltip = minimized and L["Restore"] or L["Minimize"]
+    window.hasTracked = hasTracked
+    window.minimize.tooltip = hasTracked and L["Show tracked errands only"]
+        or minimized and L["Restore"]
+        or L["Minimize"]
     window:SetMinimized(minimized and MINIMIZED_HEIGHT or nil)
 end
 
-function ErrandsWindow.Refresh()
-    if not ns.db or not ns.characterDB then
-        return
-    end
-
-    if not settings().shown then
-        if window then
-            window:Hide()
+-- The roots with tracked errands: tracked errands of no group, and quests and
+-- groups with their tracked errands in `tracked`, which the menu of their row
+-- tracks and hides as well.
+local function trackedRoots(roots)
+    local list = {}
+    for _, root in ipairs(roots) do
+        if root.quest or root.group then
+            local children, errands = {}, {}
+            for _, child in ipairs(root.children) do
+                if child.errand.w then
+                    children[#children + 1] = child
+                    errands[#errands + 1] = child.errand
+                end
+            end
+            if #children > 0 then
+                root.tracked, root.errands = children, errands
+                list[#list + 1] = root
+            end
+        elseif root.errand.w then
+            list[#list + 1] = root
         end
+    end
+
+    return list
+end
+
+-- Shows the tracked errands in the tracker, as high as all of its rows.
+local function refreshTracker(roots)
+    if not tracker then
+        buildTracker()
+    end
+    if tracker:HiddenInCombat() then
+        tracker:Hide()
         return
     end
 
+    local rows = {}
+    wipe(trackerFoldKeys)
+    for _, root in ipairs(roots) do
+        addRows(rows, trackerFoldKeys, root, TRACKED_PREFIX .. nodeKey(root), false, root.tracked)
+    end
+    tracker.list:SetData(rows)
+    local top = PADDING + tracker.title:GetStringHeight() + 6
+    local wanted = math.ceil(top + math.max(tracker.list.totalHeight, ROW_HEIGHT) + FOOTER_HEIGHT + 4)
+    tracker:SetContentHeight(wanted)
+    tracker:Show()
+    tracker:ApplyClickThrough()
+end
+
+local function refreshList(roots, totals, hasTracked)
     if not window then
         build()
     end
@@ -850,16 +971,14 @@ function ErrandsWindow.Refresh()
         return
     end
 
-    local minimized = settings().minimized == true
-    applyMinimized(minimized)
+    local minimized = not hasTracked and settings().minimized == true
+    applyMinimized(minimized, hasTracked)
     if minimized then
         window:Show()
         window:ApplyClickThrough()
         return
     end
 
-    local roots, totals = Errands.Tree()
-    forgetRemovedFolds(roots)
     local sections, hidden = filterRoots(roots, settings().filters, nearbyZone())
     local rows = {}
     wipe(window.foldKeys)
@@ -888,6 +1007,40 @@ function ErrandsWindow.Refresh()
     window:Show()
     -- Rows created during combat let clicks through as well.
     window:ApplyClickThrough()
+end
+
+-- Shows the tracker while errands are tracked, unless the whole list was
+-- asked for, and the list otherwise.
+function ErrandsWindow.Refresh()
+    if not ns.db or not ns.characterDB then
+        return
+    end
+
+    if not settings().shown then
+        if window then
+            window:Hide()
+        end
+        if tracker then
+            tracker:Hide()
+        end
+        return
+    end
+
+    local roots, totals = Errands.Tree()
+    forgetRemovedFolds(roots)
+    local tracked = trackedRoots(roots)
+    if #tracked > 0 and not settings().showAll then
+        if window then
+            window:Hide()
+        end
+        refreshTracker(tracked)
+        return
+    end
+
+    if tracker then
+        tracker:Hide()
+    end
+    refreshList(roots, totals, #tracked > 0)
 end
 
 -- Lets the content choose the height again, as before the user sized it.

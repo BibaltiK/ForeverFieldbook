@@ -14,7 +14,8 @@ local MAX_VENDORS = 6
 local MAX_RESOURCES = 9
 local MAX_FISHING = 6
 local MAX_RARES = 6
-local MAX_SERVICES = 8
+-- A capital has dozens of NPCs with services, and all of them are worth finding.
+local MAX_SERVICES = math.huge
 
 local EMPTY = {}
 local CREATURE_KINDS = { "mob", "npc" }

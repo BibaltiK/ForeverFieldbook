@@ -429,10 +429,20 @@ end
 -- and the row of a right-clicked one. `iconSize` overrides the size of the icons
 -- that follows from `rowHeight`; `foldSigns` shows a plus or a minus instead of
 -- the arrow of rows that fold. With `selectable`, every row reacts to the mouse, not
--- only those that open another entry.
+-- only those that open another entry. With `noScrollBar` the rows take the
+-- whole width and the list does not scroll: its owner fits its height to them.
 function Widgets.CreateScrollList(parent, options)
     local rowHeight = options.rowHeight or 30
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    -- Room the template's bar takes right of the rows.
+    local barWidth = 20
+    local bar = scroll.ScrollBar
+    if options.noScrollBar and bar then
+        barWidth = 0
+        -- The template shows its bar again whenever the scroll range changes.
+        bar:HookScript("OnShow", bar.Hide)
+        bar:Hide()
+    end
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(1, 1)
     scroll:SetScrollChild(content)
@@ -572,13 +582,13 @@ function Widgets.CreateScrollList(parent, options)
     end
 
     local function resizeContent()
-        content:SetSize(math.max(1, scroll:GetWidth() - 20), math.max(1, list.totalHeight))
+        content:SetSize(math.max(1, scroll:GetWidth() - barWidth), math.max(1, list.totalHeight))
         updateRows()
     end
 
     scroll:SetScript("OnSizeChanged", resizeContent)
     Theme.OnFontsChanged(updateRows)
-    scroll:EnableMouseWheel(true)
+    scroll:EnableMouseWheel(not options.noScrollBar)
     -- The template owns OnVerticalScroll/OnMouseWheel (scrollbar sync and wheel
     -- handling), so only observe the scroll position instead of replacing it.
     scroll:HookScript("OnVerticalScroll", scrollRows)

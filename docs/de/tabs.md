@@ -385,7 +385,10 @@ oder Minus; ein Klick darauf klappt sie ein oder aus, Strg+Klick öffnet ihn im 
 die beiden kleinen Knöpfe am rechten Ende der obersten Zeile klappen alle. Was du
 einklappst, bleibt pro Charakter eingeklappt, auch nach einem Reload; neue Besorgungen
 starten ausgeklappt. Der große Knopf im Titel minimiert das Fenster
-wie die Zielverfolgung auf seinen Titel; so bleibt es, bis du den Knopf erneut klickst. Ein Klick auf einen anderen Eintrag öffnet ihn. Die Besorgungen aktualisieren sich, wenn sich deine Taschen ändern.
+wie die Zielverfolgung auf seinen Titel; so bleibt es, bis du den Knopf erneut klickst.
+Solange Besorgungen verfolgt werden (siehe Menü unten), weicht das Fenster einem kleinen
+Tracker ohne Scrollleiste, der nur diese samt Reagenzien zeigt und so hoch ist wie seine Zeilen; sein Plus zeigt wieder die ganze Liste, und
+deren großer Knopf führt dann zurück zum Tracker. Ein Klick auf einen anderen Eintrag öffnet ihn. Die Besorgungen aktualisieren sich, wenn sich deine Taschen ändern.
 
 Wie die Zielverfolgung hat das Fenster Abschnitte, **Quests** und **Eigene
 Besorgungen** mit deinen Gruppen und den Besorgungen ohne Gruppe. Ausgeblendete
@@ -400,6 +403,9 @@ damit der Filter nie scheinbar nichts tut; alles andere bleibt eingeklappt.
 
 Ein Rechtsklick auf eine Besorgung, eine Quest oder eine eigene Gruppe öffnet ein Menü:
 
+- **Verfolgen** verfolgt sie wie die Zielverfolgung; eine Quest oder Gruppe verfolgt alle
+  ihre Besorgungen. Das Verfolgen bringt den Tracker anstelle der Liste; **Nicht mehr
+  verfolgen** beendet es, und ist nichts mehr verfolgt, ist die Liste wieder da.
 - **Ausblenden** nimmt sie aus dem Fenster, **Anzeigen** holt sie zurück. Mit der
   Option **Ausgeblendete Besorgungen am Bezugsort zeigen** (standardmäßig an) kommt
   eine ausgeblendete Besorgung zurück, solange du in einer Zone bist, in der ein

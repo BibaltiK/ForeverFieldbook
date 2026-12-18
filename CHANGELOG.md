@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.60.1-0.7.1
+
+- Errands: **Track** in the right-click menu of an errand, a quest or a group, like the
+  quest tracker. While errands are tracked, the window gives way to a small, narrow
+  tracker without a scroll bar that shows only them with their reagents and is as high
+  as its rows; its plus shows the whole list, whose big button
+  goes back to the tracker. **Untrack** ends it, and with nothing tracked the list is
+  back. Help, guides and tests updated.
+- Small windows: the lock in the corner shows clearly whether the window is locked;
+  an open padlock is grey and faint, a closed one in full colour.
+- Overview: **Services** lists every NPC with a service at the place instead of
+  only the 8 seen most often, so in a capital a trainer visited once, such as a
+  First Aid trainer in Ironforge, is no longer left out. Tests updated.
+
 ## v1.60.1-0.7.0
 
 - Places: creatures and items keep up to 30 places per zone instead of 20 in total,

@@ -249,6 +249,10 @@ ns.UI.Help.topics = {
                 "A folded quest or group tells how many errands it keeps below. A filter that brings errands to show below it unfolds it.",
                 { "Big button in the title", "Minimizes the window to its title, like the quest tracker." },
                 {
+                    "Tracked errands",
+                    "While errands are tracked, a small tracker shows only them instead of the window. Its plus shows the whole list, whose big button goes back to the tracker.",
+                },
+                {
                     "Gear in the title",
                     "Filters by done and hidden errands, quests and groups, and how an errand is obtained. Hidden errands it shows gather grey in the section Hidden at the end. The top line counts what the filter hides.",
                 },
@@ -259,6 +263,10 @@ ns.UI.Help.topics = {
             },
             {
                 title = "Right-click menu",
+                {
+                    "Track or Untrack",
+                    "Tracks an errand, or every errand of a quest or a group, like the quest tracker.",
+                },
                 {
                     "Hide or Show",
                     "Takes an errand, a quest or a group out of the window, or brings it back.",

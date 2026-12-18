@@ -347,7 +347,10 @@ An item with reagents below it has a plus or a minus left of its mark; a click o
 folds them in or out, Ctrl-click opens it in the Fieldbook, and the two small buttons
 at the right end of the top line fold all of them. What you fold in stays folded per character,
 also after a reload; new errands start folded out. The big button in the title minimizes the window to its title, like the quest
-tracker; it stays so until you click the button again. A click on any other
+tracker; it stays so until you click the button again. While errands are tracked
+(see the menu below), the window gives way to a small tracker without a scroll bar that
+shows only them, with their reagents, and is as high as its rows; its plus shows the whole list again, and the big button of the list then
+goes back to the tracker. A click on any other
 entry opens it. The errands update when your
 bags change.
 
@@ -363,6 +366,9 @@ nothing; everything else stays folded.
 
 A right-click on an errand, a quest or a group of your own opens a menu:
 
+- **Track** tracks it, like the quest tracker: a quest or group tracks all of its
+  errands. Tracking brings up the tracker in place of the list; **Untrack** stops it,
+  and once nothing is tracked the list is back.
 - **Hide** takes it out of the window, **Show** brings it back. With the option **Show
   hidden errands where they can be obtained** (on by default), a hidden errand comes
   back while you are in a zone where a recorded merchant sells, a gathering place

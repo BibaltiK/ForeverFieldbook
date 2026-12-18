@@ -18,6 +18,8 @@ local LOCK_SIZE = 16
 local GRIP_SIZE = 16
 local LOCKED_TEXTURE = "Interface\\Buttons\\LockButton-Locked-Up"
 local UNLOCKED_TEXTURE = "Interface\\Buttons\\LockButton-Unlocked-Up"
+-- The two padlocks look much alike at this size: an open one is grey and faint.
+local UNLOCKED_ALPHA = 0.45
 
 -- Every floating window, so a change in the options reaches the open ones.
 local windows = {}
@@ -156,14 +158,16 @@ function Widgets.CreateFloatingWindow(width, settings, onRightClick, refresh)
     local lock = CreateFrame("Button", nil, window)
     lock:SetSize(LOCK_SIZE, LOCK_SIZE)
     lock:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    lock.icon = lock:CreateTexture(nil, "ARTWORK")
+    lock.icon:SetAllPoints()
 
     -- A locked window keeps its size too: the grip hides and the lock takes
     -- its corner.
     local function updateLock()
         local locked = settings().locked
-        local texture = locked and LOCKED_TEXTURE or UNLOCKED_TEXTURE
-        lock:SetNormalTexture(texture)
-        lock:SetPushedTexture(texture)
+        lock.icon:SetTexture(locked and LOCKED_TEXTURE or UNLOCKED_TEXTURE)
+        lock.icon:SetDesaturated(not locked)
+        lock.icon:SetAlpha(locked and 1 or UNLOCKED_ALPHA)
 
         lock:ClearAllPoints()
         local grip = window.grip

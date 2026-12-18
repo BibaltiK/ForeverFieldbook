@@ -69,6 +69,8 @@ local function newWidget(kind, name, parent, template)
         widget.CharCount = newWidget("FontString", nil, widget)
         widget.ScrollBar = newWidget("Slider", nil, widget)
         widget.ScrollBar.scrollStep = 10
+    elseif template == "UIPanelScrollFrameTemplate" then
+        widget.ScrollBar = newWidget("Slider", nil, widget)
     elseif template == "MinimalSliderWithSteppersTemplate" then
         function widget:Init(value)
             self.value = value

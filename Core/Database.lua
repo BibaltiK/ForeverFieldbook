@@ -93,6 +93,16 @@ local function accountDefaults()
             autoGrow = false,
             -- Minimized to its title, like the quest tracker.
             minimized = false,
+            -- The whole list is shown although errands are tracked.
+            showAll = false,
+            -- Where the small tracker of the tracked errands sits; it takes
+            -- its look and its behaviour in combat from the window above.
+            tracker = {
+                relativePoint = "CENTER",
+                x = -340,
+                y = 120,
+                locked = false,
+            },
             -- Hidden during combat, or shown but letting clicks through.
             hideInCombat = true,
             clickThroughInCombat = true,

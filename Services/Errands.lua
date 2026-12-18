@@ -9,7 +9,8 @@ local _, ns = ...
 -- player's own groups carry g = group id, with the names of the groups in
 -- meta.errandGroups. h = true hides an errand in the window until the filter
 -- shows hidden ones, or, with the option, while the player is in a zone where
--- it can be obtained. Every item of the tree is first taken from the bags and the bank; only
+-- it can be obtained. w = true tracks an errand: while any errand is tracked,
+-- a small tracker shows only those instead of the whole list. Every item of the tree is first taken from the bags and the bank; only
 -- the rest is crafted from a recipe the character knows or else bought, gathered
 -- or looted. The stock is shared by the whole tree, so an item counted for one
 -- errand is not counted again for another.
@@ -119,6 +120,7 @@ local function merge(list, errand)
                 other.n = other.n + errand.n
             end
             other.h = other.h and errand.h
+            other.w = other.w or errand.w
             drop(list, errand)
             return
         end
@@ -136,6 +138,14 @@ end
 function Errands.SetHidden(errands, hidden)
     for _, errand in ipairs(errands) do
         errand.h = hidden or nil
+    end
+    ns.DataChanged()
+end
+
+-- Tracks the errands, or stops tracking them.
+function Errands.SetTracked(errands, tracked)
+    for _, errand in ipairs(errands) do
+        errand.w = tracked or nil
     end
     ns.DataChanged()
 end

@@ -3934,12 +3934,14 @@ helpers.test("The target window and the detail view show the abilities", functio
     -- The lock stops the window from being moved and is saved.
     panel.lock:GetScript("OnClick")(panel.lock)
     helpers.assertTrue(ns.db.targetInfo.locked, "lock saved")
+    helpers.assertEqual(panel.lock.icon:GetTexture(), "Interface\\Buttons\\LockButton-Locked-Up", "a closed padlock")
     ns.db.targetInfo.y = 123
     row:GetScript("OnDragStart")(row)
     row:GetScript("OnDragStop")(row)
     helpers.assertEqual(ns.db.targetInfo.y, 123, "a locked window stays in place")
     panel.lock:GetScript("OnClick")(panel.lock)
     helpers.assertFalse(ns.db.targetInfo.locked, "unlocked again")
+    helpers.assertEqual(panel.lock.icon:GetTexture(), "Interface\\Buttons\\LockButton-Unlocked-Up", "an open one")
 
     -- It is hidden by the option or without a target, but /ff target keeps it open.
     ns.db.options.showTargetInfo = false
@@ -4468,6 +4470,18 @@ helpers.test("NPC services are recorded when their window opens", function()
     end
     helpers.assertTrue(listed, "overview lists the service")
 
+    -- A capital has more NPCs with services than any other group shows, and an
+    -- NPC seen only once is listed as well.
+    for creatureID = 6101, 6120 do
+        ns.bestiaryDB.npcs[creatureID] =
+            { name = "Lehrer", services = "trainer", sightings = 50, maps = { [1] = true } }
+    end
+    zone = ns.Services.Overview.Zone({ [1] = true })
+    helpers.assertEqual(#zone.topServices, 21, "every service npc listed")
+
+    for creatureID = 6101, 6120 do
+        ns.bestiaryDB.npcs[creatureID] = nil
+    end
     for _, scope in ipairs(ns.recordScopes) do
         scope.bestiary.npcs[6100] = nil
     end
@@ -5807,6 +5821,47 @@ helpers.test("The errands window minimizes to its title like the quest tracker",
     helpers.assertEqual(window:GetHeight(), height, "with its height from before")
     helpers.assertTrue(window.list.scroll:IsShown() and window.grip:IsShown(), "and everything below the title")
 
+    Errands.Remove(Errands.Entries()[1])
+    ns.UI.Errands.ToggleShown()
+end)
+
+helpers.test("Tracked errands show in a small tracker instead of the list", function()
+    local Errands = ns.Services.Errands
+    ns.UI.Errands.Add(12345, 1)
+    Errands.Add(888, 1)
+    local window = errandsWindow()
+    helpers.assertEqual(rightClick(shownErrandRow("errand:888"))["Verfolgen"] ~= nil, true, "the menu tracks")
+
+    rightClick(shownErrandRow("errand:888"))["Verfolgen"].run()
+    helpers.assertTrue(Errands.Entries()[2].w, "tracked")
+    helpers.assertFalse(window:IsShown(), "the list gives way")
+    helpers.assertTrue(shownErrandRow("tracked:888") ~= nil, "the tracker shows the tracked errand")
+    helpers.assertEqual(shownErrandRow("tracked:12345"), nil, "and nothing else")
+    local tracker = shownErrandRow("tracked:888"):GetParent()
+    while not rawget(tracker, "showAll") do
+        tracker = tracker:GetParent()
+    end
+    helpers.assertTrue(tracker:GetHeight() < window:GetHeight(), "smaller than the list")
+    helpers.assertTrue(tracker:GetWidth() < window:GetWidth(), "and narrower")
+    helpers.assertFalse(tracker.list.scroll.ScrollBar:IsShown(), "without a scroll bar")
+    Errands.SetTracked({ Errands.Entries()[1] }, true)
+    helpers.assertTrue(shownErrandRow("tracked:12345") ~= nil, "it grows to show every tracked errand")
+    Errands.SetTracked({ Errands.Entries()[1] }, false)
+
+    -- The plus shows the whole list, its minus the tracker again.
+    tracker.showAll:GetScript("OnClick")(tracker.showAll)
+    helpers.assertTrue(window:IsShown() and not tracker:IsShown(), "the whole list")
+    helpers.assertTrue(shownErrandRow("errand:12345") ~= nil, "with every errand")
+    helpers.assertEqual(window.minimize.tooltip, "Nur verfolgte Besorgungen zeigen", "the minus goes back")
+    window.minimize:GetScript("OnClick")(window.minimize)
+    helpers.assertFalse(ns.db.errands.minimized, "without minimizing")
+    helpers.assertTrue(tracker:IsShown() and not window:IsShown(), "the tracker again")
+
+    rightClick(shownErrandRow("tracked:888"))["Nicht mehr verfolgen"].run()
+    helpers.assertEqual(Errands.Entries()[2].w, nil, "no longer tracked")
+    helpers.assertTrue(window:IsShown() and not tracker:IsShown(), "the list is back")
+
+    Errands.Remove(Errands.Entries()[2])
     Errands.Remove(Errands.Entries()[1])
     ns.UI.Errands.ToggleShown()
 end)

@@ -57,7 +57,7 @@ compartment.
 | **- / +** | Collapse or expand all groups of a list. |
 | **Back** | Return to the entry that was open before. |
 | **Ctrl-click** an item in the errands | Open it in the Fieldbook. |
-| **Right-click** an errand, quest or group in the errands | Open its menu: hide, show, move to group, rename, dissolve, remove. |
+| **Right-click** an errand, quest or group in the errands | Open its menu: track, untrack, hide, show, move to group, rename, dissolve, remove. |
 | **Right-click** the abilities window | Close it when it is kept open with `/ff target`. |
 
 ## Troubleshooting

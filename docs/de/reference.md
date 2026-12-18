@@ -58,7 +58,7 @@ werden.
 | **- / +** | Alle Gruppen einer Liste ein- oder ausklappen. |
 | **Zurück** | Zum zuvor geöffneten Eintrag zurückkehren. |
 | **Strg-Klick** auf einen Gegenstand in den Besorgungen | Ihn im Feldbuch öffnen. |
-| **Rechtsklick** auf eine Besorgung, Quest oder Gruppe in den Besorgungen | Ihr Menü öffnen: ausblenden, anzeigen, in Gruppe verschieben, umbenennen, auflösen, entfernen. |
+| **Rechtsklick** auf eine Besorgung, Quest oder Gruppe in den Besorgungen | Ihr Menü öffnen: verfolgen, nicht mehr verfolgen, ausblenden, anzeigen, in Gruppe verschieben, umbenennen, auflösen, entfernen. |
 | **Rechtsklick** auf das Fähigkeitenfenster | Es schließen, wenn `/ff target` es offen hält. |
 
 ## Fehlersuche
