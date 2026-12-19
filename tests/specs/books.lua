@@ -521,6 +521,39 @@ helpers.test("Items handed over when a quest is accepted are kept with the quest
     mock.quest.questID = 0
 end)
 
+helpers.test("Items handed over by a quest accepted without an offer window are kept", function()
+    reset()
+    mock.bags[0] = { [1] = { 25, 2 } }
+    ns.Services.QuestItems.Accepted(702)
+    mock.bags[0][2] = 4713
+    mock.RunTimers()
+
+    local handed = ns.Services.LootCodec.Decode(ns.charDB.quests[702].p)
+    helpers.assertEqual(handed[4713], 1)
+    helpers.assertEqual(handed[25], nil, "items already in the bags are not handed over")
+end)
+
+helpers.test("Items list the quests that handed them over and the quest they start", function()
+    reset()
+    mock.quest.questID = 701
+    ns.itemsDB.items[4712] = { f = 0, n = "Versiegelter Brief" }
+    mock.bags[0] = {}
+    ns.Services.QuestItems.Offered(4712)
+    helpers.assertEqual(ns.Services.Items.Get(4712).b, 701, "the offer window names the start item")
+    helpers.assertEqual(ns.Services.QuestItems.Kind(4712), "starts")
+
+    mock.bags[0][1] = 4712
+    ns.Services.QuestItems.Accepted(701)
+    mock.RunTimers()
+    ns.DataChanged()
+
+    local rows = ns.Services.Items.HandedOverBy(4712)
+    helpers.assertEqual(#rows, 1)
+    helpers.assertEqual(rows[1].questID, 701)
+    helpers.assertEqual(rows[1].count, 1)
+    mock.quest.questID = 0
+end)
+
 helpers.test("Books show a book icon, single-page documents a scroll", function()
     ns.Constants.icons = { books = "book", document = "scroll" }
     helpers.assertEqual(Books.Icon({ pages = { "Eins", "Zwei" } }), "book")

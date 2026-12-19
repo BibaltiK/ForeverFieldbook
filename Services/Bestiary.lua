@@ -194,6 +194,12 @@ function Bestiary.Record(unit)
         return
     end
 
+    -- Pets of players carry the name their owner gave them and stand where
+    -- the owner is, so they say nothing about the creature itself.
+    if guid:find("^Pet%-") then
+        return
+    end
+
     local creatureID = ns.Compat.CreatureIDFromGUID(guid)
     if not creatureID then
         return

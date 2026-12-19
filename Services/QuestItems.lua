@@ -2,7 +2,8 @@ local _, ns = ...
 
 -- Marks what an item has to do with quests. Quest items are known from their
 -- item class. Ordinary items are marked when a quest asks for them, and items
--- that start a quest when the loot window says so. Compendium entry keys:
+-- that start a quest when the loot window or the quest window opened from the
+-- item says so. Compendium entry keys:
 -- u = quests that need the item as "questID:count,...", b = quest it starts,
 -- w = 1 when the loot window flagged it without naming a quest. Items a quest
 -- hands over on accepting, such as a letter to deliver, are kept in the quest
@@ -183,16 +184,39 @@ function QuestItems.RequestScan()
     ns.Debounce("quest-items", SCAN_DELAY, scan)
 end
 
--- The offer window counts the bags, so the items that come with accepting the
--- quest can be told apart afterwards.
-function QuestItems.Offered()
-    offer = nil
-    local questID = GetQuestID()
-    if not ns.IsRecording("quests") or not questID or Compat.IsSecret(questID) or questID == 0 then
+-- An offer window opened from an item names the quest the item starts.
+local function markStarter(itemID, questID)
+    if not itemID or Compat.IsSecret(itemID) or itemID <= 0 or not ns.IsRecording("items") then
         return
     end
 
-    offer = { questID = questID, counts = Compat.BagCounts({}) }
+    local changed = false
+    for _, scope in ipairs(ns.recordScopes) do
+        local entry = scope.items.items[itemID]
+        if entry and entry.b ~= questID then
+            entry.b = questID
+            changed = true
+        end
+    end
+
+    if changed then
+        ns.DataChanged()
+    end
+end
+
+-- The offer window counts the bags, so the items that come with accepting the
+-- quest can be told apart afterwards.
+function QuestItems.Offered(startItemID)
+    offer = nil
+    local questID = GetQuestID()
+    if not questID or Compat.IsSecret(questID) or questID == 0 then
+        return
+    end
+
+    markStarter(startItemID, questID)
+    if ns.IsRecording("quests") then
+        offer = { questID = questID, counts = Compat.BagCounts({}) }
+    end
 end
 
 local function recordHandover(questID, before)
@@ -209,19 +233,24 @@ local function recordHandover(questID, before)
     end
 end
 
+-- A quest accepted without an offer window, such as one accepted automatically,
+-- compares with the bags at accepting; the items arrive after the event.
 function QuestItems.Accepted(questID)
     local accepted = offer
     offer = nil
-    if not accepted or accepted.questID ~= questID or not ns.IsRecording("quests") then
+    if not ns.IsRecording("quests") then
         return
     end
 
+    local before = accepted and accepted.questID == questID and accepted.counts or Compat.BagCounts({})
     C_Timer.After(HANDOVER_DELAY, function()
-        recordHandover(questID, accepted.counts)
+        recordHandover(questID, before)
     end)
 end
 
-ns.On("QUEST_DETAIL", QuestItems, QuestItems.Offered)
+ns.On("QUEST_DETAIL", QuestItems, function(_, startItemID)
+    QuestItems.Offered(startItemID)
+end)
 ns.On("QUEST_ACCEPTED", QuestItems, function(_, questID)
     QuestItems.Accepted(questID)
 end)

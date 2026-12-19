@@ -140,6 +140,7 @@ function GatheringBrowser.Build(parent)
             end
 
             object.selectedKey = entry.placeKey
+            object.sourceKey = nil
             scroll:SetSelected(entry.key)
             detail:SetPlace(entry.placeKey)
         end,
@@ -253,15 +254,22 @@ function GatheringBrowser.Build(parent)
 
         if self.selectedKey and not Gathering.Get(self.selectedKey) then
             self.selectedKey = nil
+            self.sourceKey = nil
         end
         scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
         scroll:SetSelected(self.selectedKey and ("gathering:" .. self.selectedKey))
-        detail:SetPlace(self.selectedKey)
+        detail:SetPlace(self.selectedKey, self.sourceKey)
     end
 
-    function object:Reveal(key)
-        self.selectedKey = key
+    -- Opening the tab drops the source filter of an overview card; Reveal sets it again.
+    function object:Opened()
+        self.sourceKey = nil
+    end
+
+    -- `target` is a place key, or a place and source from Gathering.SourceTarget.
+    function object:Reveal(target)
+        self.selectedKey, self.sourceKey = Gathering.ParseTarget(target)
         self:Rebuild()
     end
 

@@ -6,6 +6,7 @@ local _, ns = ...
 -- into both scopes, notes into the chosen one only.
 local Backup = ns.Services.Backup
 local DataSets = ns.Services.DataSets
+local Locations = ns.Services.Locations
 local Codec = ns.Codec
 local Compat = ns.Compat
 
@@ -157,7 +158,8 @@ function Backup.Inspect(packed)
 end
 
 -- Newer records replace older ones with the same id; records without a date
--- never replace one.
+-- never replace one. Places of records from older backups follow the current
+-- rules of Locations.Add.
 local function mergeRecords(set, part, target, incoming)
     local added = 0
     for id, record in pairs(incoming) do
@@ -166,6 +168,7 @@ local function mergeRecords(set, part, target, incoming)
         local existingAt = existing ~= nil and DataSets.LastAt(set, part, existing, id)
         if existing == nil or (incomingAt and (not existingAt or incomingAt > existingAt)) then
             target[id] = copy(record)
+            Locations.Normalize(target[id])
             added = added + 1
         end
     end

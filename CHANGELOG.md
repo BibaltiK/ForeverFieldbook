@@ -1,7 +1,27 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.7.2
 
+- Bestiary: **pets of players**, such as a hunter's pet, no longer count as sightings.
+  Their name, given by their owner, replaced the name of the creature, and the place of
+  their owner became a place of the creature. Tests updated.
+- Resources: a **resource card of the overview**, such as a tin vein, opens its gathering
+  place showing only that resource, its locations and its map pins, instead of every
+  vein, herb and creature of the place. Opening the tab or the place any other way, or
+  picking it in the list, shows all of them. A click on a location in the detail view of a gathering place shows only the
+  finds of that source on the map. Guides and tests updated.
+- Places: places saved before 0.7.0 were still merged within the old radius of 2 %, so
+  a creature or item could show several pins within 3 % of the map. They are now merged
+  by the current rules once on login (the newer place wins, at most 30 per map), also
+  the places of herbs, veins and skinned creatures at gathering places, and the places
+  of imported backups are merged the same way. Tests updated.
+- Items: the detail view of an item lists the **quests that handed it over** when you
+  accepted them, such as a letter to deliver, and names their **quest giver** under
+  "Received from", so such quest items no longer show "No known source". Items handed
+  over by a quest accepted without a quest window, such as an automatically accepted
+  one, are now recorded too. An item that opens a quest window now
+  counts as **starting that quest**, also when the loot window did not say so. Guides
+  and tests updated.
 - Recipes: talking to a **profession trainer** records the recipes they list as seen,
   also those you cannot learn (yet), with the trainer as source. Recipes the trainer
   shows as already known count as learned. Before, only a recipe learned there was

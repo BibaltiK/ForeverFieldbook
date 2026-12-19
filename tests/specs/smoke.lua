@@ -71,7 +71,7 @@ helpers.test("All TOC files load and initialize the databases", function()
     helpers.assertTrue(ns.charDB ~= nil, "character database")
     helpers.assertTrue(ns.bestiaryDB ~= nil, "bestiary database")
     helpers.assertTrue(ns.itemsDB ~= nil, "items database")
-    helpers.assertEqual(ns.db.version, 5)
+    helpers.assertEqual(ns.db.version, 7)
     helpers.assertEqual(ns.charDB.nextNoteID, 1)
     helpers.assertEqual(next(ns.db.filters.manualZones), nil, "no zone filter is chosen by hand")
     helpers.assertFalse(ns.db.options.zoneFiltersFollow, "zone filters show every zone")
@@ -1648,7 +1648,11 @@ helpers.test("The overview shows cards for the current place and any other recor
     helpers.assertEqual(cards["creature:8902"], nil, "other place")
     helpers.assertEqual(cards["creature:8903"].subtitle, "Allgemeiner Händler", "merchant")
     helpers.assertEqual(cards["resource:herbalism:5"].subtitle, "5 |4Fund:Funde;", "gathers of all places")
-    helpers.assertEqual(cards["resource:herbalism:5"].target, "1:B", "opens the best place")
+    helpers.assertEqual(
+        cards["resource:herbalism:5"].target,
+        "1:B#herbalism:5",
+        "opens the best place with only this source"
+    )
     helpers.assertEqual(cards["resource:mining:6"], nil, "resource of another place")
     helpers.assertEqual(cards["fishing:1:See"].subtitle, "4 |4Fang:Fänge;", "fishing place")
     local summary = view.zoneSummary:GetText()
@@ -2140,6 +2144,36 @@ helpers.test("Places are stored once and refined by precise ones", function()
     mock.playerPosition = nil
     helpers.assertEqual(Locations.Here(), nil, "no position in a dungeon")
     mock.playerPosition = { 0.451, 0.672 }
+end)
+
+helpers.test("Places stored under older rules are brought in line with the current ones", function()
+    local Locations = ns.Services.Locations
+    -- 23 apart: kept under the old radius of 20, within the radius of 30.
+    local record = { spots = "2521:527:794,2521:516:774,1:100:100,1:1200:5" }
+    helpers.assertTrue(Locations.Normalize(record), "changed")
+    helpers.assertEqual(record.spots, "2521:516:774,1:100:100", "the newer of two near places wins")
+    helpers.assertFalse(Locations.Normalize(record), "a second run changes nothing")
+
+    local parts = {}
+    for index = 1, 32 do
+        parts[index] = "3:" .. index * 31 .. ":10"
+    end
+    parts[#parts + 1] = "4:500:500"
+    record.spots = table.concat(parts, ",")
+    Locations.Normalize(record)
+    local spots = Locations.Decode(record.spots)
+    helpers.assertEqual(#spots, 31, "30 places per map and another map")
+    helpers.assertEqual(spots[1].x, 3 * 31, "a full map keeps its newest places")
+    helpers.assertEqual(spots[31].mapID, 4, "order stays oldest first")
+
+    record.spots = "1:2000:2000"
+    Locations.Normalize(record)
+    helpers.assertEqual(record.spots, nil, "no valid place left")
+
+    Locations.Add(record, { mapID = 1, x = 500, y = 500 }, false)
+    Locations.Add(record, { mapID = 1, x = 520, y = 520 }, false)
+    Locations.Add(record, { mapID = 1, x = 520, y = 520 }, true)
+    helpers.assertEqual(record.spots, "1:520:520", "Locations.Add leaves no near places")
 end)
 
 helpers.test("Places open the world map with pins and set waypoints", function()
@@ -2936,6 +2970,14 @@ helpers.test("Gathering records places with positions and links them everywhere"
         "Friedensblume 25.0, 50.0; Friedensblume 75.0, 50.0; Kupfervorkommen 75.0, 50.0; Waldwolf 75.0, 50.0",
         "positions name their source"
     )
+    -- A resource card of the overview opens the place with only that source.
+    view:Reveal(ns.Services.Gathering.SourceTarget("1:Kristallsee", "mining:1731"))
+    helpers.assertEqual(view.selectedKey, "1:Kristallsee", "place of the source")
+    helpers.assertTrue(rowIn(links, "group:gatheringdetail:mining:1731") ~= nil, "the chosen source")
+    helpers.assertEqual(rowIn(links, "group:gatheringdetail:herbalism:1617"), nil, "no other source")
+    helpers.assertEqual(rowIn(links, "group:gatheringdetail:locations").text, "Fundorte: 1", "only its locations")
+    view.scroll.onSelect(rowIn(view.scroll, "gathering:1:Kristallsee"))
+    helpers.assertTrue(rowIn(links, "group:gatheringdetail:herbalism:1617") ~= nil, "a click shows all sources")
     view.search:SetText("kupfer")
     view:Rebuild()
     helpers.assertEqual(#view.scroll.data, 2, "zone header and one place")
@@ -2958,6 +3000,35 @@ helpers.test("Gathering records places with positions and links them everywhere"
     page:SetQuery("friedensblume")
     helpers.assertTrue(rowIn(page.results, "gathering:1:Kristallsee") ~= nil, "search by source")
 
+    -- Only a card of the overview filters; opening the tab or the place shows all sources.
+    local function showsHerb()
+        return mock.Find(frame, function(widget)
+            local entry = rawget(widget, "entry")
+            if entry == nil or entry.key ~= "group:gatheringdetail:herbalism:1617" then
+                return false
+            end
+
+            local node = widget
+            while node do
+                if not node:IsShown() then
+                    return false
+                end
+                node = rawget(node, "__parent")
+            end
+            return true
+        end) ~= nil
+    end
+    host:Hide()
+    local filteredTarget = ns.Services.Gathering.SourceTarget("1:Kristallsee", "mining:1731")
+    ns.UI.Book:Select("gathering", filteredTarget)
+    helpers.assertTrue(not showsHerb(), "filtered from the overview")
+    ns.UI.Book:Select("dashboard")
+    ns.UI.Book:Select("gathering")
+    helpers.assertTrue(showsHerb(), "opening the tab normally shows all sources")
+    ns.UI.Book:Select("gathering", filteredTarget)
+    ns.UI.Book:Select("gathering", "1:Kristallsee")
+    helpers.assertTrue(showsHerb(), "opening the place shows all sources")
+    host:Show()
     SlashCmdList.FOREVERFIELDBOOK("resources")
     ns.UI.Book:Select("gathering", "1:Kristallsee")
     helpers.assertTrue(selected("gathering:1:Kristallsee"), "place selected")
@@ -3655,6 +3726,22 @@ helpers.test("A sighting records the creature type", function()
         end
     end
     helpers.assertEqual(typed, 1, "type id")
+end)
+
+helpers.test("A sighting takes the name of the unit and skips pets of players", function()
+    ns.Services.Bestiary.Record("target")
+    local mob = ns.bestiaryDB.mobs[1234] or ns.bestiaryDB.npcs[1234]
+    helpers.assertEqual(mob.name, "Waldwolf", "name of the unit")
+    local sightings, lastSeen = mob.sightings, mob.lastSeen
+    mob.lastSeen = 0
+
+    mock.players.target = { guid = "Pet-0-1-0-0-1234-0000000002", name = "Lumpi" }
+    ns.Services.Bestiary.Record("target")
+    mock.players.target = nil
+    helpers.assertEqual(mob.name, "Waldwolf", "the name a player gave the pet is ignored")
+    helpers.assertEqual(mob.sightings, sightings, "a pet is no sighting")
+    helpers.assertEqual(mob.lastSeen, 0, "a pet leaves the entry alone")
+    mob.lastSeen = lastSeen
 end)
 
 helpers.test("Spell texts name their effects in the client language only", function()

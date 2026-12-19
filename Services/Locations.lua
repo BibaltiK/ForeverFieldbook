@@ -102,6 +102,94 @@ function Locations.Add(record, spot, precise)
     record.spots = encode(kept)
 end
 
+local function isNearAny(spots, spot)
+    for index = 1, #spots do
+        if isNear(spots[index], spot) then
+            return true
+        end
+    end
+
+    return false
+end
+
+local function isValid(spot)
+    return spot.mapID > 0 and spot.x <= 1000 and spot.y <= 1000
+end
+
+-- Brings the spots of one record in line with the rules of Locations.Add.
+-- Spots are stored oldest first, so the newest spot wins: it replaces the older
+-- ones around it, and a full map keeps its newest spots.
+local function normalizeSpots(record)
+    if type(record.spots) ~= "string" then
+        return false
+    end
+
+    local spots = Locations.Decode(record.spots)
+    local newestFirst = {}
+    local perMap = {}
+    for index = #spots, 1, -1 do
+        local spot = spots[index]
+        if isValid(spot) and (perMap[spot.mapID] or 0) < MAX_SPOTS_PER_MAP and not isNearAny(newestFirst, spot) then
+            newestFirst[#newestFirst + 1] = spot
+            perMap[spot.mapID] = (perMap[spot.mapID] or 0) + 1
+        end
+    end
+
+    local kept = {}
+    for index = #newestFirst, 1, -1 do
+        kept[#kept + 1] = newestFirst[index]
+    end
+
+    local text = #kept > 0 and encode(kept) or nil
+    if text == record.spots then
+        return false
+    end
+
+    record.spots = text
+    return true
+end
+
+-- Brings the spots of a record in line with the rules of Locations.Add, for
+-- records written under older rules (radius 20, 20 spots in all) or imported
+-- from such a backup. Gathering places keep their spots in their sources.
+-- Returns true when the record changed.
+function Locations.Normalize(record)
+    if type(record) ~= "table" then
+        return false
+    end
+
+    local changed = normalizeSpots(record)
+    if type(record.sources) == "table" then
+        for _, source in pairs(record.sources) do
+            if type(source) == "table" and normalizeSpots(source) then
+                changed = true
+            end
+        end
+    end
+
+    return changed
+end
+
+-- Normalizes the spots of every record a scope holds (see Services/DataSets.lua).
+-- Returns the number of records that changed.
+function Locations.NormalizeScope(scope)
+    local changed = 0
+    for _, set in ipairs(ns.Services.DataSets.list) do
+        for _, part in ipairs(set.parts) do
+            local records = part.get(scope)
+            if type(records) == "table" then
+                for _, record in pairs(records) do
+                    if Locations.Normalize(record) then
+                        changed = changed + 1
+                    end
+                end
+            end
+        end
+    end
+
+    return changed
+end
+
 -- The player's position, or nil where the client has none, such as in dungeons.
 function Locations.Here()
     local mapID, x, y = Compat.PlayerPosition()

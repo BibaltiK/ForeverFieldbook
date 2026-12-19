@@ -165,6 +165,7 @@ local function zoneGroups(zone)
         local pin = Constants.pins[resource.kind] and resource.kind or "item"
         local entry = LinkRows.Gathering(resource.placeKey)
         entry.key = "resource:" .. top.id
+        entry.target = entry.target and Services.Gathering.SourceTarget(resource.placeKey, top.id)
         entry.text = resource.name or L["Unknown source"]
         entry.icon = ns.Compat.ItemIcon(resource.itemID) or Constants.pins[pin].icon
         -- The entry stands for the resource, not for its place.

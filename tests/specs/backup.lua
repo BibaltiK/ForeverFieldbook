@@ -4,6 +4,7 @@ local ns = helpers.newNamespace()
 helpers.loadFile("Core/Util.lua", ns)
 helpers.loadFile("Core/Compat.lua", ns)
 helpers.loadFile("Shared/Codec.lua", ns)
+helpers.loadFile("Services/Locations.lua", ns)
 helpers.loadFile("Services/DataSets.lua", ns)
 helpers.loadFile("Services/Backup.lua", ns)
 
@@ -210,6 +211,48 @@ helpers.test("Merge keeps the newer record and adds missing ones", function()
     helpers.assertEqual(account.bundle.fishing.a.lastSeen, 50, "older local record replaced")
     helpers.assertEqual(account.bundle.fishing.b.catches, 12, "newer local record kept")
     helpers.assertTrue(account.bundle.fishing.c ~= nil, "missing record added")
+end)
+
+helpers.test("Places of imported and older records follow the current rules", function()
+    local account, character = setUp()
+    local Locations = ns.Services.Locations
+    account.bestiary.mobs[1115] = { name = "Wolf", firstSeen = 1, lastSeen = 2, spots = "1426:716:512,1426:708:532" }
+    local inspected = Backup.Inspect(Backup.Export({ "bestiary" }))
+
+    wipe(account.bestiary.mobs)
+    Backup.Import(inspected, { "bestiary" }, "merge")
+    helpers.assertEqual(account.bestiary.mobs[1115].spots, "1426:708:532", "import merges near places")
+    helpers.assertEqual(character.bestiary.mobs[1115].spots, "1426:708:532", "in both scopes")
+
+    account.bundle.gathering["1426:Chillbreezetal"] = {
+        firstSeen = 1,
+        lastSeen = 2,
+        sources = { ["mining:1731"] = { kind = "mining", count = 2, spots = "1426:376:539,1426:357:547" } },
+    }
+    inspected = Backup.Inspect(Backup.Export({ "gathering" }))
+    wipe(account.bundle.gathering)
+    Backup.Import(inspected, { "gathering" }, "merge")
+    helpers.assertEqual(
+        account.bundle.gathering["1426:Chillbreezetal"].sources["mining:1731"].spots,
+        "1426:357:547",
+        "imported gathering sources are merged too"
+    )
+
+    account.bundle.gathering["1426:Iceflowsee"] = {
+        firstSeen = 1,
+        sources = {
+            ["mining:1731"] = { kind = "mining", count = 2, spots = "1426:359:412,1426:378:428" },
+            ["mining:1732"] = { kind = "mining", count = 1, spots = "1426:100:100" },
+        },
+    }
+    account.items.items[5] = { s = 1, spots = "1:735:520,1:716:534,2:1:1" }
+    account.bundle.fishing.b = { firstSeen = 1, spots = "1:100:100" }
+    helpers.assertEqual(Locations.NormalizeScope(account), 2, "only changed records count")
+    local sources = account.bundle.gathering["1426:Iceflowsee"].sources
+    helpers.assertEqual(sources["mining:1731"].spots, "1426:378:428", "gathering sources keep their own places")
+    helpers.assertEqual(sources["mining:1732"].spots, "1426:100:100")
+    helpers.assertEqual(account.items.items[5].spots, "1:716:534,2:1:1")
+    helpers.assertEqual(account.bundle.fishing.b.spots, "1:100:100", "valid places stay")
 end)
 
 helpers.test("Crafts are exported, merged and purged like other records", function()

@@ -38,6 +38,21 @@ function Gathering.Get(key)
     return places and places[key] or nil
 end
 
+-- A target for the gathering tab that opens a place showing only one source.
+function Gathering.SourceTarget(placeKey, sourceKey)
+    return placeKey .. "#" .. sourceKey
+end
+
+-- The place key and the optional source key of a target.
+function Gathering.ParseTarget(target)
+    local placeKey, sourceKey = target:match("^(.*)#([^#]+)$")
+    if placeKey then
+        return placeKey, sourceKey
+    end
+
+    return target
+end
+
 -- The subzone, or the zone where the client names no subzone.
 function Gathering.Title(place)
     if place.subzone ~= "" then

@@ -255,15 +255,26 @@ end
 
 -- Rows for { mapID, x, y, label } spots, sorted by zone. A click shows all of
 -- them on the map and highlights the clicked one. With `byLabel` the rows name
--- the label of the spot instead of its zone.
+-- the label of the spot instead of its zone, and a click shows only the spots
+-- with the same label.
 function LinkRows.Locations(spots, byLabel)
+    local labelSpots = {}
+    if byLabel then
+        for index = 1, #spots do
+            local label = spots[index].label
+            local list = labelSpots[label] or {}
+            list[#list + 1] = spots[index]
+            labelSpots[label] = list
+        end
+    end
+
     local rows = {}
     for index = 1, #spots do
         local spot = spots[index]
         rows[index] = {
             key = "spot:" .. index,
             spot = spot,
-            spots = spots,
+            spots = byLabel and labelSpots[spot.label] or spots,
             text = byLabel and spot.label or ns.Compat.MapName(spot.mapID) or L["No zone"],
             icon = Constants.icons.location,
             mapSpot = spot,

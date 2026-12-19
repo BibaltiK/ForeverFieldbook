@@ -49,16 +49,18 @@ local function sourceTitle(source)
     return L["%s: %d (skill %s)"]:format(sourceName(source), source.count, range)
 end
 
--- One group per source, most gathered first.
-local function sourceGroups(place)
+-- One group per source, most gathered first; with `only` just that source.
+local function sourceGroups(place, only)
     local groups = {}
     for key, source in pairs(place.sources) do
-        groups[#groups + 1] = {
-            key = key,
-            title = sourceTitle(source),
-            count = source.count,
-            rows = itemRows(key, source),
-        }
+        if not only or key == only then
+            groups[#groups + 1] = {
+                key = key,
+                title = sourceTitle(source),
+                count = source.count,
+                rows = itemRows(key, source),
+            }
+        end
     end
 
     table.sort(groups, function(left, right)
@@ -108,17 +110,20 @@ function GatheringDetail.Build(parent)
     facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
 
     local links = ns.Widgets.CreateLinkList(panel, function()
-        object:SetPlace(object.placeKey)
+        object:SetPlace(object.placeKey, object.sourceKey)
     end)
     links.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -10)
     links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "gathering")
 
-    function object:SetPlace(key)
+    -- `sourceKey` limits the sources and locations to one source of the place.
+    function object:SetPlace(key, sourceKey)
         local place = key and Gathering.Get(key)
-        local changed = self.placeKey ~= key
+        local changed = self.placeKey ~= key or self.sourceKey ~= sourceKey
         self.placeKey = place and key or nil
+        self.sourceKey = place and sourceKey and place.sources[sourceKey] and sourceKey or nil
+        sourceKey = self.sourceKey
         if not place then
             name:SetText(L["No selection"])
             name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
@@ -135,12 +140,14 @@ function GatheringDetail.Build(parent)
         facts:SetFacts(placeFacts(place))
 
         local spots = {}
-        for _, source in pairs(place.sources) do
-            Locations.Append(spots, source, sourceName(source), source.kind, LootCodec.MostFrequent(source.loot))
+        for sourceID, source in pairs(place.sources) do
+            if not sourceKey or sourceID == sourceKey then
+                Locations.Append(spots, source, sourceName(source), source.kind, LootCodec.MostFrequent(source.loot))
+            end
         end
         buttons:SetRecord(key, title, spots)
 
-        local groups = sourceGroups(place)
+        local groups = sourceGroups(place, sourceKey)
         LinkRows.AddGroup(groups, "locations", L["Locations: %d"], LinkRows.Locations(spots, true))
         LinkRows.AddGroup(groups, "notes", L["Notes: %d"], LinkRows.Notes("gathering", key))
 

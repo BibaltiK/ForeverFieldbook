@@ -35,7 +35,8 @@ once they lie on more than one continent, it lists them in one submenu per conti
 Clicking a tile opens its tab. If something was added today, the tab opens with the
 newest entries first until you open the tab in some other way. Hovering a tile names
 today's new entries; the goals tile lists your open goals. Clicking any other entry
-opens its detail view. **Back** returns to the entry that was open before.
+opens its detail view; a resource opens the gathering place where you gathered it most,
+showing only that resource; opening the tab or the place any other way shows everything. **Back** returns to the entry that was open before.
 
 The tabs on the left are grouped by topic. A green number beside a tab tells you how
 many entries were added since you last opened it in this session.

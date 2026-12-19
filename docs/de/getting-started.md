@@ -37,7 +37,9 @@ Kontinent ein Untermenü.
 Ein Klick auf eine Kachel öffnet den zugehörigen Tab. Wurde heute etwas hinzugefügt,
 öffnet er mit den neuesten Einträgen zuerst, bis du ihn auf andere Weise öffnest.
 Fährst du mit der Maus über eine Kachel, nennt sie die heutigen neuen Einträge; die
-Kachel der Ziele listet deine offenen Ziele. Ein Klick auf einen Eintrag öffnet seine Detailansicht. **Zurück** führt zu dem
+Kachel der Ziele listet deine offenen Ziele. Ein Klick auf einen Eintrag öffnet seine Detailansicht; ein Rohstoff öffnet den Sammelort,
+an dem du ihn am häufigsten gesammelt hast, und zeigt dort nur diesen Rohstoff; öffnest du den Tab
+oder den Ort auf andere Weise, siehst du wieder alles. **Zurück** führt zu dem
 Eintrag, der vorher offen war.
 
 Die Tabs links sind nach Themen gruppiert. Eine grüne Zahl neben einem Tab zeigt, wie

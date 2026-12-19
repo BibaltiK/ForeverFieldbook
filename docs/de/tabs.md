@@ -193,7 +193,12 @@ eigenen Datensatz.
 Questgegenstände, Gegenstände, die eine Quest starten, und gewöhnliche
 Questgegenstände werden auf dem Symbol markiert. Benötigte Gegenstände werden anhand
 des Namens aus dem Questlog und aus dem Abgabefenster erkannt, sobald sie im
-Gegenstände-Tab liegen.
+Gegenstände-Tab liegen. Ein Startgegenstand wird am Lootfenster oder am Questfenster
+erkannt, das er öffnet. Die Detailansicht eines Gegenstands nennt die Quest, die er
+startet, und listet die Quests, für die er benötigt wird, die ihn beim Annehmen
+übergeben haben und die ihn als Belohnung gaben. Unter **Erhalten von** steht der
+Questgeber, der ihn beim Annehmen übergeben hat, auch bei automatisch angenommenen
+Quests.
 
 Questbelohnungen werden bei der bestätigten Abgabe (`QUEST_TURNED_IN`) gezählt. Die
 gewählte Option stammt aus dem Belohnungsdialog, feste Belohnungen zählen immer.
@@ -463,7 +468,8 @@ Rohstoffe erfassen jeden Ort, an dem du Kräuter geerntet, Erz abgebaut oder Tie
 gehäutet hast, nach Zone und Unterzone: jedes Kraut, jeden Ader und jede Kreatur mit
 der Zahl der Ernten, den Chancen ihrer Gegenstände, deiner Fertigkeit beim Sammeln und
 den Positionen der Funde (bis zu 30 pro Quelle und Ort; nah beieinander liegende Funde
-werden zusammengefasst). Die Liste lässt sich nach Beruf filtern.
+werden zusammengefasst). Die Liste lässt sich nach Beruf filtern. Ein Klick auf einen
+Fundort zeigt auf der Karte nur die Funde derselben Quelle, etwa nur die Zinnvorkommen.
 
 Eine Ernte zählt, wenn ihr Zauber ein Plünderfenster öffnet, also jede einzelne
 Erschütterung einer Ader. Truhen und gewöhnliche Beute erscheinen nicht.

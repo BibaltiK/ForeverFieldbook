@@ -156,6 +156,28 @@ local function questRows(quests, keyPrefix)
     return rows
 end
 
+-- The quest givers who handed the item over when their quest was accepted, with
+-- the quest title as value. Givers that are not known yet are left out.
+local function giverRows(handovers)
+    local rows = {}
+    for _, handover in ipairs(handovers) do
+        local quest = Quests.Get(handover.questID)
+        local title = Quests.Title(handover.questID)
+        local row
+        if quest and quest.g then
+            row = LinkRows.Creature(quest.g, title)
+        elseif quest and quest.gn then
+            row = { text = quest.gn, icon = Constants.icons.item, value = title }
+        end
+        if row then
+            row.key = "giver:" .. handover.questID
+            rows[#rows + 1] = row
+        end
+    end
+
+    return rows
+end
+
 -- How the item is found in the world, for the style of its map pins.
 local function spotKind(itemID)
     local gathered = Gathering.PlacesFor(itemID)[1]
@@ -357,7 +379,10 @@ function CompendiumDetail.Build(parent)
         local drops = LinkRows.Drops(entry.id)
         local needs = questRows(QuestItems.NeededBy(entry.id), "need:")
         local quests = questRows(Items.Quests(entry.id), "quest:")
+        local handedOver = Items.HandedOverBy(entry.id)
+        local handovers = questRows(handedOver, "handover:")
         local recipes = recipeRows(entry.id)
+        LinkRows.AddGroup(groups, "giver", L["Received from: %d"], giverRows(handedOver))
         LinkRows.AddGroup(
             groups,
             "vendor",
@@ -380,6 +405,7 @@ function CompendiumDetail.Build(parent)
         )
         LinkRows.AddGroup(groups, "need", L["Needed for quests: %d"], needs)
         LinkRows.AddGroup(groups, "quest", L["Quest rewards: %d"], quests)
+        LinkRows.AddGroup(groups, "handover", L["Handed over by quests: %d"], handovers)
         LinkRows.AddGroup(groups, "recipe", L["Needed for: %d"], recipes)
         local hasSource = #groups > 0
         LinkRows.AddGroup(groups, "locations", L["Locations: %d"], LinkRows.Locations(gatheredSpots))

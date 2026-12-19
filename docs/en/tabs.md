@@ -179,7 +179,11 @@ views of items, bestiary and recipes open their own record.
 
 Quest items, items that start a quest and ordinary items needed for a quest are
 marked on their icon. Needed items are recognised from the quest log by name and from
-the hand-in window, once they are in the items tab.
+the hand-in window, once they are in the items tab. A start item is recognised from
+the loot window or from the quest window it opens. The detail view of an item names
+the quest it starts and lists the quests that need it, handed it over on accepting
+and rewarded it. **Received from** names the quest giver who handed it over when you
+accepted the quest, also for quests accepted automatically.
 
 Quest rewards are counted when a turn-in is confirmed (`QUEST_TURNED_IN`). The chosen
 option is taken from the reward dialogue; fixed rewards are always counted. Currency
@@ -423,7 +427,8 @@ Resources record every place where you gathered herbs, mined or skinned, by zone
 subzone: each herb, vein and creature with the number of gathers, the chance of its
 items, your skill at the gathers, and the position of the finds (up to 30 per source
 and place; finds close to each other are merged). The list can be filtered by
-profession.
+profession. A click on a location shows only the finds of the same source on the map,
+such as only the tin veins.
 
 A gather counts when its spell opens a loot window, so each tap of a vein counts.
 Chests and normal loot are not listed.

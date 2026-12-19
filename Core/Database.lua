@@ -1,6 +1,6 @@
 local addonName, ns = ...
 
-local DB_VERSION = 5
+local DB_VERSION = 7
 
 local function accountDefaults()
     return {
@@ -513,6 +513,12 @@ function ns.SetDataMode(mode)
     return true
 end
 
+-- The version a saved table had before this load; a new table is current.
+local function storedVersion(name)
+    local db = _G[name]
+    return type(db) == "table" and db.version or DB_VERSION
+end
+
 local function loadTable(name, defaults)
     local db = _G[name]
     if type(db) ~= "table" then
@@ -529,6 +535,13 @@ ns.On("ADDON_LOADED", ns, function(_, loadedAddon)
         return
     end
 
+    -- Up to version 5 places were merged within a radius of 20 instead of 30;
+    -- version 6 left out the places of gathering sources.
+    local accountSpotsOld = storedVersion("ForeverFieldbookSharedDB") < 7
+        or storedVersion("ForeverFieldbookItemsDB") < 7
+    local characterSpotsOld = storedVersion("ForeverFieldbookCharDB") < 7
+        or storedVersion("ForeverFieldbookBestiaryDB") < 7
+        or storedVersion("ForeverFieldbookCharItemsDB") < 7
     ns.db = loadTable("ForeverFieldbookDB", accountDefaults())
     -- Before any window is built, so every text appears in the chosen language.
     ns.ApplyLanguage(ns.db.options.language)
@@ -566,6 +579,12 @@ ns.On("ADDON_LOADED", ns, function(_, loadedAddon)
     -- Every observation is written to both scopes. The data mode only decides
     -- which scope the views read, so switching never loses or hides records.
     ns.recordScopes = { ns.accountScope, ns.characterScope }
+    if accountSpotsOld then
+        ns.Services.Locations.NormalizeScope(ns.accountScope)
+    end
+    if characterSpotsOld then
+        ns.Services.Locations.NormalizeScope(ns.characterScope)
+    end
     ns.ApplyDataMode("account")
     ns.ResolveDataMode()
 end)

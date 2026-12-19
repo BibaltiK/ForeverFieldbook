@@ -10,6 +10,7 @@ local EMPTY = {}
 local sourceIndex
 local vendorIndex
 local questIndex
+local handoverIndex
 local recipeIndex
 local neededIndex
 local nameIndex
@@ -259,7 +260,8 @@ local function byItemID(left, right)
     return left.itemID < right.itemID
 end
 
-local function buildQuestIndex()
+-- Items of a quest record field ("itemID:count,...") by item id.
+local function buildQuestIndex(field)
     local index = {}
     local quests = ns.charDB and ns.charDB.quests
     if not quests then
@@ -267,7 +269,7 @@ local function buildQuestIndex()
     end
 
     for questID, quest in pairs(quests) do
-        for itemID, count in pairs(LootCodec.Decode(quest.items)) do
+        for itemID, count in pairs(LootCodec.Decode(quest[field])) do
             local list = index[itemID]
             if not list then
                 list = {}
@@ -287,10 +289,19 @@ end
 -- Quests whose turn-in rewarded the item, with the amount gained per character.
 function Items.Quests(itemID)
     if not questIndex then
-        questIndex = buildQuestIndex()
+        questIndex = buildQuestIndex("items")
     end
 
     return questIndex[itemID] or EMPTY
+end
+
+-- Quests that handed the item over on accepting, with the amount per quest.
+function Items.HandedOverBy(itemID)
+    if not handoverIndex then
+        handoverIndex = buildQuestIndex("p")
+    end
+
+    return handoverIndex[itemID] or EMPTY
 end
 
 -- Where the item comes from, in priority order: an item sold by a merchant is
@@ -389,6 +400,7 @@ ns.OnDataChanged(Items, function()
     sourceIndex = nil
     vendorIndex = nil
     questIndex = nil
+    handoverIndex = nil
     recipeIndex = nil
     neededIndex = nil
     nameIndex = nil

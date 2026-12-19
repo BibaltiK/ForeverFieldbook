@@ -228,6 +228,7 @@ end
 
 -- `newest` lists the latest entries first until the tab is opened normally;
 -- false returns to the saved view and nil keeps the current one.
+-- A view with `Opened` drops there what holds only until the tab is opened again.
 -- With the option "Timing", opening a tab reports how long its parts took.
 local function reportTiming(moduleID, started, built, refreshed)
     if not (ns.db and ns.db.options.timing) then
@@ -274,6 +275,9 @@ local function show(moduleID, target, newest)
     end
     if newest ~= nil and view.ShowNewest then
         view:ShowNewest(newest)
+    end
+    if view.Opened then
+        view:Opened()
     end
     if module.refresh then
         module.refresh(view)

@@ -6,8 +6,7 @@ was das Addon bei welchem Ereignis tun **soll**: welche Daten es schreibt, unter
 Bedingungen, mit welcher Verzögerung, mit welchen Grenzen und welche Chat-Ausgabe dabei
 entsteht. Weicht das Spiel davon ab, ist das ein Fund – oder diese Datei ist veraltet.
 
-Stand: Code nach `v1.60.1-0.7.1` inklusive `## Unreleased` (Chat-Links, Charaktermodus als
-Standard, Vorrang verfolgter Besorgungen, Debug-Bridge).
+Stand: Release `v1.60.1-0.7.2`.
 
 > **Pflege:** Diese Datei wird bei jeder Verhaltensänderung im selben Commit mitgeändert
 > (Regel in `AGENTS.md`, Abschnitt *DEBUG.md*). Die Quelle der Wahrheit bleibt der Code;
@@ -160,9 +159,12 @@ Waypoint.
 ## 3. Laden und Login
 
 1. `ADDON_LOADED` (eigenes Addon): alle acht SavedVariables laden, fehlende Schlüssel per
-   `applyDefaults` ergänzen (vorhandene Werte werden nie ersetzt), `version = 5` setzen,
+   `applyDefaults` ergänzen (vorhandene Werte werden nie ersetzt), `version = 7` setzen,
    Sprache anwenden, Migrationen (Legacy-Bestiarium, Rezepte < v5, Rezept-Seed für neuen
-   Charakter-Rezeptspeicher), Scopes bauen, `ApplyDataMode("account")`, dann
+   Charakter-Rezeptspeicher), Scopes bauen, Orte < v7 bereinigen (`Locations.NormalizeScope`
+   je Scope, sobald eine seiner Tabellen – Account: `SharedDB`/`ItemsDB`, Charakter:
+   `CharDB`/`BestiaryDB`/`CharItemsDB` – vorher Version < 7 hatte; v6 ließ die Orte der
+   Sammelquellen aus), `ApplyDataMode("account")`, dann
    `ResolveDataMode()` (klappt nur, wenn die Spieler-GUID schon lesbar ist).
 2. `PLAYER_LOGIN` in Registrierungsreihenfolge, u. a.: Debug-Bridge → Datenbank
    (`ResolveDataMode`, `FillAuthors`, Pausen-Erinnerung) → Quest-Hook `GetQuestReward` →
@@ -184,7 +186,8 @@ Migrationen gibt es ausschließlich in `Core/Database.lua`.
 Questfenster einer Kreatur (`questnpc`).
 
 **Übersprungen, wenn:** `bestiary` aus; Einheit ist Spieler oder `UnitIsPlayer` geheim;
-Identität geheim; keine Kreatur-ID.
+Identität geheim; GUID beginnt mit `Pet-` (Begleiter eines Spielers: Name vom Besitzer
+vergeben, Ort = Ort des Besitzers); keine Kreatur-ID.
 
 **Wirkung je Scope:**
 
@@ -325,6 +328,14 @@ erscheinen nur in der Zauberzählung.
 - Max. 30 Orte **pro Karte**. Voll: präziser Ort ersetzt den ältesten dieser Karte,
   ungefährer wird verworfen. Andere Karten bleiben unberührt.
 - `Locations.Here()` ist `nil`, wo der Client keine Position liefert (Dungeons) → kein Ort.
+- Vor 0.7.0 galten Radius 20 und 20 Orte insgesamt; 0.7.0–0.7.1 (DB-Version 5) übernahmen
+  solche Orte unverändert. `Locations.Normalize(record)` bringt alte Orte auf die aktuellen
+  Regeln: von neu nach alt bleibt ein Ort nur, wenn er gültig ist (mapID > 0, x/y ≤ 1000),
+  seine Karte noch < 30 Orte hat und kein neuerer im Radius 30 liegt; die Reihenfolge bleibt
+  alt → neu, ohne gültigen Ort wird `spots` gelöscht. Sammelorte (`gathering`) speichern ihre
+  Orte nicht am Ort selbst, sondern je Quelle in `sources[key].spots`; `Normalize` bereinigt
+  beide Ebenen. Läuft einmalig beim Laden (Abschnitt 3) und für
+  jeden importierten Eintrag (Abschnitt 4.19).
 - Präzise: Loot (Kreatur/Objekt), Händler, Dienste, Questgeber, Angel- und Sammelorte,
   Instanzeingang, Buchfundort. Ungefähr: gezählte Sichtungen, Begegnungen in der Nähe.
 
@@ -357,11 +368,20 @@ Client als abgeschlossen markiert), sonst `open`.
 
 - `u = "questID:anzahl,…"`: aus dem Abgabefenster (`QUEST_PROGRESS`, exakte IDs) und aus
   Log-Zielen per **Namensgleichheit** mit erfassten Gegenständen. Gate `items`.
-- `b = questID`: Lootslot nennt eine Quest, die nicht aktiv ist (Gegenstand startet sie).
+- `b = questID`: Lootslot nennt eine Quest, die nicht aktiv ist (Gegenstand startet sie),
+  oder `QUEST_DETAIL` mit `questStartItemID > 0` (Questfenster vom Gegenstand geöffnet).
+  Gate `items`; nur bereits erfasste Gegenstände, in allen Scopes; `DataChanged` bei Änderung.
 - `w = 1`: Lootslot als Questgegenstand markiert ohne Startquest, keine Klasse *Questitem*.
-- `p` am Quest: Taschenstände bei `QUEST_DETAIL`, Differenz 1 s nach `QUEST_ACCEPTED`. Gate
-  `quests`.
+- `p` am Quest: Taschenstände bei `QUEST_DETAIL`, Differenz 1 s nach `QUEST_ACCEPTED`. Ohne
+  passendes Angebotsfenster (z. B. automatisch angenommen) gelten die Taschenstände bei
+  `QUEST_ACCEPTED` als Ausgangsstand. Gate `quests`.
 - Art für Icons: `item` (Klasse Questitem) > `starts` (`b`) > `needed` (`u` oder `w`).
+- Detailansicht Gegenstand: Zeile „Startet die Quest“ aus `b`; Gruppe „Erhalten von“ mit dem
+  Questgeber (`g`, sonst Objektname `gn`) jeder Quest, die ihn übergab (Wert: Questtitel;
+  unbekannte Geber fehlen); Gruppen „Benötigt für
+  Quests“ (`u`), „Questbelohnungen“ (`items` der Quests, `Items.Quests`) und „Übergeben von
+  Quests“ (`p` der Quests, `Items.HandedOverBy`). Beide Quest-Indizes lesen nur
+  `charDB.quests` und werden bei `DataChanged` verworfen.
 
 ### 4.10 Rezepte (`Services/Recipes.lua`)
 
@@ -548,6 +568,8 @@ Ungefährer Ort bei trade, duel, emote, buff.
 - Import **merge**: fehlende IDs neu, neueres Datum gewinnt, Einträge ohne Datum ersetzen nie;
   Notizen neue IDs, Duplikate (gleiche Erstellzeit + Titel) übersprungen; Chronik nach Inhalt
   dedupliziert und sortiert. **replace**: Sätze vorher leeren, danach `DataCleared`.
+- Jeder importierte Eintrag läuft durch `Locations.Normalize` (Abschnitt 4.7), damit Backups
+  von vor 0.7.0 keine Orte im Radius 30 oder > 30 Orte je Karte zurückbringen.
 - Reset/„Reset all“ leeren die Sätze im gewählten Modus (optional beide); Optionen, Fenster,
   Filter, Datenmodus und Besorgungen bleiben. „Delete older…“ löscht nach letzter Aktivität,
   Einträge ohne Datum bleiben.
@@ -572,6 +594,16 @@ Ungefährer Ort bei trade, duel, emote, buff.
   durchklickbar (`clickThroughInCombat`).
 - Unit-Tooltip: Abschnitt „Fieldbook“ nur bei `showKillTooltip`, nur im `GameTooltip`,
   höchstens einmal pro Neuaufbau. Item-Tooltip: max. 8 Rezepte.
+- Klick auf eine Fundort-Zeile zeigt alle Orte der Gruppe und hebt den geklickten hervor;
+  im Sammel-Tab (`LinkRows.Locations(spots, true)`) nur die Orte mit derselben Beschriftung
+  (Quelle). „Auf Karte zeigen“ zeigt alle Quellen der Detailansicht.
+- Rohstoff-Karte der Übersicht: Ziel `Gathering.SourceTarget(placeKey, sourceKey)` =
+  `"<placeKey>#<sourceKey>"` (Ort mit den meisten Funden dieser Quelle in der Zone). Der
+  Sammel-Tab zerlegt es per `Gathering.ParseTarget` und zeigt nur Gruppe, Fundorte und
+  Kartenpins dieser Quelle (Fakten bleiben die des Ortes). Unbekannte Quelle → ungefiltert.
+  Der Filter gilt nur für diesen Aufruf: Jedes Öffnen des Reiters (`Book` ruft `view:Opened()`
+  vor dem Refresh; Tab-Klick, `/ff resources`, Ziel ohne Quelle, **Zurück**) und ein Klick auf
+  den Ort in der Liste heben ihn auf. Datenänderungen und `Book:Resume` behalten ihn.
 - Kartenpins nur auf der Zonenkarte; Karte im Kampf nicht zu öffnen. Wegpunkte über TomTom,
   wenn `useTomTom` an und TomTom geladen ist, sonst Client-Pin (sofern die Karte ihn erlaubt).
 - Shift-Klick auf Listenzeilen mit Gegenstand/Zauber/Quest oder großes Icon → Link in den Chat
@@ -659,6 +691,9 @@ Ungefährer Ort bei trade, duel, emote, buff.
   über `Items.Name` auch Client-Namen) zeigen bzw. enthalten Namen erst, wenn der Client die
   Gegenstände geladen hat; außerdem werden Rezepte, die nur über ihren Rezeptgegenstand oder
   ein Questziel bekannt sind, dabei vervollständigt.
+- Begleiter von Spielern (`Pet-`-GUID) erscheinen nicht im Bestiarium und ändern keinen
+  Eintrag; ein früher unter dem Pet-Namen gespeicherter `name` bleibt, bis die echte
+  Kreatur gesichtet wird.
 - Verlernte Rezepte bleiben mit `recipesKnown[id] = false` gespeichert und werden nicht als
   gelernt angezeigt.
 
