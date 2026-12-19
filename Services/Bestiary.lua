@@ -319,6 +319,25 @@ function Bestiary.AddLootValue(creatureID, copper)
     end
 end
 
+-- Seconds until the sell price of an item that was still loading is asked for again.
+local PRICE_DELAY = 1
+
+-- Adds the merchant value of `quantity` items the player took from the
+-- creature. The price can still be loading, so it is asked for once more.
+function Bestiary.AddItemValue(creatureID, itemID, quantity, isRetry)
+    local price = ns.Compat.SellPrice(itemID)
+    if price then
+        if price > 0 then
+            Bestiary.AddLootValue(creatureID, price * quantity)
+            ns.DataChanged()
+        end
+    elseif not isRetry then
+        C_Timer.After(PRICE_DELAY, function()
+            Bestiary.AddItemValue(creatureID, itemID, quantity, true)
+        end)
+    end
+end
+
 -- Average merchant value of the looted items per kill in copper, or nil. Like
 -- for money, only kills since the value is counted lower the average.
 function Bestiary.AverageLootValue(entry)

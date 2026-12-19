@@ -100,6 +100,7 @@ function LinkRows.Quest(questID, value)
         key = "quest:" .. questID,
         moduleID = "quests",
         target = Services.Quests.Get(questID) and questID or nil,
+        questID = questID,
         text = Services.Quests.Title(questID),
         icon = Constants.icons.quest,
         value = value,

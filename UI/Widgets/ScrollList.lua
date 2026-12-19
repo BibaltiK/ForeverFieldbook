@@ -486,7 +486,7 @@ function Widgets.CreateScrollList(parent, options)
                     elseif list.onRightClick then
                         list.onRightClick(entry, self)
                     end
-                elseif list.onSelect then
+                elseif not Widgets.LinkEntryToChat(entry) and list.onSelect then
                     list.onSelect(entry)
                 end
             end)

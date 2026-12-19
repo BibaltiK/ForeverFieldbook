@@ -179,9 +179,13 @@ function CollectionBrowser.Build(parent)
         if entry.kind == "mount" or entry.kind == "pet" then
             owned = entry.collected and L["Collected"] or L["Not collected"]
         end
+        local isItem = entry.kind == "item" or entry.kind == "toy"
         local row = {
             key = entry.key,
             entry = entry,
+            -- Items and toys link themselves in the chat, mounts their spell.
+            itemID = isItem and entry.id or nil,
+            spellID = entry.kind == "mount" and entry.spellID or nil,
             text = displayName,
             subtitle = ns.Util.JoinParts(L[KIND_LABELS[entry.kind]], owned),
             icon = entry.icon,

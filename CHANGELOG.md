@@ -1,5 +1,48 @@
 # Changelog
 
+## Unreleased
+
+- Recipes: talking to a **profession trainer** records the recipes they list as seen,
+  also those you cannot learn (yet), with the trainer as source. Recipes the trainer
+  shows as already known count as learned. Before, only a recipe learned there was
+  recorded. Guides and tests updated.
+- Chat links: **Shift-click** on a list row with an item, spell or quest, or on the
+  big icon of an item or a collection entry, puts its link into the chat like a
+  shift-click in the bags, and opens the chat input when none is open. With the text
+  of a note in focus, the link goes into the note. Items, spells or quests the client
+  has not loaded yet are requested, and a second click links them. Rows of the
+  collection now also show the tooltip of their item or mount spell. Help, guides and
+  tests updated.
+- Data mode: new characters start in **character mode** instead of account mode;
+  characters that already have a mode keep it. The hint on the first login names the
+  active mode. Guides and tests updated.
+- Errands: items in the bags count for **tracked** errands first, then for shown ones
+  and for hidden ones last. Before, a hidden errand earlier in the list could take the
+  stock, so a tracked errand for the same item stayed at 0. Test added.
+- Debugging: a small bridge hands the addon's internals to the optional debug addon
+  **ForeverFieldbookDebug** at login, when it is loaded. Without it nothing changes,
+  and no new globals are created.
+- Bestiary: the merchant value of the loot per kill only counts the items you took, like
+  the items tab. An item still rolled for adds nothing, and inside an instance an item
+  adds its value to its creature once it reaches your bags. Before, both added their
+  full value at once. Guides and tests updated.
+- Encounters: members of your group met while encounters were not recorded or recording
+  was paused were marked as counted and never counted in that group. Now nobody is
+  marked then, and they count as soon as the recording is back on. Guides and tests
+  updated.
+- Recipes: a recipe you unlearn, for example by dropping its profession, stays recorded
+  but no longer shows as learned: in the recipes and professions tabs, tooltips, quests,
+  goals and errands. It counts as unlearned when the profession window lists it so or
+  when a profession you had in this session is gone; learning it again or opening the
+  window with it learned makes it learned again. Guides and tests updated.
+- Guides: the pause stops the chronicle, recipes and newly acquired mounts and pets,
+  while notes, goals, tracked collection items and errands stay editable during a
+  pause; the recording page lists nine categories, including instances.
+- Development: new `DEBUG.md` describes every expected behavior of the addon for AI
+  agents that debug it: triggers, recording gates, written fields, delays, limits, chat
+  output and known gaps between code and guides. `AGENTS.md` requires updating it with
+  every change of behavior; it is not part of the package.
+
 ## v1.60.1-0.7.1
 
 - Errands: **Track** in the right-click menu of an errand, a quest or a group, like the

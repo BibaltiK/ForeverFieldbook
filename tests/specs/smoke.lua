@@ -271,6 +271,30 @@ helpers.test("Saving an unchanged note keeps its date", function()
     Notes.Delete(id)
 end)
 
+helpers.test("Shift-clicking a row puts its link into the chat", function()
+    ns.Services.Collection.Track(12345)
+    mock.Fire("GET_ITEM_INFO_RECEIVED", 12345)
+    ns.UI.Book:Select("collection")
+    mock.RunTimers()
+
+    local row = mock.FindRowByKey(frame, "item:12345")
+    helpers.assertTrue(row ~= nil, "tracked row")
+    mock.shiftDown = true
+    row.__scripts.OnClick(row, "LeftButton")
+    row.__scripts.OnClick(row, "LeftButton")
+    mock.shiftDown = false
+
+    local link = "|cff0070dd|Hitem:12345|h[Test Item]|h|r"
+    helpers.assertEqual(#mock.chatLinks, 2, "every shift-click links the item")
+    helpers.assertEqual(mock.chatLinks[1], link, "the first click opens the chat with the link")
+    helpers.assertEqual(mock.chatLinks[2], link, "the next click adds it to the open chat")
+    row.__scripts.OnClick(row, "LeftButton")
+    helpers.assertEqual(#mock.chatLinks, 2, "a plain click links nothing")
+
+    wipe(mock.chatLinks)
+    mock.chatOpen = false
+end)
+
 helpers.test("Tracked items survive a collection rebuild", function()
     ns.Services.Collection.Track(12345)
     mock.Fire("GET_ITEM_INFO_RECEIVED", 12345)
@@ -404,7 +428,8 @@ helpers.test("A chosen quest reward is found from the bag change when the hook i
 end)
 
 helpers.test("Character mode keeps its own data and account data survives switching", function()
-    helpers.assertEqual(ns.dataMode, "account", "new characters start in account mode")
+    helpers.assertEqual(ns.dataMode, "character", "new characters start in character mode")
+    ns.SetDataMode("account")
     local accountNotes = ns.Services.Notes.Count()
 
     ns.SetDataMode("character")
@@ -755,7 +780,7 @@ helpers.test("A recipe item of a profession never opened lists its recipe by the
     helpers.assertEqual(ns.characterDB.meta.recipesKnown[-4409], true, "known from the tooltip")
     table.remove(mock.itemTooltips[4409], 2)
     mock.Fire("PLAYER_LOGIN")
-    helpers.assertEqual(ns.characterDB.meta.recipesKnown[-4409], nil, "another character does not know it")
+    helpers.assertEqual(ns.characterDB.meta.recipesKnown[-4409], false, "no longer known, kept as unlearned")
 
     -- Entries read while 0 stood for unknown names are read again.
     potion.r, potion.u, potion.o = "0:2,3372:1", nil, 0
@@ -817,6 +842,50 @@ helpers.test("Character mode only uses recipe items of the character", function(
     helpers.assertEqual(ns.recipesDB, ns.accountRecipesDB, "account mode reads the account recipes")
 
     ns.accountRecipesDB.recipes[9002], accountItems[4401], mock.itemClasses[4401] = nil, nil, nil
+    ns.DataChanged()
+end)
+
+helpers.test("Profession trainers list their recipes as seen", function()
+    local Recipes = ns.Services.Recipes
+    local known = ns.characterDB.meta.recipesKnown
+    mock.tradeskillTrainer = true
+    mock.trainerServices = {
+        { name = "Alchemie", type = "header" },
+        { name = "Fremdtrank", type = "unavailable", recipe = 9003, result = 12345, skill = "Alchemie" },
+        { name = "Friedenstrank", type = "used", recipe = 9001, result = 12345, skill = "Alchemie" },
+        { name = "Falschtrank", type = "available", recipe = 9004, result = 54321, skill = "Alchemie" },
+        { name = "Ohne Tooltip", type = "available", skill = "Alchemie" },
+    }
+    mock.Fire("TRAINER_SHOW")
+    mock.RunTimers()
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local entry = scope.recipes.recipes[9003]
+        helpers.assertTrue(entry ~= nil, "unlearnable recipe recorded")
+        helpers.assertEqual(entry.t, true, "taught by a trainer")
+        helpers.assertEqual(entry.o, 12345, "result from the schematic")
+        helpers.assertEqual(scope.recipes.recipes[9004], nil, "spell of another result is skipped")
+    end
+    helpers.assertTrue(ns.sharedDB.recipeCatalog[9003] ~= nil, "in the catalog")
+    helpers.assertEqual(known[9003], nil, "not learned")
+    helpers.assertEqual(known[9001], true, "already learned at the trainer")
+    helpers.assertEqual(Recipes.SourceText(ns.recipesDB.recipes[9003]), "Lehrer")
+
+    -- A class trainer lists spells, no recipes.
+    mock.Fire("TRAINER_CLOSED")
+    ns.accountRecipesDB.recipes[9003], ns.characterRecipesDB.recipes[9003] = nil, nil
+    mock.tradeskillTrainer = false
+    mock.Fire("TRAINER_SHOW")
+    mock.RunTimers()
+    helpers.assertEqual(ns.recipesDB.recipes[9003], nil, "class trainer records nothing")
+
+    mock.Fire("TRAINER_CLOSED")
+    mock.trainerServices = {}
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.recipes.recipes[9001] = nil
+    end
+    known[9001] = nil
+    wipe(ns.sharedDB.recipeCatalog)
     ns.DataChanged()
 end)
 
@@ -1051,7 +1120,7 @@ helpers.test("Mob loot rows show item icons and the item tooltip on hover", func
 
     local lootRow = mock.Find(frame, function(widget)
         local entry = rawget(widget, "entry")
-        return entry ~= nil and entry.itemID == 12345
+        return entry ~= nil and entry.key == "loot:12345"
     end)
     helpers.assertTrue(lootRow ~= nil, "loot row")
     helpers.assertEqual(lootRow.entry.icon, 17345, "item icon")
@@ -4318,8 +4387,10 @@ end)
 helpers.test("Leaving a note with unsaved changes asks to save, discard or cancel", function()
     local Notes = ns.Services.Notes
     local Book = ns.UI.Book
-    local noteID = Notes.Create({ title = "Vorher" })
+    -- Opened first, so the editor closes a note of an earlier test whose id the
+    -- new note may get again.
     Book:Open("notes")
+    local noteID = Notes.Create({ title = "Vorher" })
     Book:Select("notes", noteID)
     local title = mock.Find(frame, function(widget)
         return widget.__kind == "EditBox" and widget:GetText() == "Vorher"
@@ -5395,6 +5466,35 @@ helpers.test("The errands show a tree of what to craft and to buy", function()
     ns.db.options.errandsAllQuests = false
 end)
 
+helpers.test("Tracked errands take the bag stock before hidden ones", function()
+    local Errands = ns.Services.Errands
+    local meta = ns.characterDB.meta
+    local saved = meta.errands
+    local originalCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function(itemID)
+        return itemID == 6889 and 1 or 0
+    end
+
+    -- The hidden errand comes first in the list, the tracked one last.
+    meta.errands = {
+        { i = 6889, n = 5, h = true },
+        { i = 6889, n = 5 },
+        { i = 6889, n = 5, w = true },
+    }
+    local roots = Errands.Tree()
+    helpers.assertEqual(roots[3].have, 1, "the tracked errand gets the item")
+    helpers.assertEqual(roots[1].have, 0, "the hidden errand gets nothing")
+    helpers.assertEqual(roots[1].errand.h, true, "the order of the list stays")
+
+    meta.errands[3].w = nil
+    roots = Errands.Tree()
+    helpers.assertEqual(roots[2].have, 1, "a shown errand before a hidden one")
+    helpers.assertEqual(roots[1].have, 0, "the hidden errand still gets nothing")
+
+    C_Item.GetItemCount = originalCount
+    meta.errands = saved
+end)
+
 helpers.test("Background and border can be set for each small window", function()
     if not ns.db.errands.shown then
         ns.UI.Errands.ToggleShown()
@@ -6445,5 +6545,140 @@ helpers.test("Bosses without named creatures are found in the bestiary by name",
         scope.bestiary.mobs[8970] = nil
     end
     ns.characterDB.meta.instanceRun = nil
+    ns.DataChanged()
+end)
+
+helpers.test("Loot value follows the items the player takes", function()
+    local Bestiary = ns.Services.Bestiary
+    local Instances = ns.Services.Instances
+    local clock = os.time() + 600
+    local realTime = _G.time
+    _G.time = function()
+        return clock
+    end
+    mock.items[8711] = { name = "Wolfsfell", link = "|Hitem:8711|h[Wolfsfell]|h", quality = 1, sellPrice = 30 }
+    mock.items[8713] = { name = "Minenhelm", link = "|Hitem:8713|h[Minenhelm]|h", quality = 2, sellPrice = 40 }
+    local function loot(itemID, guid, locked)
+        mock.SetLoot({
+            {
+                link = mock.items[itemID].link,
+                name = mock.items[itemID].name,
+                quality = 1,
+                locked = locked,
+                sources = { guid, 1 },
+            },
+        })
+        mock.Fire("LOOT_OPENED")
+        mock.SetLoot({})
+        mock.Fire("LOOT_CLOSED")
+        mock.RunTimers()
+    end
+
+    -- Outside: an item still rolled for is no find and adds no value.
+    loot(8711, "Creature-0-1-0-0-8710-0000000001", true)
+    helpers.assertEqual(Bestiary.Find(8710).lootValue, nil, "locked slot adds no value")
+    helpers.assertEqual(ns.Services.Items.Get(8711).f, 0, "and no find")
+    loot(8711, "Creature-0-1-0-0-8710-0000000002", false)
+    helpers.assertEqual(Bestiary.Find(8710).lootValue, 30, "taken item adds its value")
+
+    -- Inside: the value follows once the item reaches the bags.
+    local bags = mock.bags[0]
+    mock.bags[0] = {}
+    mock.instanceType, mock.instanceName, mock.instanceID = "party", "Todesminen", 8714
+    mock.difficultyID, mock.difficultyName, mock.groupSize = 1, "Normal", 5
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    loot(8713, "Creature-0-1-0-0-8712-0000000001", false)
+    helpers.assertEqual(Bestiary.Find(8712).lootValue, nil, "no value before it arrives")
+    mock.bags[0] = { { 8713, 1 } }
+    mock.Fire("BAG_UPDATE_DELAYED")
+    mock.RunTimers()
+    helpers.assertEqual(Bestiary.Find(8712).lootValue, 40, "value once it arrived")
+    helpers.assertEqual(ns.Services.Items.Get(8713).f, 1, "and a find")
+
+    mock.Fire("PLAYER_LEAVING_WORLD")
+    mock.instanceType, mock.instanceName, mock.instanceID = "none", nil, nil
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    mock.bags[0] = bags
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bundle.instances[8714] = nil
+        scope.bestiary.mobs[8710], scope.bestiary.mobs[8712] = nil, nil
+        scope.items.items[8711], scope.items.items[8713] = nil, nil
+    end
+    ns.characterDB.meta.instanceRun = nil
+    _G.time = realTime
+    ns.DataChanged()
+end)
+
+helpers.test("Group members met without recording count once it resumes", function()
+    local Encounters = ns.Services.Encounters
+    local erik = { guid = "Player-1-000000E1", name = "Erik", surname = "Grau", class = "ROGUE" }
+    local function roster()
+        mock.Fire("GROUP_ROSTER_UPDATE")
+        mock.RunTimers()
+    end
+
+    ns.db.options.recording.encounters = false
+    mock.hooks.AcceptGroup()
+    mock.grouped = true
+    mock.players.party1 = erik
+    roster()
+    helpers.assertEqual(Encounters.Get(erik.guid), nil, "not recorded")
+    helpers.assertEqual(ns.characterDB.meta.group[erik.guid], nil, "and not marked as counted")
+
+    ns.db.options.recording.encounters = true
+    ns.DataChanged()
+    mock.RunTimers()
+    helpers.assertEqual(Encounters.Get(erik.guid).counts.group, 1, "counted once recording resumes")
+    roster()
+    helpers.assertEqual(Encounters.Get(erik.guid).counts.group, 1, "still once per group")
+
+    mock.grouped = false
+    mock.players.party1 = nil
+    roster()
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bundle.encounters[erik.guid] = nil
+    end
+end)
+
+helpers.test("Unlearned recipes stay recorded but are no longer learned", function()
+    local known = ns.characterDB.meta.recipesKnown
+    local tradeSkill = _G.C_TradeSkillUI
+    local getInfo = tradeSkill.GetRecipeInfo
+    mock.Fire("TRADE_SKILL_SHOW")
+    helpers.assertEqual(known[9001], true, "learned")
+
+    -- The profession window lists it as not learned any more.
+    tradeSkill.GetRecipeInfo = function(recipeID)
+        local info = getInfo(recipeID)
+        info.learned = false
+        return info
+    end
+    mock.Fire("TRADE_SKILL_SHOW")
+    tradeSkill.GetRecipeInfo = getInfo
+    helpers.assertEqual(known[9001], false, "unlearned")
+    helpers.assertTrue(ns.recipesDB.recipes[9001] ~= nil, "still recorded")
+    helpers.assertEqual(ns.Services.Crafting.KnownRecipeFor(12345), nil, "not crafted any more")
+
+    -- A dropped profession unlearns its recipes; one only seen missing does not.
+    mock.Fire("TRADE_SKILL_SHOW")
+    helpers.assertEqual(known[9001], true, "learned again")
+    local getProfessions, getProfessionInfo = _G.GetProfessions, _G.GetProfessionInfo
+    _G.GetProfessionInfo = function(index)
+        if index == 1 then
+            return "Kräuterkunde", 136245, 1, 75, 1, 0, 182, 0
+        end
+        return getProfessionInfo(index)
+    end
+    mock.Fire("SKILL_LINES_CHANGED")
+    _G.GetProfessions = function()
+        return nil, nil, nil, nil, 5
+    end
+    mock.Fire("SKILL_LINES_CHANGED")
+    helpers.assertEqual(known[9001], false, "profession dropped")
+    mock.Fire("SKILL_LINES_CHANGED")
+    _G.GetProfessions, _G.GetProfessionInfo = getProfessions, getProfessionInfo
+
+    mock.Fire("TRADE_SKILL_SHOW")
+    helpers.assertEqual(known[9001], true, "learned once the window lists it")
     ns.DataChanged()
 end)

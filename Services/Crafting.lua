@@ -288,8 +288,8 @@ function Crafting.ProfessionSummary()
     end
 
     local recipes = ns.recipesDB and ns.recipesDB.recipes or EMPTY
-    for recipeID in pairs(ns.characterDB.meta.recipesKnown) do
-        local recipe = recipes[recipeID]
+    for recipeID, known in pairs(ns.characterDB.meta.recipesKnown) do
+        local recipe = known == true and recipes[recipeID]
         local profession = recipe and byName[recipe.p]
         if profession then
             profession.known = profession.known + 1

@@ -692,10 +692,12 @@ ns.Locales.deDE = {
 
     -- Window, minimap and chat
     ["Back"] = "Zurück",
+    ["Chat link"] = "Chatlink",
     ["Debug mode off"] = "Debugmodus aus",
     ["Debug mode on"] = "Debugmodus an",
     ["Drag to move."] = "Ziehen zum Verschieben.",
     ["Left-click to open."] = "Linksklick zum Öffnen.",
+    ["Not loaded yet, click again."] = "Noch nicht geladen, bitte erneut klicken.",
     ["Note saved"] = "Notiz gespeichert",
     ["Right-click for settings."] = "Rechtsklick für Einstellungen.",
     ["Timing off"] = "Zeitmessung aus",
@@ -944,6 +946,8 @@ ns.Locales.deDE = {
     ["Opens the options of the Fieldbook in the game settings. Hover an option for its explanation."] = "Öffnet die Optionen des Feldbuchs in den Spieleinstellungen. Mit der Maus über einer Option siehst du ihre Erklärung.",
     ["Opens the options."] = "Öffnet die Einstellungen.",
     ["Opens the record the note was written for."] = "Öffnet den Eintrag, zu dem die Notiz geschrieben wurde.",
+    ["Puts the link of its item, spell or quest into the chat, and opens the chat input if none is open. The big icon of an item or a collection entry does the same."] = "Fügt den Link ihres Gegenstands, Zaubers oder ihrer Quest in den Chat ein und öffnet die Chateingabe, falls keine offen ist. Das große Symbol eines Gegenstands oder eines Sammlungseintrags tut dasselbe.",
+    ["Shift-click a row"] = "Shift-Klick auf eine Zeile",
     ["Shows every recorded place of the record. The map opens at your current zone if the record has a place there, otherwise at the zone of its first place."] = "Zeigt jeden erfassten Ort des Eintrags. Die Karte öffnet deine aktuelle Zone, wenn der Eintrag dort einen Ort hat, sonst die Zone seines ersten Orts.",
     ["Pins appear only on the map of their zone, not on the continent or world map. Switch the open map to another zone to see the places there."] = "Markierungen erscheinen nur auf der Karte ihrer Zone, nicht auf der Kontinent- oder Weltkarte. Wechsle die offene Karte in eine andere Zone, um die Orte dort zu sehen.",
     ["Opens the world map at its zone and highlights it."] = "Öffnet die Weltkarte in seiner Zone und hebt ihn hervor.",
@@ -1120,6 +1124,7 @@ ns.Locales.deDE = {
     ["Track nameplates"] = "Namensplaketten erfassen",
     ["Use the TomTom arrow"] = "TomTom-Pfeil verwenden",
     ["Waypoints of the Fieldbook are set in TomTom, whose arrow shows the way. Without TomTom, or when turned off, the map pin of the game is used."] = "Wegpunkte des Feldbuchs werden in TomTom gesetzt, dessen Pfeil den Weg zeigt. Ohne TomTom oder wenn ausgeschaltet, wird die Kartenmarkierung des Spiels verwendet.",
+    ["Your data stays with this character (character mode). Turn off Options → Character mode to see the data of all characters."] = "Deine Daten bleiben bei diesem Charakter (Charakter-Modus). Schalte Optionen → Charakter-Modus aus, um die Daten aller Charaktere zu sehen.",
     ["Your data is shared by all characters (account mode). Options → Character mode keeps data for this character only."] = "Deine Daten gelten für alle Charaktere (Account-Modus). Unter Optionen → Charakter-Modus bleiben Daten nur bei diesem Charakter.",
 
     -- Settings: recording

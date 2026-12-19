@@ -101,7 +101,8 @@ Kreaturen dieses Charakters. Es erfasst Ziele, Mouseover-Kreaturen und, wenn
 aktiviert, Kreaturen mit Namensplakette. Angreifbare Kreaturen erscheinen als **Mobs** mit
 Killzahl, letztem Kill, Beute, geplündertem Geld und Zonen. Sortierbar sind sie nach
 Name, durchschnittlichem Geld oder Gesamtwert pro Kill (Geld plus Händlerwert der
-Beute). Freundliche Kreaturen stehen als **NPCs** mit Sichtungen. In der Detailansicht
+Beute, die du genommen hast: ein Gegenstand, um den noch gewürfelt wird, zählt erst,
+wenn er dir gehört, und in einer Instanz, sobald er in deinen Taschen ist). Freundliche Kreaturen stehen als **NPCs** mit Sichtungen. In der Detailansicht
 wird ein 3D-Modell angezeigt. **Vergessen** löscht eine Kreatur sofort, ohne
 Rückfrage.
 
@@ -300,9 +301,15 @@ kennt. Zeigt der Tooltip „Bereits bekannt“, gilt das Rezept für diesen Char
 gelernt. Listet später ein Berufefenster das Rezept, ersetzt der
 vollständige Eintrag diesen. Wie alle Einträge folgen Rezepte
 dem Datenmodus: Der Charaktermodus listet nur, was dieser Charakter erfasst hat. Der
-Lernzustand ist pro Charakter.
+Lernzustand ist pro Charakter. Ein Rezept, das du verlernst, etwa weil du seinen Beruf
+ablegst, bleibt erfasst, zählt aber nicht mehr als gelernt.
 
-Jedes Rezept nennt seine Quelle: **Lehrer**, wenn es beim Lehrer gelernt wurde, oder den
+Sprichst du mit einem Berufslehrer, listet er seine Rezepte ebenfalls als gesehen, auch
+die, die du (noch) nicht lernen kannst, etwa eines anderen Berufs oder über deiner
+Fertigkeit. Rezepte, die der Lehrer als bereits bekannt zeigt, gelten als gelernt.
+Erfasst wird nur, was der Filter des Lehrers anzeigt.
+
+Jedes Rezept nennt seine Quelle: **Lehrer**, wenn ein Lehrer es beibringt, oder den
 Rezeptgegenstand mit seiner Herkunft (Händler, Beute, Quest). Die Detailansicht verlinkt
 den Rezeptgegenstand und die Händler, Kreaturen und Quests, von denen er stammt.
 „Unbekannte Quelle“ steht bei Rezepten, die vor der Erfassung gelernt wurden. Der
@@ -472,7 +479,9 @@ nicht.
   Schlachtfeldern und Arenen. Es zählen nur Gruppen, in denen du die Einladung
   angenommen oder selbst jemanden eingeladen hast. Gruppen, die von Layer-Addons wie
   ForeverLayerSwapCombined beigetreten oder gebildet wurden, zählen nie, ebenso wenig
-  Spieler, die ein solches Addon in deine eigene Gruppe einlädt.
+  Spieler, die ein solches Addon in deine eigene Gruppe einlädt. Mitglieder, die du
+  triffst, während Begegnungen nicht erfasst werden, zählen, sobald die Erfassung
+  wieder läuft.
 - Geöffnete Handelsfenster, Flüstern in beide Richtungen, Duellanfragen, gerichtete
   Emotes und Stärkungen zählen jeweils.
 - Stärkungen sind hilfreiche Auren von mindestens 60 Sekunden, die du gegeben oder

@@ -18,7 +18,8 @@ local _, ns = ...
 -- roll count and items left in a corpse or rolled to others do not. Gains at a
 -- merchant, trade, mailbox, bank or quest turn-in are no loot. An item counts for
 -- a boss when it came from the boss's corpse, was rolled for shortly after the
--- kill or arrived right after it without a loot window.
+-- kill or arrived right after it without a loot window. An item from a corpse
+-- also adds its merchant value to that creature once it arrives.
 local Instances = ns.Services.Instances
 local Compat = ns.Compat
 local Items = ns.Services.Items
@@ -72,6 +73,8 @@ local quietUntil = 0
 -- What an item about to arrive came from: the encounter id of a boss, or 0 for
 -- other loot, and when that was noted.
 local pendingBoss, pendingAt = {}, {}
+-- The corpse an item about to arrive was seen in, and when.
+local pendingCorpse, pendingCorpseAt = {}, {}
 
 local function store()
     return ns.charDB and ns.charDB.instances
@@ -341,6 +344,8 @@ end
 local function resetOwned(loading)
     wipe(pendingBoss)
     wipe(pendingAt)
+    wipe(pendingCorpse)
+    wipe(pendingCorpseAt)
     lastBoss, lastBossAt = nil, nil
     -- A loading screen closes every window, also when no event told so.
     for key in pairs(busy) do
@@ -419,6 +424,17 @@ local function bossOf(itemID, now)
     return lastBoss and now - lastBossAt <= BOSS_LOOT_TIME and lastBoss or nil
 end
 
+-- The creature whose corpse held the item, or nil: a loot window shortly before.
+local function corpseOf(itemID, now)
+    local creatureID = pendingCorpse[itemID]
+    if not creatureID then
+        return nil
+    end
+
+    pendingCorpse[itemID] = nil
+    return now - pendingCorpseAt[itemID] <= BOSS_ROLL_TIME and creatureID or nil
+end
+
 -- An item that reached the bags or worn slots during the run.
 function Instances.AddLoot(itemID, quantity)
     if not ns.IsRecording("instances") or not activeRun() then
@@ -426,8 +442,13 @@ function Instances.AddLoot(itemID, quantity)
     end
 
     local info = Compat.ItemInfo(itemID)
+    local now = time()
     Items.Record(itemID, info and info.name, info and info.quality, quantity)
-    forActive(addLoot, itemID, quantity, bossOf(itemID, time()))
+    forActive(addLoot, itemID, quantity, bossOf(itemID, now))
+    local creatureID = corpseOf(itemID, now)
+    if creatureID then
+        ns.Services.Bestiary.AddItemValue(creatureID, itemID, quantity)
+    end
 end
 
 -- The encounter id of the boss the creature is, or nil.
@@ -480,6 +501,10 @@ end
 -- An item in a loot window; `creatureID` is its corpse. A locked slot, such as
 -- one that is still rolled for, is only seen; the player may take the others.
 function Instances.NoteDrop(itemID, creatureID, locked)
+    if creatureID then
+        pendingCorpse[itemID] = creatureID
+        pendingCorpseAt[itemID] = time()
+    end
     local encounterID = encounterOf(creatureID)
     if not locked then
         notePending(itemID, encounterID)

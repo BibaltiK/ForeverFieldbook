@@ -17,6 +17,7 @@ Core\Localization.lua
 Core\Util.lua
 Core\Compat.lua
 Core\Events.lua
+Core\DebugBridge.lua
 Core\Announce.lua
 Core\Database.lua
 Shared\Constants.lua
@@ -62,6 +63,7 @@ UI\MapPins.lua
 UI\Portraits.lua
 UI\MapCrops.lua
 UI\Widgets\QuestMark.lua
+UI\Widgets\ChatLink.lua
 UI\Widgets\ScrollList.lua
 UI\Widgets\Cards.lua
 UI\Widgets\DropChance.lua

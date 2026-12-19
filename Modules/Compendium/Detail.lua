@@ -415,6 +415,12 @@ function CompendiumDetail.Build(parent)
         GameTooltip:Hide()
     end)
 
+    iconButton:SetScript("OnClick", function()
+        if object.entry then
+            ns.Widgets.LinkToChat("item", object.entry.id)
+        end
+    end)
+
     object.panel = panel
     object.history = history
     object.sources = sources

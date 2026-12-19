@@ -1195,6 +1195,9 @@ function mock.Install()
         IsSpellCrowdControl = function(spellID)
             return mock.controlSpells[spellID] == true
         end,
+        GetSpellLink = function(spellID)
+            return ("|cff71d5ff|Hspell:%d:0|h[Zauber %d]|h|r"):format(spellID, spellID)
+        end,
         RequestLoadSpellData = function(spellID)
             mock.requestedSpells[spellID] = (mock.requestedSpells[spellID] or 0) + 1
         end,
@@ -1277,6 +1280,12 @@ function mock.Install()
     _G.IsControlKeyDown = function()
         return mock.controlDown == true
     end
+    _G.GetCurrentKeyBoardFocus = function()
+        return mock.keyboardFocus
+    end
+    _G.IsModifiedClick = function(action)
+        return action == "CHATLINK" and mock.shiftDown == true
+    end
     _G.InCombatLockdown = function()
         return mock.inCombat == true
     end
@@ -1329,6 +1338,9 @@ function mock.Install()
             return 2
         end,
         GetItemInfoInstant = function(itemID)
+            if type(itemID) == "string" then
+                itemID = tonumber(itemID:match("item:(%d+)"))
+            end
             local profession = mock.recipeProfessions[itemID]
             local subClassName, subClassID = profession or "Junk", profession and 4 or 0
             return itemID, "Miscellaneous", subClassName, "", 5000 + itemID, mock.itemClasses[itemID] or 15, subClassID
@@ -1368,6 +1380,31 @@ function mock.Install()
     }
     -- Unit tooltips as lists of texts, by unit token.
     mock.unitTooltips = {}
+    -- Services of the open trainer: { name, type, recipe, result, skill }.
+    mock.trainerServices = {}
+    mock.tradeskillTrainer = false
+    _G.IsTradeskillTrainer = function()
+        return mock.tradeskillTrainer
+    end
+    _G.GetNumTrainerServices = function()
+        return #mock.trainerServices
+    end
+    -- Retail order: name, type, texture, required level.
+    _G.GetTrainerServiceInfo = function(index)
+        local service = mock.trainerServices[index]
+        return service.name, service.type, 136243, 1
+    end
+    _G.GetTrainerServiceItemLink = function(index)
+        local result = mock.trainerServices[index].result
+        return result and ("|cffffffff|Hitem:" .. result .. "::::::::|h[Result]|h|r") or nil
+    end
+    _G.GetTrainerServiceSkillLine = function(index)
+        return mock.trainerServices[index].skill
+    end
+    _G.C_TooltipInfo.GetTrainerService = function(index)
+        local recipe = mock.trainerServices[index].recipe
+        return recipe and { type = 1, id = recipe, lines = {} } or nil
+    end
     _G.LEVEL = "Stufe"
     _G.ITEM_SPELL_TRIGGER_ONUSE = "Benutzen:"
     _G.ITEM_SPELL_KNOWN = "Bereits bekannt"
@@ -1421,8 +1458,23 @@ function mock.Install()
     _G.ERR_NEWTAXIPATH = "Neue Flugroute entdeckt!"
     _G.ERR_ZONE_EXPLORED = "Entdeckt: %s"
     _G.ERR_ZONE_EXPLORED_XP = "%s entdeckt: %d Erfahrung erhalten."
-    _G.ChatEdit_InsertLink = function()
-        return false
+    -- Links put into the chat; an open chat window takes them, else the chat opens with them.
+    mock.chatLinks = {}
+    mock.chatOpen = false
+    _G.ChatEdit_InsertLink = function(text)
+        if not mock.chatOpen then
+            return false
+        end
+
+        mock.chatLinks[#mock.chatLinks + 1] = text
+        return true
+    end
+    _G.ChatFrame_OpenChat = function(text)
+        mock.chatOpen = true
+        mock.chatLinks[#mock.chatLinks + 1] = text
+    end
+    _G.GetQuestLink = function(questID)
+        return ("|cffffff00|Hquest:%d:1|h[Quest %d]|h|r"):format(questID, questID)
     end
 
     mock.isFishing = false

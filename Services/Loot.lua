@@ -16,7 +16,6 @@ local Colors = ns.ChatColors
 local SESSION_LIMIT = 2000
 local OBJECT_WINDOW = 15
 local MONEY_WINDOW = 2
-local PRICE_DELAY = 1
 
 local recentObject
 
@@ -85,27 +84,13 @@ local function describe(value)
     return tostring(value)
 end
 
--- The price of an item can still be loading, so it is asked for once more.
-local function addValue(creatureID, itemID, quantity, isRetry)
-    local price = Compat.SellPrice(itemID)
-    if price then
-        if price > 0 then
-            Bestiary.AddLootValue(creatureID, price * quantity)
-            ns.DataChanged()
-        end
-    elseif not isRetry then
-        C_Timer.After(PRICE_DELAY, function()
-            addValue(creatureID, itemID, quantity, true)
-        end)
-    end
-end
-
 -- Every readable source counts for the compendium. Only creatures also become
 -- kills and mob loot, because objects, chests and herbs have no mob record. The
 -- source of a catch is only the bobber, so its name is not kept. A locked slot,
 -- such as an item that is still rolled for, and every slot inside an instance
 -- only count as seen: inside, the items count once they reach the bags (see
--- Services/Instances.lua).
+-- Services/Instances.lua). The merchant value of the mob follows the same
+-- amount, so items the player never took add no value.
 local function captureSource(guid, quantity, itemID, name, quality, isFishing, locked)
     if Compat.IsSecret(guid) or type(guid) ~= "string" then
         return false
@@ -122,7 +107,8 @@ local function captureSource(guid, quantity, itemID, name, quality, isFishing, l
     rememberedCount = rememberedCount + 1
     local creatureID = creatureIDFromGUID(guid)
     local inside = Instances.CurrentID() ~= nil
-    Items.Record(itemID, name, quality, (locked or inside) and 0 or quantity)
+    local taken = (locked or inside) and 0 or quantity
+    Items.Record(itemID, name, quality, taken)
     if inside then
         Instances.NoteDrop(itemID, creatureID, locked)
     end
@@ -131,7 +117,9 @@ local function captureSource(guid, quantity, itemID, name, quality, isFishing, l
         recordKill(guid, creatureID)
         Bestiary.AddDrop(creatureID, itemID)
         Locations.MarkCreature(creatureID, true)
-        addValue(creatureID, itemID, quantity)
+        if taken > 0 then
+            Bestiary.AddItemValue(creatureID, itemID, taken)
+        end
     elseif guid:find("^GameObject%-") then
         if not isFishing then
             Items.SetSource(itemID, recentObjectName())

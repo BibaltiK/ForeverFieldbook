@@ -108,6 +108,10 @@ ns.UI.Help.topics = {
                 { "Click a row", "Opens its details on the right." },
                 { "Right-click a row with a place", "Sets a waypoint to that place." },
                 { "Hover a row", "Shows the tooltip of the item or spell, where there is one." },
+                {
+                    "Shift-click a row",
+                    "Puts the link of its item, spell or quest into the chat, and opens the chat input if none is open. The big icon of an item or a collection entry does the same.",
+                },
                 "A star on an icon marks a goal. A mark on an item icon shows a quest item, an item that starts a quest or an item needed for a quest.",
             },
         },

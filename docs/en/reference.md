@@ -51,6 +51,7 @@ compartment.
 | **Ctrl+V** | Paste an export into the import dialog. |
 | **Enter** / **Escape** in the period dialog | Apply or cancel the period of the date filter. |
 | **Shift-click** | Add an item, quest or spell link to a focused note. |
+| **Shift-click** on a list row with an item, spell or quest, or on the big icon of an item or collection entry | Put its link into the chat; opens the chat input if none is open. |
 | **Right-click** on a place or a list row with a place | Set a waypoint. |
 | **Click** a Fieldbook pin on the world map | Set a waypoint. |
 | **Right-click** a player in the encounters | Open the game's player menu. |

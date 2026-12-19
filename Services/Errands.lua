@@ -485,6 +485,16 @@ local function groupNode(questID, groupID)
     }
 end
 
+-- Which errands get the stock first: tracked ones, then shown ones, hidden
+-- ones last, so a hidden errand never takes what a shown one needs.
+local function priorityOf(errand)
+    if errand.w then
+        return 1
+    end
+
+    return errand.h and 3 or 2
+end
+
 -- The trees of all errands and the totals { cost, unpriced } of what has to be
 -- bought: the merchant price and the number of items without one.
 function Errands.Tree()
@@ -495,10 +505,21 @@ function Errands.Tree()
     end
 
     local known = ns.characterDB.meta.recipesKnown
+    local list = entries()
+    local nodes = {}
+    for priority = 1, 3 do
+        for index, errand in ipairs(list) do
+            if priorityOf(errand) == priority then
+                local depth = (errand.q or errand.g) and 1 or 0
+                nodes[index] = errandNode(errand, depth, known, pool, path, totals)
+            end
+        end
+    end
+
     local groups = {}
-    for _, errand in ipairs(entries()) do
+    for index, errand in ipairs(list) do
         local questID, groupID = errand.q, errand.g
-        local node = errandNode(errand, (questID or groupID) and 1 or 0, known, pool, path, totals)
+        local node = nodes[index]
         node.errand = errand
         if questID or groupID then
             local key = questID and "quest:" .. questID or "group:" .. groupID

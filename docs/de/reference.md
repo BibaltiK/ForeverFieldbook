@@ -52,6 +52,7 @@ werden.
 | **Strg+V** | Export im Importdialog einfügen. |
 | **Enter** / **Escape** im Zeitraumdialog | Zeitraum des Datumsfilters übernehmen oder abbrechen. |
 | **Shift-Klick** | Gegenstands-, Quest- oder Zauberlink in eine fokussierte Notiz einfügen. |
+| **Shift-Klick** auf eine Listenzeile mit Gegenstand, Zauber oder Quest, oder auf das große Symbol eines Gegenstands oder Sammlungseintrags | Ihren Link in den Chat einfügen; öffnet die Chateingabe, falls keine offen ist. |
 | **Rechtsklick** auf einen Ort oder eine Listenzeile mit Ort | Waypoint setzen. |
 | **Klick** auf eine Feldbuch-Markierung der Weltkarte | Waypoint setzen. |
 | **Rechtsklick** auf einen Spieler in den Begegnungen | Spielermenü des Spiels öffnen. |

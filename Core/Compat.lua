@@ -228,6 +228,47 @@ function Compat.UnitSubtitle(unit)
     return text
 end
 
+local TRAINER_SERVICE_TYPES = { available = true, unavailable = true, used = true, header = true }
+
+-- The kind of a trainer service: "available", "unavailable", "used" (already
+-- learned) or "header". Retail returns it second, Classic-style clients third
+-- after a subtext.
+function Compat.TrainerServiceType(index)
+    local _, second, third = GetTrainerServiceInfo(index)
+    if TRAINER_SERVICE_TYPES[second] then
+        return second
+    end
+    if TRAINER_SERVICE_TYPES[third] then
+        return third
+    end
+
+    return nil
+end
+
+-- The recipe a trainer service teaches, by the spell its tooltip shows, and the
+-- item it creates, or nil when the tooltip names no spell.
+function Compat.TrainerServiceRecipe(index)
+    local data = C_TooltipInfo and C_TooltipInfo.GetTrainerService and C_TooltipInfo.GetTrainerService(index)
+    local recipeID = type(data) == "table" and data.id or nil
+    if Compat.IsSecret(recipeID) or type(recipeID) ~= "number" or recipeID <= 0 then
+        return nil
+    end
+
+    local link = GetTrainerServiceItemLink(index)
+    local resultID = type(link) == "string" and not Compat.IsSecret(link) and C_Item.GetItemInfoInstant(link) or nil
+    return recipeID, resultID
+end
+
+-- The profession a trainer service belongs to, e.g. "Alchemy", or nil.
+function Compat.TrainerServiceProfession(index)
+    local name = GetTrainerServiceSkillLine(index)
+    if type(name) ~= "string" or Compat.IsSecret(name) or name == "" then
+        return nil
+    end
+
+    return name
+end
+
 -- Returns nil for secret and empty values.
 local function readable(value)
     if value == nil or Compat.IsSecret(value) or value == "" then
@@ -748,6 +789,27 @@ function Compat.Professions()
     return addProfessions({}, GetProfessions())
 end
 
+local function addProfessionNames(out, ...)
+    for index = 1, select("#", ...) do
+        local profession = select(index, ...)
+        if profession then
+            local name = readable((GetProfessionInfo(profession)))
+            if not name then
+                return nil
+            end
+            out[name] = true
+        end
+    end
+
+    return out
+end
+
+-- The names of the learned professions as a set, or nil while one of them is
+-- not readable, so an unreadable name is never taken for a dropped profession.
+function Compat.ProfessionNames()
+    return addProfessionNames({}, GetProfessions())
+end
+
 -- One spell per gathering profession. All ranks share its name.
 local GATHERING_SPELLS = { herbalism = 2366, mining = 2575, skinning = 8613 }
 
@@ -907,6 +969,44 @@ function Compat.HookInsertLink(callback)
     elseif ChatEdit_InsertLink then
         hooksecurefunc("ChatEdit_InsertLink", relay)
     end
+end
+
+-- Puts a link into the chat window being written in, as shift-clicking an item
+-- in the bags does, and opens the chat input when none is. A text with the
+-- focus, such as a note, takes the link through the hooks of InsertLink and
+-- keeps the focus.
+function Compat.InsertChatLink(link)
+    local insert = ChatFrameUtil and ChatFrameUtil.InsertLink or ChatEdit_InsertLink
+    if insert and insert(link) or GetCurrentKeyBoardFocus() then
+        return
+    end
+
+    local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
+    if open then
+        open(link)
+    end
+end
+
+-- The chat link of a spell, or nil while the client has not loaded it; the
+-- load is requested then.
+function Compat.SpellLink(spellID)
+    local link = readable(C_Spell.GetSpellLink(spellID))
+    if not link then
+        C_Spell.RequestLoadSpellData(spellID)
+    end
+
+    return link
+end
+
+-- The chat link of a quest, or nil while the client has not loaded it; the
+-- load is requested then where the client can.
+function Compat.QuestLink(questID)
+    local link = readable(GetQuestLink(questID))
+    if not link and C_QuestLog.RequestLoadQuestByID then
+        C_QuestLog.RequestLoadQuestByID(questID)
+    end
+
+    return link
 end
 
 -- Items the player uses from the bags, as callback(bagID, slot). Retail bag

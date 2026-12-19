@@ -121,8 +121,9 @@ quest always leave the list when you turn the quest in or abandon it.
 
 ## Recording
 
-The **Recording** page lists the eight categories — bestiary, items, quests, fishing,
-resources, professions, encounters and library — with a check box and an explanation for each.
+The **Recording** page lists the nine categories — bestiary, items, quests, fishing,
+resources, professions, encounters, instances and library — with a check box and an
+explanation for each.
 Turning a category off stops new records only; what was recorded stays. See
 [Recording](recording.md#categories) for the details and consequences.
 

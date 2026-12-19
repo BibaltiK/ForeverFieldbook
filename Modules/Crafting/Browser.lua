@@ -64,8 +64,8 @@ local function candidates(status)
         end
     end
     if status ~= "crafted" then
-        for recipeID in pairs(ns.characterDB.meta.recipesKnown) do
-            if not Crafting.Get(recipeID) and recipes()[recipeID] then
+        for recipeID, known in pairs(ns.characterDB.meta.recipesKnown) do
+            if known == true and not Crafting.Get(recipeID) and recipes()[recipeID] then
                 list[recipeID] = true
             end
         end

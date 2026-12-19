@@ -93,7 +93,9 @@ The bestiary belongs to the active data mode; character mode shows only this
 character's creatures. It records target, mouseover and, if enabled, nameplate
 creatures. Attackable creatures appear as **Mobs** with kill count, last kill, loot,
 looted money and zones. They can be sorted by name, average money or total value per
-kill (money plus the merchant value of the loot). Friendly creatures appear as
+kill (money plus the merchant value of the loot you took: an item still rolled for
+counts once it is yours, and inside an instance once it reaches your bags). Friendly
+creatures appear as
 **NPCs** with sightings only. A 3D model preview is shown in the detail view.
 **Forget** deletes a creature at once, without a question.
 
@@ -274,9 +276,16 @@ and reagents come from the item's tooltip; a reagent whose item is not known yet
 shown greyed out by its name until the client knows it. If the tooltip says "Already
 known", the recipe counts as learned for that character. Once a profession window lists the recipe, the full
 entry replaces it. Like every record, recipes follow the data mode: character mode
-lists only what this character recorded. The learned state is per character.
+lists only what this character recorded. The learned state is per character. A
+recipe you unlearn, for example by dropping its profession, stays recorded but no
+longer counts as learned.
 
-Every recipe names its source: **Trainer** when it was learned at a trainer, or the
+A profession trainer also lists its recipes as seen when you talk to them, including
+those you cannot learn (yet), for example of another profession or above your skill.
+Recipes the trainer shows as already known count as learned. Only what the trainer's
+filter shows is recorded.
+
+Every recipe names its source: **Trainer** when a trainer teaches it, or the
 recipe item with its origin (merchant, loot, quest). The detail view links the recipe
 item and the merchants, creatures and quests it comes from. "Unknown source" marks a
 recipe learned before it was recorded. The items tab shows which recipes need an item.
@@ -429,7 +438,8 @@ Encounters are players you interacted with; simply seeing someone does not count
   arenas. Only groups count in which you accepted the invite or invited someone
   yourself. Groups joined or formed by layer addons such as
   ForeverLayerSwapCombined never count, nor do players such an addon invites into
-  your own group.
+  your own group. Members met while encounters are not recorded count once the
+  recording is back on.
 - Opened trade windows, whispers in both directions, duel requests, directed emotes
   and buffs count each time.
 - Buffs are helpful auras of at least 60 seconds that you gave or received. The same

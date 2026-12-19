@@ -47,10 +47,9 @@ The data mode is a **visibility switch**, not two separate accounts:
 - Every observation — a sighting, kill, loot, vendor stock, gathering find, quest
   reward or library page — is written to the account data and the character data at
   the same time.
-- **Account** is the default. It shows everything all characters of the account have
-  found.
-- **Character mode** shows only what the current character found, killed, saw or
-  looted.
+- **Character mode** is the default for every new character. It shows only what the
+  current character found, killed, saw or looted.
+- **Account** shows everything all characters of the account have found.
 - Notes and tracked collection items are written to whichever mode is active when you
   create them. When you create a note in the [notes editor](tabs.md#notes), **Save note
   in** lets you choose account mode or character mode instead; the view then switches to

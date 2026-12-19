@@ -26,7 +26,7 @@ function Widgets.CreateCard(parent)
     row:SetPoint("TOPRIGHT", -1, -1)
     row.divider:SetAlpha(0)
     row:SetScript("OnClick", function(self)
-        if self.entry and self.entry.target then
+        if self.entry and not Widgets.LinkEntryToChat(self.entry) and self.entry.target then
             ns.UI.Book:Select(self.entry.moduleID, self.entry.target)
         end
     end)
@@ -54,7 +54,7 @@ end
 
 local function openEntry(medallion)
     local entry = medallion.entry
-    if entry.target then
+    if not Widgets.LinkEntryToChat(entry) and entry.target then
         ns.UI.Book:Select(entry.moduleID, entry.target)
     end
 end

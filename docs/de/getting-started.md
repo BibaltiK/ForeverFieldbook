@@ -50,10 +50,9 @@ Der Datenmodus ist ein **Sichtbarkeitsschalter**, kein doppeltes Konto:
 - Jede Beobachtung — Sichtung, Kill, Beute, Händlerbestand, Fund, Questbelohnung oder
   Bibliotheksseite — wird gleichzeitig in die Accountdaten und die Charakterdaten
   geschrieben.
-- **Account-Modus** ist die Voreinstellung. Es zeigt alles, was alle Charaktere des Kontos
-  gefunden haben.
-- **Charakter-Modus** zeigt nur, was der aktuelle Charakter gefunden, getötet, gesehen
-  oder geplündert hat.
+- **Charakter-Modus** ist die Voreinstellung für jeden neuen Charakter. Er zeigt nur,
+  was der aktuelle Charakter gefunden, getötet, gesehen oder geplündert hat.
+- **Account-Modus** zeigt alles, was alle Charaktere des Kontos gefunden haben.
 - Notizen und verfolgte Sammlungsgegenstände werden in den Modus geschrieben, der beim
   Erstellen aktiv ist. Beim Anlegen einer neuen Notiz kannst du im
   [Notizen-Editor](tabs.md#notizen) mit **Notiz speichern in** aber auch den

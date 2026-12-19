@@ -31,8 +31,10 @@ The **Recording** options page switches these categories on or off independently
 | Library | Books, letters and plaques you read. Without it, no pages are turned automatically. |
 
 A category that is off records nothing new but keeps everything already recorded.
-Notes, goals, the chronicle, recipes and collection are written independently of
-these nine switches but are covered by the global pause.
+The chronicle, recipes and newly acquired mounts and pets have no switch of their own;
+only the global pause stops them. Notes, goals, tracked collection items and errands
+are your own entries, not recordings: you can write and change them during a pause
+as well.
 
 Two main-page options refine recording: **Track nameplates** also records creatures
 shown above their heads (more sightings, more memory), and **Capture all pages when

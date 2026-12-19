@@ -31,8 +31,10 @@ Die Optionsseite **Erfassung** schaltet diese Kategorien unabhängig ein oder au
 | Bibliothek | Bücher, Briefe und Tafeln, die du liest. Ohne sie werden keine Seiten automatisch umgeblättert. |
 
 Eine ausgeschaltete Kategorie zeichnet nichts Neues auf, behält aber alles bereits
-Erfasste. Notizen, Ziele, Chronik, Rezepte und Sammlung werden unabhängig von diesen
-neun Schaltern geschrieben, unterliegen aber der globalen Pause.
+Erfasste. Chronik, Rezepte und neu erhaltene Reit- und Haustiere haben keinen eigenen
+Schalter; nur die globale Pause hält sie an. Notizen, Ziele, verfolgte
+Sammlungsgegenstände und Besorgungen sind deine eigenen Einträge, keine Erfassung: Du
+kannst sie auch während einer Pause anlegen und ändern.
 
 Zwei Optionen der Hauptseite verfeinern die Erfassung: **Namensplaketten erfassen**
 bezieht auch Kreaturen oberhalb ihrer Köpfe ein (mehr Sichtungen, mehr Speicher), und

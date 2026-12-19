@@ -129,9 +129,9 @@ abbrichst.
 
 ## Erfassung
 
-Die Seite **Erfassung** listet die acht Kategorien — Bestiarium, Gegenstände, Quests,
-Angeln, Rohstoffe, Berufe, Begegnungen und Bibliothek — mit je einem Schalter und einer
-Erklärung. Ausgeschaltet wird nur neue Erfassung gestoppt; bereits Erfasstes bleibt.
+Die Seite **Erfassung** listet die neun Kategorien — Bestiarium, Gegenstände, Quests,
+Angeln, Rohstoffe, Berufe, Begegnungen, Instanzen und Bibliothek — mit je einem Schalter
+und einer Erklärung. Ausgeschaltet wird nur neue Erfassung gestoppt; bereits Erfasstes bleibt.
 Einzelheiten und Folgen stehen unter [Erfassung](recording.md#kategorien).
 
 Die Seite **Debug** ist für Entwickler; die Konsolenschalter stehen unter

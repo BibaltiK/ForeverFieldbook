@@ -1,13 +1,14 @@
 local _, ns = ...
 
--- Recipes are recorded when the player opens a profession window or learns one.
+-- Recipes are recorded when the player opens a profession window, learns one or
+-- opens a profession trainer, whose listed recipes are kept as seen.
 -- The client lists every recipe of the profession there, so each scope keeps
 -- only learned ones, those whose recipe item is in its own compendium and those
 -- an open quest names as objective. All listed recipes also go to a catalog of
 -- the account, from which a quest takes its recipe later without the window. The
 -- reagents and the result come from the recipe schematic; the learned state is
 -- kept per character. Entry keys: n = name, p = profession, o = result item,
--- r = reagents, s = when it was recorded, t = learned from a trainer.
+-- r = reagents, s = when it was recorded, t = taught by a trainer.
 --
 -- A recipe item whose recipe is not in the catalog, because no window of its
 -- profession was open yet, still lists its recipe as seen: under the negated
@@ -15,6 +16,10 @@ local _, ns = ...
 -- Result and reagents come from the item's tooltip, which names them; reagent
 -- names without a known item stay in u (name -> amount) until one is known.
 -- Once a window lists the recipe, its entry replaces that one.
+--
+-- `meta.recipesKnown[id]` is true while the character knows the recipe and false
+-- once it was unlearned, such as with a dropped profession: the recipe stays
+-- recorded, but is no longer shown as learned.
 local Recipes = ns.Services.Recipes
 local LootCodec = ns.Services.LootCodec
 local Compat = ns.Compat
@@ -370,11 +375,16 @@ local function updateItemKnown(itemID)
             break
         end
     end
-    if known[-itemID] == isKnown then
+    -- A recipe the character knew before stays recorded as unlearned.
+    local state = isKnown
+    if not state and known[-itemID] ~= nil then
+        state = false
+    end
+    if known[-itemID] == state then
         return false
     end
 
-    known[-itemID] = isKnown
+    known[-itemID] = state
     return true
 end
 
@@ -511,7 +521,7 @@ function Recipes.Capture()
     end
     local catalog = ns.sharedDB.recipeCatalog
     local now = time()
-    local captured = 0
+    local captured, unlearned = 0, 0
 
     for index = 1, math.min(#recipeIDs, MAX_RECIPES) do
         local recipeID = recipeIDs[index]
@@ -544,11 +554,16 @@ function Recipes.Capture()
                 end
                 captured = captured + 1
             end
+            -- The window lists a recipe the character knew as not learned any more.
+            if not learned and known[recipeID] == true then
+                known[recipeID] = false
+                unlearned = unlearned + 1
+            end
         end
     end
 
     local adopted = Recipes.AdoptForQuests()
-    if captured > 0 or adopted then
+    if captured > 0 or unlearned > 0 or adopted then
         ns.Debug(ns.L["Recipes"], ns.L["%d recipes"]:format(captured), Colors.item)
         ns.DataChanged()
     end
@@ -681,8 +696,126 @@ ns.On("PLAYER_LOGIN", Recipes, function()
     end
 end)
 
+-- Professions seen in this session. One that disappears was dropped and its
+-- recipes are unlearned. Professions only seen missing, such as while the client
+-- still loads them after the login, never count as dropped.
+local seenProfessions = {}
+
+local function forgetDroppedProfessions()
+    local names = Compat.ProfessionNames()
+    if not names or not ns.characterDB or not ns.characterScope then
+        return
+    end
+
+    local dropped
+    for name in pairs(seenProfessions) do
+        if not names[name] then
+            dropped = dropped or {}
+            dropped[name] = true
+            seenProfessions[name] = nil
+        end
+    end
+    for name in pairs(names) do
+        seenProfessions[name] = true
+    end
+    if not dropped then
+        return
+    end
+
+    local known = ns.characterDB.meta.recipesKnown
+    local changed = false
+    for recipeID, recipe in pairs(ns.characterScope.recipes.recipes) do
+        if known[recipeID] == true and recipe.p and dropped[recipe.p] then
+            known[recipeID] = false
+            changed = true
+        end
+    end
+    if changed then
+        ns.DataChanged()
+    end
+end
+
+ns.On("PLAYER_LOGIN", Recipes, forgetDroppedProfessions)
+ns.On("SKILL_LINES_CHANGED", Recipes, forgetDroppedProfessions)
+
+-- Whether the trainer service creates the item the recipe makes, so a tooltip
+-- spell that is no recipe of the service is not taken for one.
+local function teachesResult(read, resultID)
+    return resultID == nil or resultID == read.o
+end
+
+-- Records the recipes a profession trainer lists, also those the character
+-- cannot learn, as seen in every scope and in the catalog, taught by a trainer.
+-- The list only holds what the trainer's filter shows.
+function Recipes.CaptureTrainer()
+    if
+        not trainerOpen
+        or not ns.IsRecording()
+        or not ns.characterDB
+        or not ns.sharedDB
+        or not IsTradeskillTrainer
+        or not IsTradeskillTrainer()
+    then
+        return
+    end
+
+    local scopes = ns.recordScopes
+    local found = {}
+    for index, scope in ipairs(scopes) do
+        found[index] = recipeItems(scope.items.items)
+    end
+    local known = ns.characterDB.meta.recipesKnown
+    local catalog = ns.sharedDB.recipeCatalog
+    local now = time()
+    local captured = 0
+
+    for index = 1, math.min(GetNumTrainerServices() or 0, MAX_RECIPES) do
+        local serviceType = Compat.TrainerServiceType(index)
+        local recipeID, resultID
+        if serviceType and serviceType ~= "header" then
+            recipeID, resultID = Compat.TrainerServiceRecipe(index)
+        end
+        local read = recipeID and readRecipe(recipeID, C_TradeSkillUI.GetRecipeInfo(recipeID))
+        if read and read.n and teachesResult(read, resultID) then
+            read.p = read.p or Compat.TrainerServiceProfession(index)
+            local changed = not catalog[recipeID]
+            catalog[recipeID] = catalog[recipeID] or read
+            for scopeIndex, scope in ipairs(scopes) do
+                local entry = scope.recipes.recipes[recipeID]
+                changed = changed or not entry or not entry.t
+                entry = storeListed(scope, recipeID, read, now, found[scopeIndex][read.n])
+                entry.t = true
+            end
+            if serviceType == "used" and known[recipeID] ~= true then
+                known[recipeID] = true
+                changed = true
+            end
+            if changed then
+                captured = captured + 1
+            end
+        end
+    end
+
+    if captured > 0 then
+        ns.Debug(ns.L["Trainer"], ns.L["%d recipes"]:format(captured), Colors.item)
+        ns.DataChanged()
+    end
+end
+
+-- The list arrives with the window and changes with the trainer's filter.
+local function scheduleTrainerCapture()
+    ns.Debounce("recipe-trainer", 0.2, Recipes.CaptureTrainer)
+end
+
 ns.On("TRAINER_SHOW", Recipes, function()
     trainerOpen = true
+    scheduleTrainerCapture()
+end)
+
+ns.On("TRAINER_UPDATE", Recipes, function()
+    if trainerOpen then
+        scheduleTrainerCapture()
+    end
 end)
 
 ns.On("TRAINER_CLOSED", Recipes, function()

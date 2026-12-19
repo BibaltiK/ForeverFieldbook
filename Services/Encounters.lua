@@ -226,8 +226,12 @@ hookGroupCall(_G, "RespondToInviteConfirmation", function(_, accepted)
     end
 end)
 
+-- Members met while encounters were not recorded wait for the recording.
+local skippedMembers = false
+
 -- Every member counts once until the player leaves the group. The GUIDs are
 -- saved, so a reload or login inside a group does not count them again.
+-- Without recording nobody is marked, so the members count once it resumes.
 local function scanGroup()
     if not ns.characterDB or Compat.InPvPInstance() then
         return
@@ -236,12 +240,18 @@ local function scanGroup()
     local meta = ns.characterDB.meta
     local counted = meta.group
     if not IsInGroup() then
+        skippedMembers = false
         -- Without members the player may still wait for an invited one.
         if next(counted) then
             wipe(counted)
             wipe(layerGuests)
             meta.groupChosen = false
         end
+        return
+    end
+
+    skippedMembers = not ns.IsRecording("encounters")
+    if skippedMembers then
         return
     end
 
@@ -266,6 +276,12 @@ local function queueGroupScan()
 end
 
 ns.On("GROUP_ROSTER_UPDATE", Encounters, queueGroupScan)
+-- Turning the recording on again counts the members of the current group.
+ns.OnDataChanged(Encounters, function()
+    if skippedMembers and ns.IsRecording("encounters") then
+        queueGroupScan()
+    end
+end)
 ns.On("PLAYER_ENTERING_WORLD", Encounters, queueGroupScan)
 -- Names of new members can arrive after the roster.
 ns.On("UNIT_NAME_UPDATE", Encounters, function()

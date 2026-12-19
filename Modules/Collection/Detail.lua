@@ -130,6 +130,20 @@ function CollectionDetail.Build(parent)
         GameTooltip:Hide()
     end)
 
+    -- Mounts link their spell, items and toys themselves.
+    iconButton:SetScript("OnClick", function()
+        local entry = object.entry
+        if not entry then
+            return
+        end
+
+        if entry.kind == "mount" then
+            ns.Widgets.LinkToChat("spell", entry.spellID)
+        elseif entry.kind == "item" or entry.kind == "toy" then
+            ns.Widgets.LinkToChat("item", entry.id)
+        end
+    end)
+
     untrack:SetScript("OnClick", function()
         local entry = object.entry
         if entry then

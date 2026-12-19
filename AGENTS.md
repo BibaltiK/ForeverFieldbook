@@ -22,6 +22,25 @@
   - After editing Lua files, run `stylua .` before running `wowlua_ls check .`.
   - Run stylua . and wowlua_ls check . after editing Lua files.
 
+## DEBUG.md
+
+`DEBUG.md` is the reference of every expected behavior of Forever Fieldbook for AI agents
+that debug it or write checks for the debug addon `ForeverFieldbookDebug`: triggers
+(events, hooks), recording gates, written SavedVariables fields, conditions and
+exclusions, delays and debounces, limits, chat and debug output, options and defaults,
+slash commands, the debug bridge, and known gaps between code and docs.
+
+- Keep it current automatically: every change that alters behavior updates `DEBUG.md`
+  in the same commit, without being asked. This covers new or changed events, fields,
+  gates, timings, limits, chat messages, options, defaults, commands and migrations.
+- Describe the behavior the code has, not the intended one. When code and docs disagree,
+  record it under *Bekannte Abweichungen Doku ↔ Code* instead of guessing; remove
+  the entry once it is resolved.
+- Update the "Stand" line at the top when the covered release changes.
+- Checking that `DEBUG.md` matches the change set is part of the pre-push check, like
+  changelog coverage.
+- `DEBUG.md` is a development file and is excluded from the package (`.pkgmeta`).
+
 ## Releases
 Current release naming convention:
 

@@ -474,18 +474,9 @@ function ns.ApplyDataMode(mode)
     fixNoteIDs()
 end
 
-local function legacyDataExists()
-    local character = ns.characterDB
-    return next(character.notes) ~= nil
-        or next(character.tracked) ~= nil
-        or next(character.quests) ~= nil
-        or next(character.books) ~= nil
-        or next(ns.characterBestiaryDB.mobs) ~= nil
-        or next(ns.characterBestiaryDB.npcs) ~= nil
-end
-
--- Resolves the mode of the logged-in character. Requires the player GUID,
--- which is unavailable while the addon loads.
+-- Resolves the mode of the logged-in character; new characters start in
+-- character mode. Requires the player GUID, which is unavailable while the
+-- addon loads.
 function ns.ResolveDataMode()
     local key = playerKey()
     if not key or not ns.db or not ns.characterDB then
@@ -495,7 +486,7 @@ function ns.ResolveDataMode()
     local modes = ns.db.modes
     local mode = modes[key]
     if not mode then
-        mode = legacyDataExists() and "character" or "account"
+        mode = "character"
         modes[key] = mode
     end
 
@@ -503,11 +494,10 @@ function ns.ResolveDataMode()
 
     if not ns.characterDB.meta.modeHint then
         ns.characterDB.meta.modeHint = true
-        print(
-            ("|cffd4af6bFFB:|r %s"):format(
-                ns.L["Your data is shared by all characters (account mode). Options → Character mode keeps data for this character only."]
-            )
-        )
+        local hint = mode == "character"
+                and ns.L["Your data stays with this character (character mode). Turn off Options → Character mode to see the data of all characters."]
+            or ns.L["Your data is shared by all characters (account mode). Options → Character mode keeps data for this character only."]
+        print(("|cffd4af6bFFB:|r %s"):format(hint))
     end
 end
 

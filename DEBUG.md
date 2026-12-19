@@ -1,0 +1,685 @@
+# DEBUG.md — Erwartetes Verhalten von Forever Fieldbook
+
+Referenz für KI-Agenten, die Forever Fieldbook debuggen, Fehlerberichte einordnen oder
+Prüfungen für das Debug-Addon **ForeverFieldbookDebug** schreiben. Die Datei beschreibt,
+was das Addon bei welchem Ereignis tun **soll**: welche Daten es schreibt, unter welchen
+Bedingungen, mit welcher Verzögerung, mit welchen Grenzen und welche Chat-Ausgabe dabei
+entsteht. Weicht das Spiel davon ab, ist das ein Fund – oder diese Datei ist veraltet.
+
+Stand: Code nach `v1.60.1-0.7.1` inklusive `## Unreleased` (Chat-Links, Charaktermodus als
+Standard, Vorrang verfolgter Besorgungen, Debug-Bridge).
+
+> **Pflege:** Diese Datei wird bei jeder Verhaltensänderung im selben Commit mitgeändert
+> (Regel in `AGENTS.md`, Abschnitt *DEBUG.md*). Die Quelle der Wahrheit bleibt der Code;
+> Dateiverweise stehen bei jedem Abschnitt.
+
+---
+
+## 1. Grundprinzipien
+
+### 1.1 Zwei Scopes, ein Schreibvorgang
+
+- Jede Beobachtung wird **in beide Scopes** geschrieben: `ns.recordScopes = { accountScope,
+  characterScope }` (`Core/Database.lua`). Schleifen `for _, scope in ipairs(ns.recordScopes)`
+  sind das Kennzeichen jeder Aufnahme.
+- Der **Datenmodus** (`account` / `character`) entscheidet nur, welchen Scope Ansichten lesen:
+  `ns.ApplyDataMode` biegt `ns.charDB`, `ns.bestiaryDB`, `ns.itemsDB`, `ns.recipesDB` um.
+  Umschalten löscht oder verändert nie Daten.
+- Neue Charaktere starten im **Charaktermodus**; der Modus steht in
+  `ForeverFieldbookDB.modes[<PlayerGUID>]`. Beim ersten Login erscheint einmalig ein Hinweis
+  (`meta.modeHint`).
+- **Ausnahmen, die nur im aktiven Modus landen:** Notizen (`Notes.Create`), Ziele
+  (`Goals.Toggle`), verfolgte Sammlungsgegenstände (`Collection.Track`). Besorgungen liegen
+  immer im Charakter (`ForeverFieldbookCharDB.meta.errands`).
+- **Chat- und Debug-Ausgaben** folgen dem Charakter-Scope: „Neu“ heißt *neu für diesen
+  Charakter*, auch wenn der Account den Eintrag schon kennt.
+
+| Referenz | Account-Scope | Charakter-Scope |
+| --- | --- | --- |
+| `bundle` | `ForeverFieldbookSharedDB.bundle` | `ForeverFieldbookCharDB` |
+| `bestiary` | `ForeverFieldbookSharedDB.bestiary` | `ForeverFieldbookBestiaryDB` |
+| `items` | `ForeverFieldbookItemsDB` | `ForeverFieldbookCharItemsDB` |
+| `recipes` | `ForeverFieldbookRecipesDB` | `ForeverFieldbookCharRecipesDB` |
+
+### 1.2 Aufnahme-Gates (`ns.IsRecording(category)`)
+
+`IsRecording` gibt `false` zurück, solange `ns.recordScopes` fehlt (vor `ADDON_LOADED`), bei
+`options.recording.paused == true` oder wenn die Kategorie `false` ist. Ohne Kategorie
+entscheidet nur die Pause.
+
+| Gate | Was davon abhängt |
+| --- | --- |
+| `bestiary` | Sichtungen, Kills, Mob-Loot/Geld/Wert, Fähigkeiten, Händler-Eintrag (`SetVendor`), NPC-Dienste, `Locations.MarkCreature`, `Bestiary.Learn/SetBoss` |
+| `items` | `Items.Record`, `Items.SetSource`, Inventar, Post, Quest-Markierungen der Gegenstände (`QuestItems.MarkLoot/CaptureProgress/ScanLog`), `Locations.MarkItem` |
+| `items` **oder** `bestiary` | `Vendor.Capture` läuft (schreibt dann je nach Gate Gegenstände bzw. Händler) |
+| `quests` | Quest-Einträge, Belohnungen, übergebene Gegenstände (`p`) |
+| `fishing` | `Fishing.RecordCatch` |
+| `gathering` | `Gathering.RecordGather` |
+| `crafting` | Herstellungen, Ergebnisse, Skill-Ups |
+| `encounters` | Alle Spielerbegegnungen |
+| `instances` | Start eines Laufs, Laufbeute, Boss-Kämpfe, Tode, Geld im Lauf |
+| `books` | Bibliothek inkl. automatischem Umblättern |
+| nur Pause | `Loot.Capture` (Lootfenster überhaupt auswerten), Chronik (`Chronicle.Add`), Rezepte (`Recipes.*`), erworbene Reittiere/Haustiere (`acquired`) |
+| **kein Gate** | Notizen, Ziele (setzen und „erreicht“ markieren), `Collection.Track`, Besorgungen (inkl. automatischem Hinzufügen bei Quest-Annahme) |
+
+Eine ausgeschaltete Kategorie zeichnet nichts Neues auf, löscht aber nichts.
+
+### 1.3 Geheime Werte (Secret/Restricted)
+
+- Jeder Wert, der geheim sein kann, läuft durch `Compat.IsSecret` **bevor** er in einer
+  Bedingung, einem Vergleich oder als Tabellenschlüssel benutzt wird. Geheim → Wert gilt als
+  `nil`, die Beobachtung wird übersprungen.
+- `Compat.UnitIdentity(unit)` liefert `nil`, wenn `C_Secrets.ShouldUnitIdentityBeSecret` greift
+  oder Name/GUID geheim sind. Dann gibt es keine Sichtung, keine Begegnung usw.
+- Das eingeschränkte Kampflog wird **nie** abgefragt.
+- Erwartet und **kein Fehler**: fehlende Kills bei geheimen GUIDs, fehlende Zauber während des
+  Kampfes, „Uses crowd control“ ohne Zaubernamen, Lücken in Instanzen.
+
+### 1.4 Änderungsbenachrichtigung
+
+- `ns.DataChanged()` leert zuerst alle gecachten Sortierungen (`Util.ForgetSorts`) und ruft
+  dann alle `ns.OnDataChanged`-Callbacks (abgeleitete Indizes von Items, Fishing, Gathering,
+  Crafting, Recipes, Quest-Status werden verworfen; Ziele prüfen nach 1 s).
+- Das offene Fieldbook baut sich **1 s** nach der letzten Änderung neu auf (`book-refresh`).
+- `ns.DataCleared()` (Reset, Purge, ersetzender Import) lässt Inventar, Quest-Log und
+  Instanzlauf neu einlesen.
+- `ns.Debounce(key, delay, fn)` ist nachlaufend: jeder Aufruf startet den Timer neu, es läuft
+  die zuletzt übergebene Funktion.
+
+---
+
+## 2. Debug-Werkzeuge
+
+### 2.1 Optionen und Befehle
+
+| Option (`ForeverFieldbookDB.options`) | Befehl | Wirkung |
+| --- | --- | --- |
+| `debug` | `/ff debug` | Gibt jede aufgezeichnete Aktion im Chat aus (`ns.Debug`). |
+| `timing` | `/ff timing` | Gibt Dauer von Tab-Öffnen und Portrait-Zeichnen aus (`ns.Timing`). |
+| `showIDs` | – | Zeigt interne IDs (Kreatur, Gegenstand, Karte) in Detailansichten. |
+
+Die Seite **Debug** in den Optionen (`Options/Debug.lua`) zeigt dieselben drei Schalter und
+liest sie bei `OnShow` neu.
+
+### 2.2 Chat-Format
+
+- Format: `FFB: [<Aktion>]: <Details>`; Aktion in der Farbe aus `ns.ChatColors`
+  (`Core/Announce.lua`).
+- Alle Meldungen eines Schubs werden gesammelt und **0,2 s** nach der letzten gedruckt
+  (Debounce `announce`). Reihenfolge = Reihenfolge des Einreihens.
+- `ns.Announce` druckt immer, `ns.Debug` nur bei `options.debug`, Standardfarbe `muted`.
+- Direkte `print`-Ausgaben ohne Klammer-Aktion: Pause an/aus, Debug an/aus, Timing an/aus,
+  Modus-Hinweis beim ersten Login, Pausen-Erinnerung bei jedem Login, Usage-Text bei
+  unbekanntem `/ff`-Befehl.
+
+Farben: `item` 1eff00, `creature` 4fc3f7, `kill` ff5555, `loot` ff9d00, `merchant` ffd100,
+`quest` c79cff, `rare` a6ccf2, `chronicle` e6c47a, `goal` ffd700, `muted` 9d9d9d.
+
+### 2.3 Debug-Bridge (`Core/DebugBridge.lua`)
+
+- Bei `PLAYER_LOGIN`, wenn `C_AddOns.IsAddOnLoaded("ForeverFieldbookDebug")` und
+  `EventRegistry` existieren: `EventRegistry:TriggerEvent("ForeverFieldbook.DebugAttach", ns)`.
+- Ohne das Debug-Addon passiert nichts; es entstehen keine neuen Globals.
+- **Reihenfolge beachten:** Der Handler ist vor dem `PLAYER_LOGIN`-Handler von
+  `Core/Database.lua` registriert. Zum Zeitpunkt des Attach existieren `ns.db` und alle Scopes
+  (aus `ADDON_LOADED`), aber `ns.ResolveDataMode()` und `ns.FillAuthors()` für diesen Login
+  laufen **danach**. Wer den Datenmodus prüft, liest ihn erst nach dem Login-Frame.
+
+### 2.4 Debug-Meldungen (`ns.Debug`) nach Quelle
+
+| Aktion | Details | Quelle |
+| --- | --- | --- |
+| Sighting | `<Name> [<letzte 8 GUID-Zeichen>]`, ggf. `(already counted)` | `Bestiary.Record` |
+| Boss | `<Name> [<creatureID>]` | `ENCOUNTER_END` in Bestiary |
+| Party kill | `attacker=<guid\|secret> target=<guid\|secret>` (vor jeder Prüfung) | `Loot.OnPartyKill` |
+| Loot window | `<n> slots` | `Loot.Capture` |
+| Loot | `<Name> xN (creature\|object)` bzw. Geldbetrag | `Loot` |
+| Duplicate | `Item #<id>` | gleicher Leichnam/Gegenstand erneut |
+| Items | `<Name> xN` (nur bei Menge > 0) | `Items.Record` |
+| Merchant | `<n> items` | `Vendor.Capture` |
+| Quest offer / Quest choice / Quest turn-in / Ignored | Auswahl, Option, Quest-ID | `Quests` |
+| Recipes | `<n> recipes` | `Recipes.Capture` |
+| Trainer | `<n> recipes` (neu oder geändert) | `Recipes.CaptureTrainer` |
+| Professions | `<Rezept> xN` | `Crafting` |
+| Fishing | `<Ort> (<Fänge>)` | `Fishing` |
+| Spell cast | `<spellID> <kind\|-> <Ziel\|->` | `Gathering` (`UNIT_SPELLCAST_SENT`) |
+| Resources | `<Quelle> (<kind:sourceID>)` | `Gathering` |
+| Encounters | `<Name> (<Zähler>)` | `Encounters.Record` |
+| Instance / Boss defeated / Wipe / Instance reset / Instance not reset | Titel | `Instances` |
+| Crowd control aura / Loss of control / Damage meter | Ursache bzw. versteckte Sitzungen | `Abilities` |
+
+### 2.5 Immer sichtbare Meldungen (`ns.Announce`)
+
+New creature, Rare creature (+ Sound `RAID_WARNING`), First kill, New loot, New ability, New
+merchant, Dienst-Titel (z. B. „Flight master“ oder Trainer-Untertitel), New item, New items
+(`<n> items`), Quest reward, Quest (Wahl/Belohnung nicht lesbar), Goal reached, Note saved,
+Waypoint.
+
+---
+
+## 3. Laden und Login
+
+1. `ADDON_LOADED` (eigenes Addon): alle acht SavedVariables laden, fehlende Schlüssel per
+   `applyDefaults` ergänzen (vorhandene Werte werden nie ersetzt), `version = 5` setzen,
+   Sprache anwenden, Migrationen (Legacy-Bestiarium, Rezepte < v5, Rezept-Seed für neuen
+   Charakter-Rezeptspeicher), Scopes bauen, `ApplyDataMode("account")`, dann
+   `ResolveDataMode()` (klappt nur, wenn die Spieler-GUID schon lesbar ist).
+2. `PLAYER_LOGIN` in Registrierungsreihenfolge, u. a.: Debug-Bridge → Datenbank
+   (`ResolveDataMode`, `FillAuthors`, Pausen-Erinnerung) → Quest-Hook `GetQuestReward` →
+   `BookOrigins` (Item-Benutzung hooken) → Instanzen (`learnBossCreatures`) → Rezepte
+   (`AdoptRecordedItems`) → Tooltips, Minimap, Kartenpins, Fähigkeitenfenster, Besorgungen.
+3. Das erste `BAG_UPDATE_DELAYED` nach dem Login liest Taschen und Ausrüstung ein
+   (`Inventory`), ohne dass ein Fenster offen sein muss.
+
+Migrationen gibt es ausschließlich in `Core/Database.lua`.
+
+---
+
+## 4. Erwartetes Verhalten nach Bereich
+
+### 4.1 Sichtungen (`Services/Bestiary.lua`)
+
+**Auslöser:** `PLAYER_TARGET_CHANGED` (`target`), `UPDATE_MOUSEOVER_UNIT` (`mouseover`),
+`NAME_PLATE_UNIT_ADDED` (nur mit `options.trackNameplates`), Dienstfenster (`npc`),
+Questfenster einer Kreatur (`questnpc`).
+
+**Übersprungen, wenn:** `bestiary` aus; Einheit ist Spieler oder `UnitIsPlayer` geheim;
+Identität geheim; keine Kreatur-ID.
+
+**Wirkung je Scope:**
+
+- Angreifbar → Eintrag in `bestiary.mobs` (ein vorhandener NPC wird dorthin **befördert**),
+  sonst `bestiary.npcs`. Ein Mob wird nie zurückgestuft. Eine Kreatur-ID steht nur in einer
+  der beiden Tabellen.
+- Immer: `lastSeen`, `lastSeenBy`, `name` + `nameLocale` (Client-Sprache), `maps[mapID] = true`,
+  `levelMin/levelMax`, `classification`, `creatureType`.
+- Nur bei **neuer GUID in dieser Sitzung** (`countSighting`, max. 5000 GUIDs, dann geleert):
+  `sightings + 1` (beim ersten Mal auch `firstSeenBy`), bei seltenen Kreaturen Zeitstempel in
+  `seen` (max. 5, Komma-Liste), ungefährer Ort per `Locations.MarkCreature(id, false)`.
+- `DataChanged` gebündelt nach 1 s (`bestiary-changed`).
+
+**Chat:** „New creature“, wenn `sightings` vorher 0 war (also auch für einen Mob, der bisher
+nur aus Kill/Loot bekannt war). Debug „Sighting“ bei jeder Sichtung.
+
+**Seltene Kreaturen** (`classification` `rare` oder `rareelite`), nur bei gezählter Sichtung:
+neue Kreatur → Chronik-Eintrag `rare`; Meldung „Rare creature“ mit Sound, wenn
+`options.announceRares` an ist und dieselbe Kreatur in dieser Sitzung nicht innerhalb von
+600 s gemeldet wurde; bei bekannter Kreatur mit „last seen … ago“. Sichtungen < 300 s
+auseinander zählen bei der Intervallschätzung (`SightingGap`) als dieselbe Erscheinung.
+
+### 4.2 Kills (`Services/Loot.lua`, `Bestiary.RecordKill`)
+
+- **`PARTY_KILL`:** nur mit `bestiary`; nur wenn `attackerGUID == UnitGUID("player")` (beide
+  nicht geheim) und das Ziel eine lesbare `Creature-`GUID ist. Kills von Gruppenmitgliedern
+  zählen hier **nicht**.
+- **Lootfenster:** Jede Item- oder Geldquelle mit `Creature-`GUID zählt ebenfalls als Kill
+  dieses Leichnams. Wer eine Leiche lootet, die ein anderer getötet hat, bekommt den Kill.
+- Ein Leichnam zählt **einmal pro Sitzung**, gemeinsam für beide Wege (`seenCorpses`; mit
+  `seenDrops` zusammen max. 2000 Einträge, dann beide geleert).
+- Wirkung je Scope: Mob anlegen/befördern, Karte merken, falls noch keine bekannt; `kills`,
+  `moneyKills`, `valueKills` je + 1; `lastKill`, `lastKillBy`. „First kill“, wenn `kills`
+  vorher `nil` war. `DataChanged` sofort.
+
+### 4.3 Lootfenster (`Loot.Capture` bei `LOOT_OPENED`)
+
+Läuft, solange nicht pausiert. Je Slot mit Gegenstand und je Quelle (`GetLootSourceInfo`):
+
+- Geheime GUID → übersprungen. Schlüssel `guid:itemID` nur einmal pro Sitzung (beim Angeln
+  nur bis `LOOT_CLOSED`); Wiederholung → Debug „Duplicate“.
+- `Items.Record(itemID, name, quality, menge)` mit Menge **0**, wenn der Slot gesperrt ist
+  (z. B. Würfeln) oder ein Instanzlauf aktiv ist (dort zählt erst, was in den Taschen landet,
+  siehe 4.13).
+- **Kreatur-Quelle:** Kill (4.2), `Bestiary.AddDrop` (+1 pro Leichnam, nicht pro Stapel –
+  zählt auch für gesperrte Slots und in Instanzen, weil die Dropchance gemeint ist),
+  präziser Ort. Händlerwert per `Bestiary.AddItemValue`: `Verkaufspreis × Menge` auf
+  `lootValue`, **mit derselben Menge wie der Fund** – also nichts bei gesperrten Slots und
+  in Instanzen (dort beim Eintreffen in den Taschen, siehe 4.13). Preis unbekannt →
+  einmaliger Neuversuch nach 1 s. „New loot“, wenn der Gegenstand für diesen Mob neu ist.
+  Auch Kürschnerei-Loot hat die Leiche als Quelle und zählt so als Beute des Mobs.
+- **Objekt-Quelle** (`GameObject-`): Quellname aus dem zuletzt gehoverten Objekt-Tooltip
+  (≤ 15 s alt) als `items[id].o`, außer beim Angeln; präziser Ort am Gegenstand.
+- Quest-Markierungen des Slots (4.9).
+- **Geld-Slot:** Kills der Quell-Leichname zählen; Geld wird erst gebucht, wenn
+  `PLAYER_MONEY` den Zuwachs zeigt (nur der eigene Anteil in Gruppen), aufgeteilt nach den
+  Anteilen der Leichname → `mob.money`; zusätzlich `Instances.AddMoney`. Kommt das Geld nicht
+  binnen 2 s nach `LOOT_CLOSED`, wird es verworfen (spätere Geldänderungen stammen von etwas
+  anderem).
+- Angeln (`IsFishingLoot`) → `Fishing.RecordCatch` mit den neuen Gegenständen. Sonst, wenn ein
+  Sammelzauber ≤ 15 s zuvor gewirkt wurde → `Gathering.RecordGather`.
+
+### 4.4 Gegenstände (`Services/Items.lua`, `Inventory.lua`, `Mail.lua`, `Vendor.lua`)
+
+`Items.Record(itemID, name, quality, quantity, silent)` je Scope: neuer Eintrag
+`{ f = 0, s = jetzt, sb = wer }`; `f += quantity`; bei `quantity > 0` auch `l`, `lb`; Name und
+Qualität aktualisieren. „New item“ für den Charakter-Scope, außer `silent`. Umbenennung →
+Quest-Scan nach 1 s. Neuer oder umbenannter Gegenstand der Klasse *Rezept* →
+`Recipes.AdoptForItem`.
+
+| Quelle | Menge (`f`) | Besonderheiten |
+| --- | --- | --- |
+| Lootfenster außerhalb von Instanzen | Stapelgröße | gesperrte Slots 0 |
+| Lootfenster in Instanzen | 0 | Menge kommt aus dem Taschenvergleich |
+| Taschenvergleich im Instanzlauf | Zuwachs | nur mit `instances` |
+| Questbelohnung | Belohnungsmenge | siehe 4.8 |
+| Händlerangebot | 0 | |
+| Post (inkl. AH-Käufe) | 0 | Nachnahme erst nach Bezahlung (`MAIL_SUCCESS`); Währungen nie |
+| Taschen, Ausrüstung, Bank, Gildenbank | 0 | nur Gegenstände, die noch nicht in **allen** Scopes stehen |
+
+- **Inventar:** `BAG_UPDATE_DELAYED` (Taschen Keyring…ReagentBag, Ausrüstung, Bank wenn offen),
+  `PLAYER_EQUIPMENT_CHANGED`, `BANKFRAME_OPENED`, `GUILDBANKBAGSLOTS_CHANGED` (0,2 s, nur der
+  angesehene Tab, 98 Slots). Unbekannte Itemdaten → warten auf `GET_ITEM_INFO_RECEIVED`.
+  Meldung gebündelt nach 0,5 s: mehr als 3 neue → „New items: <n> items“, sonst einzeln.
+- **Post:** `MAIL_INBOX_UPDATE`; Nachnahme-Mails (Preis > 0) werden übersprungen; fehlende
+  Namen → Anfrage und Neuversuch 0,2 s nach `GET_ITEM_INFO_RECEIVED`. Das Auktionshaus selbst
+  wird **nie** gelesen.
+- **Händler:** `MERCHANT_SHOW` startet; Neuversuche bei `MERCHANT_UPDATE` /
+  `GET_ITEM_INFO_RECEIVED` (0,2 s), bis alle Angebote gelesen sind; danach keine Änderung mehr
+  in diesem Besuch. Bestand `"itemID:verfügbar:preis,…"` (−1 = unbegrenzt). Händlertyp =
+  Gegenstandsklasse mit ≥ 50 % der Angebote, sonst keiner. `SetVendor` ersetzt den Bestand nur,
+  wenn die Lesung vollständig ist **oder** mehr Einträge hat als die gespeicherte; „New
+  merchant“ beim ersten Bestand; präziser Ort.
+
+### 4.5 NPC-Dienste (`Services/NpcServices.lua`)
+
+| Ereignis | Dienst |
+| --- | --- |
+| `TAXIMAP_OPENED` | flight |
+| `CONFIRM_BINDER` | innkeeper (nur beim Binden des Ruhesteins) |
+| `TRAINER_SHOW` | trainer (+ Untertitel in `entry.trainer`, z. B. „Hunter Trainer“) |
+| `BANKFRAME_OPENED` | bank |
+| `PET_STABLE_SHOW` | stable |
+| `AUCTION_HOUSE_SHOW` | auctioneer |
+| `MERCHANT_SHOW` mit `CanMerchantRepair()` | repair |
+
+Nur mit `bestiary` und einer Kreatur hinter dem Fenster. Ablauf: Sichtung `npc`, Dienst an
+`services` (Komma-Liste) anhängen, Meldung beim ersten Mal je Charakter, präziser Ort,
+`DataChanged`.
+
+### 4.6 Fähigkeiten (`Services/Abilities.lua`, `SpellEffects.lua`)
+
+Fähigkeiten werden **nur an vorhandenen Mobs** gespeichert (`mobs[id].abilities[spellID]`
+mit `cast/damage/heal/debuff/buff = true`, `dispel`, `control`). Ignoriert werden die
+Allerweltszauber 6603, 88163, 75, 1604 und Zauber ohne lesbare Info. „New ability“ beim
+ersten Zauber je Mob und Charakter.
+
+| Quelle | Bedingung | Ergebnis |
+| --- | --- | --- |
+| Zauber des Ziels (`UNIT_SPELLCAST_START/CHANNEL_START/SUCCEEDED`, nur `target`) | Ziel angreifbar, im Kampf, `Creature-` | `casts.cast/channel/instant + 1`; „instant“ nur bei Erfolg ohne vorherigen Start; lesbare ID zusätzlich als `cast` |
+| `UNIT_AURA` (hinzugefügte Auren) | `bestiary` an | Debuffs auf Spielern bzw. Buffs auf Kreaturen, Zauberer ist Kreatur |
+| Zielwechsel / Ende der Einschränkung (`ADDON_RESTRICTION_STATE_CHANGED`) | – | Gruppen-Debuffs und Ziel-Buffs neu lesen |
+| Schadensmesser (`DAMAGE_METER_COMBAT_SESSION_UPDATED`) | gelesen 1 s nach Kampfende | **jeder Gegner wird per `Bestiary.Learn` als Mob angelegt**; Schaden an der Gruppe → `damage` (nur bei eindeutigem Angreifernamen); Heilung der Gegner → `heal`. Versteckte Sitzungen bleiben offen und werden nach Ende einer Einschränkung erneut versucht; `DAMAGE_METER_RESET` verwirft sie |
+| `LOSS_OF_CONTROL_ADDED` (player) | Zauber lesbar | Debuff (bzw. `cast` bei Lockout) mit Kontrolltyp am Verursacher |
+| dito, geheim | genau **ein** kämpfender angreifbarer Namensplakettengegner | `mob.controls = true` („Uses crowd control“) |
+| Geheime Debuff-Aura am Spieler | `Compat.IsCrowdControlAura` wahr | `controls` am Zauberer oder am einzigen Kämpfer |
+| `CHAT_MSG_MONSTER_EMOTE` mit Flucht-Text der **Client-Sprache** | GUID oder kämpfende Einheit gleichen Namens | `mob.flees = true` |
+| `PLAYER_DEAD` + 1,5 s | Todesrückblick | `damage` der Kreatur-Angreifer |
+
+Erwartet: Ohne aktivierten Schadensmesser fehlen Schaden/Heilung; kurze Effekte ohne Schaden
+erscheinen nur in der Zauberzählung.
+
+### 4.7 Orte (`Services/Locations.lua`)
+
+- Format `spots = "mapID:x:y,…"`, Koordinaten in Zehntelprozent (0–1000).
+- Radius 30 (= 3 % der Karte): Ein **ungefährer** Ort in der Nähe eines bekannten wird
+  verworfen; ein **präziser** ersetzt alle Orte in der Nähe.
+- Max. 30 Orte **pro Karte**. Voll: präziser Ort ersetzt den ältesten dieser Karte,
+  ungefährer wird verworfen. Andere Karten bleiben unberührt.
+- `Locations.Here()` ist `nil`, wo der Client keine Position liefert (Dungeons) → kein Ort.
+- Präzise: Loot (Kreatur/Objekt), Händler, Dienste, Questgeber, Angel- und Sammelorte,
+  Instanzeingang, Buchfundort. Ungefähr: gezählte Sichtungen, Begegnungen in der Nähe.
+
+### 4.8 Quests (`Services/Quests.lua`)
+
+Schlüssel: `n` Titel, `l` Stufe, `m` Karte, `s` erstmals gesehen, `t` angenommen, `d`
+abgegeben, `turnins`, `items` Belohnungen, `o` Ziele `{ text, count, item }`, `g/gn`
+Startkreatur/-objekt, `i` Startgegenstand, `e/en` Abgabe, `spots`, `p` übergebene Gegenstände.
+
+| Ereignis | Wirkung (nur mit `quests`) |
+| --- | --- |
+| `QUEST_DETAIL` | `n`, `m`; `i` bei Startgegenstand, sonst `g` (Kreatur: Sichtung + präziser Ort) oder `gn` + Ort am Quest |
+| `QUEST_ACCEPTED` | `t = jetzt` |
+| `QUEST_PROGRESS`, `QUEST_COMPLETE` | `e` / `en` |
+| `QUEST_COMPLETE` | Angebot merken: Auswahl, feste Belohnungen, Taschenstände der Auswahl |
+| Hook `GetQuestReward(i)` | gewählte Option |
+| `QUEST_TURNED_IN` | nur wenn ein Angebot dieser Quest existiert und ≤ 600 s alt ist; sonst Debug „Ignored“ |
+| `QUEST_LOG_UPDATE` → 1 s | `ScanLog`: Titel, Stufe, Ziele aller Log-Quests (ohne Starter) |
+
+Abschluss 0,2 s nach der Abgabe, sobald die Wahl bekannt ist (oder ≤ 1 Option); sonst aus dem
+Taschenzuwachs bei `BAG_UPDATE_DELAYED`; spätestens nach 5 s erzwungen. Dann je Scope
+`turnins + 1`, `d`, Belohnungen in `items`; jede Belohnung `Items.Record` mit Menge und
+„Quest reward: <Name> xN“. Fehlermeldungen: „Choice not recorded“, „Choice not readable“,
+„Reward not readable“. Währungen und Ruf werden nie aufgezeichnet.
+
+Status (abgeleitet, nicht gespeichert): `active` (im Log), `done` (`turnins > 0` oder vom
+Client als abgeschlossen markiert), sonst `open`.
+
+### 4.9 Quest-Gegenstände (`Services/QuestItems.lua`)
+
+- `u = "questID:anzahl,…"`: aus dem Abgabefenster (`QUEST_PROGRESS`, exakte IDs) und aus
+  Log-Zielen per **Namensgleichheit** mit erfassten Gegenständen. Gate `items`.
+- `b = questID`: Lootslot nennt eine Quest, die nicht aktiv ist (Gegenstand startet sie).
+- `w = 1`: Lootslot als Questgegenstand markiert ohne Startquest, keine Klasse *Questitem*.
+- `p` am Quest: Taschenstände bei `QUEST_DETAIL`, Differenz 1 s nach `QUEST_ACCEPTED`. Gate
+  `quests`.
+- Art für Icons: `item` (Klasse Questitem) > `starts` (`b`) > `needed` (`u` oder `w`).
+
+### 4.10 Rezepte (`Services/Recipes.lua`)
+
+- `TRADE_SKILL_SHOW` → `Capture` (nur Pause-Gate; verknüpfte und Gilden-Berufe werden
+  übersprungen; max. 2000 Rezepte je Fenster).
+  - Jedes Rezept kommt **einmal** in den Account-Katalog `sharedDB.recipeCatalog[id] =
+    { n, p, o, r }` (`false` ohne Ergebnis).
+  - Ein Scope speichert ein Rezept nur, wenn es gelernt ist, schon im Scope steht oder sein
+    Rezeptgegenstand in den Gegenständen dieses Scopes steht.
+  - Gelernt → `characterDB.meta.recipesKnown[id] = true`.
+  - Debug „Recipes: <n> recipes“, wenn etwas gespeichert oder übernommen wurde.
+- `NEW_RECIPE_LEARNED`: `recipesKnown`, `recipesLearned[id] = jetzt`, Eintrag in allen Scopes;
+  `t = true`, wenn gerade ein Lehrerfenster offen ist.
+- `TRAINER_SHOW` / `TRAINER_UPDATE` (nur bei offenem Lehrer) → 0,2 s entprellt →
+  `CaptureTrainer` (nur Pause-Gate, nur `IsTradeskillTrainer()`; max. 2000 Einträge).
+  - Rezept-ID = `id` aus `C_TooltipInfo.GetTrainerService(index)`; Überschriften und
+    Einträge ohne Tooltip-ID werden übersprungen, ebenso solche, deren Schema kein Ergebnis
+    liefert oder deren Ergebnis nicht zum Gegenstand aus `GetTrainerServiceItemLink` passt.
+  - Jedes Rezept (auch „unavailable“) kommt in den Katalog (ersetzt `false`) und in
+    **alle** Scopes mit `t = true`; `p` notfalls aus `GetTrainerServiceSkillLine`.
+  - Typ „used“ → `recipesKnown[id] = true` (ohne `recipesLearned`). Andere Typen ändern
+    den Lernzustand nicht.
+  - Debug „Trainer: <n> recipes“ und `DataChanged` nur, wenn ein Rezept neu im Katalog oder
+    einem Scope ist, `t` neu bekam oder bekannt wurde.
+  - Gelesen wird nur die gefilterte Liste des Lehrers; der Filter wird nicht verändert.
+- Offene Quests, deren Ziel ein Katalogrezept oder dessen Ergebnis nennt, übernehmen das
+  Rezept (`AdoptForQuests`).
+- **Rezeptgegenstand ohne Katalogeintrag:** Eintrag unter der **negativen** Item-ID mit
+  `n` (aus „Art: Name“), `p` (Beruf des Gegenstands), `i` (Gegenstand); Ergebnis und Reagenzien
+  aus dem Tooltip, unbekannte Reagenziennamen in `u`. „Already known“ im Tooltip →
+  `recipesKnown[-itemID] = true`. Listet später ein Fenster das Rezept, ersetzt der echte
+  Eintrag den negativen.
+- `PLAYER_LOGIN`: bereits erfasste Rezeptgegenstände übernehmen. `GET_ITEM_INFO_RECEIVED`
+  → 0,3 s: unvollständige Item-Einträge ergänzen und **immer** `DataChanged` (siehe 8).
+- **Verlernen:** `recipesKnown[id]` ist `true` (gelernt) oder `false` (verlernt; der
+  Eintrag und das Rezept bleiben gespeichert, gelten aber überall als nicht gelernt). Auf
+  `false` gesetzt wird ein Rezept, wenn
+  - das Berufsfenster ein bisher bekanntes Rezept als nicht gelernt listet,
+  - ein Beruf, der in dieser Sitzung schon gelesen wurde, bei `SKILL_LINES_CHANGED` fehlt
+    (abgelegt): alle bekannten Rezepte des Charakter-Scopes mit diesem `p`. Liefert
+    `Compat.ProfessionNames()` einen unlesbaren Namen, passiert nichts; ein Beruf, der nur
+    fehlend gesehen wurde (z. B. während des Logins), zählt nie als abgelegt,
+  - der Tooltip eines Rezeptgegenstands kein „Already known“ mehr zeigt, nachdem er es
+    zeigte (negative IDs).
+  Wieder `true` durch `NEW_RECIPE_LEARNED` oder ein Fenster, das es als gelernt listet.
+
+### 4.11 Berufe / Herstellung (`Services/Crafting.lua`)
+
+- `UNIT_SPELLCAST_SUCCEEDED` (player), Zauber-ID in `recipesKnown`, Gate `crafting`:
+  `c + 1`, `by[<Charakter>] + 1`, `sk` (Skill), `d` (Schwierigkeit).
+- `TRADE_SKILL_ITEM_CRAFTED_RESULT` (keine Verzauberung): `q += Menge`, `o = itemID`.
+  Kein Ergebnis binnen 2 s → `quantityMin` des Schemas wird gutgeschrieben.
+- `SKILL_LINES_CHANGED` ≤ 5 s nach der Herstellung mit höherem Skill: `ups + 1`, `upAt`.
+- `DataChanged` gebündelt 0,5 s. Voraussetzung: Das Rezept ist als bekannt erfasst (Beruf
+  einmal geöffnet oder seit der Installation gelernt).
+
+### 4.12 Angeln und Sammeln (`Services/Fishing.lua`, `Gathering.lua`)
+
+- **Angeln:** nur Lootfenster mit `IsFishingLoot` und mindestens einem neuen Gegenstand. Ort
+  `"mapID:Subzone"` (mapID 0, wenn unbekannt); `catches + 1` je Fenster, `loot` je Gegenstand
+  + 1, `skillMin/Max`, präziser Ort, `firstSeen/lastSeen(+By)`. Würfe ohne Fang zählen nicht;
+  Schwärme werden nicht von offenem Wasser unterschieden.
+- **Sammeln:** `UNIT_SPELLCAST_SENT` (player) mit Kräuterkunde/Bergbau/Kürschnerei (Vergleich
+  per Zaubername mit 2366/2575/8613) merkt `{ kind, Ziel, castGUID }`; Fehlschlag oder
+  Unterbrechung derselben castGUID verwirft es. Ein Lootfenster ≤ 15 s danach (kein Angeln)
+  bucht **einen** Sammelvorgang: Ort `gathers + 1`, Quelle `"kind:sourceID"` mit `count + 1`,
+  `loot` je Gegenstand + 1, Skill, präziser Ort (max. 30 je Karte und Quelle). Jedes Anschlagen
+  einer Ader zählt.
+
+### 4.13 Instanzen (`Services/Instances.lua`)
+
+- **Lauf beginnt** bei `PLAYER_ENTERING_WORLD` / `ZONE_CHANGED_NEW_AREA` in Dungeon, Schlachtzug
+  oder Szenario (Schlachtfelder/Arenen nie), Gate `instances`: `visits + 1`, neuer Eintrag in
+  `runs` (max. 30), Stufe, Karte, Eingang. `meta.instanceRun = { id, entered }` überlebt Reloads.
+- Eingang = Position bei `PLAYER_LEAVING_WORLD` außerhalb von Instanzen und nicht im
+  Dungeonfinder.
+- `ZONE_CHANGED_NEW_AREA` während eines aktiven Laufs wird ignoriert; geheime Instanzdaten
+  ebenso. Nur ein Ladebildschirm in eine andere Umgebung beendet den Lauf (`time`, `finish`).
+- **Wiedereintritt** ≤ 900 s ohne Reset setzt den Lauf fort. Reset per `ResetInstances` oder
+  Systemmeldung „… has been reset“ → nächster Besuch ist ein neuer Lauf; „reset failed“ nimmt
+  das zurück.
+- **Beute** = Zuwachs in Taschen + Ausrüstung bei `BAG_UPDATE_DELAYED`, nicht während Händler,
+  Handel, Post oder Bank offen sind bzw. 3 s nach Schließen oder nach einer Questabgabe. Nach
+  Login/Reload nimmt der erste Scan nur den Bestand auf.
+- **Boss-Zuordnung:** Gegenstand aus der Bossleiche oder gewürfelt ≤ 300 s nach dem Kill, sonst
+  Ankunft ≤ 60 s nach einem Kill ohne Lootfenster. Lootfenster-Gegenstände gelten als `seen`
+  (Instanz und ggf. Boss, je einmal).
+- **Bosskämpfe** (`ENCOUNTER_START/END`): `kills`/`wipes`, `best` (schnellster Kill),
+  `firstKill/lastKill`, `creatures`; `run.kills + 1`. Nennt das Ende keine Kreatur, ist die
+  erste Kreatur, die ≤ 5 s danach stirbt, der Boss. Login ergänzt fehlende Boss-Kreaturen.
+- `PLAYER_DEAD` → `deaths + 1` (Instanz und Lauf); Geld aus Lootfenstern → `money`.
+- **Händlerwert:** Ein Lootfenster merkt sich je Gegenstand den Leichnam (auch bei gesperrten
+  Slots). Kommt der Gegenstand ≤ 300 s später in den Taschen an, bucht
+  `Bestiary.AddItemValue` dessen Wert mit der angekommenen Menge auf diesen Mob. Mehrere
+  Leichname mit demselben Gegenstand: der zuletzt gesehene gilt.
+
+### 4.14 Begegnungen (`Services/Encounters.lua`)
+
+Schlüssel: Spieler-GUID; `counts[<zähler>]`, `lastKind`, `firstSeen/lastSeen`, Name, Klasse,
+Volk, Stufe, Gilde; `buffsIn/buffsOut` (LootCodec der Zauber). Texte von Flüstern/Emotes werden
+nie gespeichert. Jede Aufnahme → `DataChanged` sofort.
+
+| Zähler | Auslöser und Bedingungen |
+| --- | --- |
+| `group` | Kader-Scan 1 s nach `GROUP_ROSTER_UPDATE`, `PLAYER_ENTERING_WORLD`, `UNIT_NAME_UPDATE`; nicht in PvP-Instanzen; jedes Mitglied einmal bis zum Verlassen der Gruppe (`meta.group`, überlebt Reload); nur wenn `meta.groupChosen` (Einladung angenommen oder selbst eingeladen) und nicht von einem Layer-Addon ausgelöst (`debugstack` enthält `AddOns/<…>Layer`). Ist `encounters` aus oder pausiert, wird **niemand** in `meta.group` vermerkt; das nächste `DataChanged` mit wieder aktiver Aufnahme startet den Scan, dann zählen die Mitglieder. Mitglieder ungewählter Gruppen und Layer-Gäste werden vermerkt, ohne zu zählen |
+| `trade` | `TRADE_SHOW` |
+| `whisperIn` / `whisperOut` | `CHAT_MSG_WHISPER` / `_INFORM` |
+| `duel` | `DUEL_REQUESTED` (Name → Einheit oder bekannter Spieler, sonst wartend bis Ziel/Mouseover) oder Hook `StartDuel` |
+| `emote` | eigenes Emote → Ziel-Spieler; fremdes Emote, wenn dessen Ziel man selbst ist oder (ohne lesbares Ziel) der Text einen anspricht (`ns.Patterns.address`) |
+| `buffIn` / `buffOut` | hinzugefügte hilfreiche Aura ≥ 60 s; derselbe Zauber zwischen denselben Spielern höchstens alle 600 s (Sitzung) |
+
+Ungefährer Ort bei trade, duel, emote, buff.
+
+### 4.15 Bibliothek (`Services/Books.lua`, `BookOrigins.lua`, `BookMarks.lua`)
+
+- `ITEM_TEXT_BEGIN` startet eine Sitzung, `ITEM_TEXT_READY` liest die Seite,
+  `ITEM_TEXT_CLOSED` speichert. Post (sichtbares `MailFrame`, Text mit Verfasser oder
+  SpokenReadables meldet Post) wird ignoriert.
+- Schlüssel `"<normalisierter Titel>|<djb2 der ersten Seite>"`; max. 255 Seiten.
+- Mit `captureAllPages`: automatisch weiterblättern (0,1 s Takt, 3 s Timeout, ein
+  Neuversuch); am Ende bei Lücken einmal zurück auf Seite 1. Pausiert, solange das
+  DialogueUI-Buchfenster sichtbar ist. Vollständige Schriften (in **allen** Scopes) werden nicht
+  erneut durchgeblättert.
+- Speichern je Scope: `reads + 1`, `firstRead(+By)` beim Anlegen, `lastRead(+By)`, Seiten,
+  `finished` bei erreichtem Ende, `partial` = nicht (fertig und lückenlos), `maps`.
+- Herkunft: Gegenstand, der ≤ 3 s vorher benutzt wurde und dessen Name zum Titel passt (`itemID`,
+  `startsQuest`), sonst präziser Fundort und Instanzname.
+- Markierungen (`marks[page]`) behalten Bytebereich und Text; Farben red/green/blue/violet.
+
+### 4.16 Chronik (`Services/Chronicle.lua`)
+
+- Gespeicherte Ereignisse `{ t, k, n, id, s, by }` (max. 2000 je Scope, älteste fallen raus),
+  nur Pause-Gate:
+
+| Art | Auslöser |
+| --- | --- |
+| `level` | `PLAYER_LEVEL_UP` |
+| `death` | `PLAYER_DEAD` + 1,6 s, `id` = Killer aus dem Todesrückblick |
+| `discovery` | `UI_INFO_MESSAGE` passend zu `ERR_ZONE_EXPLORED(_XP)` |
+| `flight` | `UI_INFO_MESSAGE == ERR_NEWTAXIPATH` + 0,5 s, Name des Flugpunkts oder Subzone/Karte |
+| `bind` | `HEARTHSTONE_BOUND` |
+| `rare` | erste gezählte Sichtung einer seltenen Kreatur |
+
+- Alle anderen Einträge (neue Kreatur, Gegenstand, Rezept, Schrift, Angel-/Sammelort,
+  Begegnung, erste Instanz, erster Bosskill, Quest angenommen/erledigt, Notiz) werden aus den
+  Datumsfeldern der übrigen Datensätze **abgeleitet** und nicht gespeichert.
+
+### 4.17 Sammlung (`Services/Collection.lua`)
+
+- Reittiere und Haustiere werden bei Bedarf aus den Journalen gelesen; Besitz wird nie
+  gespeichert.
+- `NEW_MOUNT_ADDED` / `NEW_PET_ADDED` → `bundle.acquired["mount:<id>" | "pet:<speciesID>"] =
+  jetzt` (Pause-Gate), Journale neu laden.
+- Verfolgte Gegenstände: `bundle.tracked` im aktiven Modus.
+
+### 4.18 Notizen, Ziele, Besorgungen
+
+- **Notizen:** `charDB.notes[id] = { title, body, tags, link, spot, created, updated }`;
+  `nextNoteID` wird beim Moduswechsel repariert. Speichern ohne Änderung lässt `updated`
+  unverändert. Links `"<moduleID>:<ziel>"` (Text-IDs bei collection, books, fishing,
+  gathering, encounters). `/ff note <text>` legt sofort an („Note saved“), `/ff note` öffnet
+  den Editor.
+- **Ziele:** `charDB.goals["<moduleID>:<ziel>"] = { added, reached }` für bestiary,
+  compendium, recipes, quests, fishing, gathering. Prüfung 1 s nach `DataChanged`,
+  `BAG_UPDATE_DELAYED`, `QUEST_TURNED_IN`, `NEW_RECIPE_LEARNED` (nur wenn Ziele existieren).
+  Erreicht: Gegenstand in Taschen/Bank; Kreatur getötet nach `added` und kein Zielgegenstand
+  mehr offen, den sie droppt; Rezept gelernt; Quest `done`. Orte bleiben Lesezeichen. Meldung
+  „Goal reached“, `reached = Zeit`.
+- **Besorgungen:** `meta.errands` mit `{ i, n, r, q, g, h, w }`, `{ l }` (Rezept lernen) oder
+  `{ t, n }` (unbekannter Gegenstand per Name). Gleiches Ding im selben Quest bzw. ohne
+  Quest/Gruppe wird addiert. `QUEST_ACCEPTED` + 1,5 s fügt mit `autoQuestErrands` die
+  Bedürfnisse hinzu (nur aktive Quest, noch nicht vorhanden, Bedarf > 0); `QUEST_REMOVED`
+  entfernt sie immer. Bestand wird einmal für alle verteilt, **verfolgte zuerst, dann
+  sichtbare, versteckte zuletzt**. Fenster aktualisiert sich 0,3 s nach Taschenänderung,
+  0,5 s nach Zonenwechsel und bei `QUEST_WATCH_LIST_CHANGED`.
+
+### 4.19 Daten: Export, Import, Reset (`Services/Backup.lua`, `DataSets.lua`)
+
+- Datensätze: notes, bestiary, books, compendium, quests, recipes, fishing, gathering,
+  crafting, encounters, instances, chronicle, goals, collection. Notizen und Ziele gelten nur
+  für den gewählten Modus.
+- Export `FFB1:` + `Z:` (deflate per `C_EncodingUtil`) oder `B:` + Base64; Inhalt
+  `{ v, addon, at, mode, sets }`, ohne Codeausführung geparst (`Shared/Codec.lua`).
+- Import **merge**: fehlende IDs neu, neueres Datum gewinnt, Einträge ohne Datum ersetzen nie;
+  Notizen neue IDs, Duplikate (gleiche Erstellzeit + Titel) übersprungen; Chronik nach Inhalt
+  dedupliziert und sortiert. **replace**: Sätze vorher leeren, danach `DataCleared`.
+- Reset/„Reset all“ leeren die Sätze im gewählten Modus (optional beide); Optionen, Fenster,
+  Filter, Datenmodus und Besorgungen bleiben. „Delete older…“ löscht nach letzter Aktivität,
+  Einträge ohne Datum bleiben.
+
+---
+
+## 5. Oberfläche und Befehle
+
+- `/ff` und `/fieldbook`, ohne Groß-/Kleinschreibung: ohne Argument Fenster umschalten;
+  `settings`, `target`, `errands`, `debug`, `timing`, `pause`, `note [text]`; jede Modul-ID
+  öffnet ihren Tab (Aliasse `items`→`compendium`, `resources`→`gathering`,
+  `professions`→`crafting`). Unbekannt → Usage-Text.
+- Einzige Globals außer SavedVariables: `SLASH_FOREVERFIELDBOOK1/2`,
+  `SlashCmdList.FOREVERFIELDBOOK`, `ForeverFieldbook_OnAddonCompartmentClick`.
+- Fenster 980×600 bis 1400×900, Position/Größe gespeichert; Verlauf „Zurück“ max. 50 Schritte,
+  neu beim Öffnen.
+- Fähigkeitenfenster: zeigt das Ziel, wenn es ein bekannter **Mob** des aktiven Modus ist
+  (NPCs nie) und `showTargetInfo` an ist; bei `targetInfo.shown` (Standard `true`) bleibt es
+  auch ohne Ziel offen und zeigt das Ziel dann unabhängig von `showTargetInfo`. Max. 6 Zeilen;
+  Rechtsklick schließt das offen gehaltene Fenster (`shown = false`).
+- Besorgungsfenster: Standard sichtbar; im Kampf ausgeblendet (`hideInCombat`) bzw.
+  durchklickbar (`clickThroughInCombat`).
+- Unit-Tooltip: Abschnitt „Fieldbook“ nur bei `showKillTooltip`, nur im `GameTooltip`,
+  höchstens einmal pro Neuaufbau. Item-Tooltip: max. 8 Rezepte.
+- Kartenpins nur auf der Zonenkarte; Karte im Kampf nicht zu öffnen. Wegpunkte über TomTom,
+  wenn `useTomTom` an und TomTom geladen ist, sonst Client-Pin (sofern die Karte ihn erlaubt).
+- Shift-Klick auf Listenzeilen mit Gegenstand/Zauber/Quest oder großes Icon → Link in den Chat
+  (öffnet die Eingabe); bei fokussierter Notiz in die Notiz. Noch nicht geladene Daten werden
+  angefordert, der zweite Klick verlinkt.
+- Sprache wird nur bei `ADDON_LOADED` gelesen; Änderung erfordert `/reload`. Erkannte
+  Client-Texte (Flucht-Emote, Anrede, Zaubereffekte) nur in der Client-Sprache.
+
+---
+
+## 6. Zeiten (Verzögerungen und Debounces)
+
+| Wert | Zweck | Datei |
+| --- | --- | --- |
+| 0,2 s | Chat-Bündelung `announce` | `Core/Announce.lua` |
+| 1 s | `bestiary-changed` → `DataChanged` | `Services/Bestiary.lua` |
+| 1 s | offenes Fieldbook neu aufbauen | `UI/Book.lua` |
+| 1 s | Ziele prüfen | `Services/Goals.lua` |
+| 1 s | Quest-Log-Scan `quest-items` | `Services/QuestItems.lua` |
+| 1 s | übergebene Questgegenstände nach Annahme | `Services/QuestItems.lua` |
+| 0,2 s / 5 s | Questabschluss / erzwungen | `Services/Quests.lua` |
+| 600 s | max. Alter eines Questangebots | `Services/Quests.lua` |
+| 1,5 s | Besorgungen nach Quest-Annahme | `Services/Errands.lua` |
+| 1 s | Verkaufspreis-Neuversuch | `Services/Loot.lua` |
+| 2 s | Geld nach `LOOT_CLOSED` noch zuordnen | `Services/Loot.lua` |
+| 15 s | Objektname aus Tooltip / Sammelzauber gültig | `Loot.lua`, `Gathering.lua` |
+| 0,2 s | Händler-Neuversuch, Post-Neuversuch, Gildenbank-Scan | `Vendor.lua`, `Mail.lua`, `Inventory.lua` |
+| 0,5 s | Inventar-Meldung | `Services/Inventory.lua` |
+| 2 s / 5 s | Herstellung ohne Ergebnis / Skill-Up-Fenster | `Services/Crafting.lua` |
+| 0,5 s | Herstellung → `DataChanged` | `Services/Crafting.lua` |
+| 0,3 s | Rezept-Itemdaten → `DataChanged` | `Services/Recipes.lua` |
+| 0,2 s | Lehrerliste lesen | `Services/Recipes.lua` |
+| 1 s | Schadensmesser lesen (außerhalb des Kampfes) | `Services/Abilities.lua` |
+| 1,5 s / 1,6 s | Todesrückblick Fähigkeiten / Chronik | `Abilities.lua`, `Chronicle.lua` |
+| 0,5 s | neuer Flugpunkt | `Services/Chronicle.lua` |
+| 1 s | Gruppen-Scan | `Services/Encounters.lua` |
+| 600 s | Buff-Sperre je Richtung/Spieler/Zauber | `Services/Encounters.lua` |
+| 900 s | Wiedereintritt in Instanzlauf | `Services/Instances.lua` |
+| 300 s / 60 s / 5 s / 3 s | Boss-Würfeln / Boss-Persönliche Beute / Boss-Tod / Ruhezeit nach Fenstern | `Services/Instances.lua` |
+| 60 s | Instanz-Sperren höchstens so oft anfragen | `Services/Instances.lua` |
+| 3 s | Gegenstand benutzt → Text geöffnet | `Services/BookOrigins.lua` |
+| 0,1 s / 3 s | Umblättern Takt / Timeout | `Services/Books.lua` |
+| 600 s / 300 s | Seltene Kreatur erneut melden / gleiche Erscheinung | `Services/Bestiary.lua` |
+
+## 7. Grenzen
+
+| Grenze | Wert |
+| --- | --- |
+| Gezählte Sichtungs-GUIDs pro Sitzung | 5000, dann geleert |
+| Gemerkte Leichname + Leichnam/Gegenstand-Paare pro Sitzung | 2000, dann beide geleert |
+| Sichtungszeiten seltener Kreaturen | 5 |
+| Orte pro Karte und Datensatz | 30, Zusammenfassungsradius 3 % |
+| Instanzläufe pro Instanz | 30 |
+| Chronik-Ereignisse pro Scope | 2000 |
+| Rezepte pro Berufsfenster / Lehrerliste | 2000 |
+| Buchseiten | 255 |
+| Zurück-Verlauf | 50 |
+| Rezepte im Item-Tooltip | 8 |
+| Zeilen im Fähigkeitenfenster | 6 |
+| Übersicht | Quests 6, Kreaturen 12, Händler 6, Ressourcen 9, Angelorte 6, Seltene 6, Dienste unbegrenzt |
+| Rekursionstiefe Besorgungsbaum | 6 |
+
+---
+
+## 8. Erwartet – kein Fehler
+
+- Kills ohne `PARTY_KILL` (fremde Kills) zählen erst, wenn man die Leiche lootet.
+- Eine Leiche zählt nach einem Reload erneut, wenn sie wieder gelootet wird (Sitzungsgedächtnis).
+- In Instanzen steigt `f` eines Gegenstands erst, wenn er in Taschen oder Ausrüstung ankommt –
+  und nur mit Kategorie `instances`.
+- Händler-, Post-, Inventar- und Bankgegenstände haben `f = 0` und kein `l`.
+- Abgaben ohne Belohnungsfenster erhöhen `turnins` nicht (Debug „Ignored“); der Status ist
+  trotzdem `done`, wenn der Client die Quest als erledigt markiert.
+- „New creature“ erscheint auch für einen Mob, der bisher nur aus Kill oder Loot bekannt war,
+  bei seiner ersten Sichtung.
+- Mobs aus Schadensmesser oder Bossende haben `sightings = 0`; ihre Sichtungen werden nicht
+  angezeigt.
+- Keine Orte in Dungeons; keine Pins auf Kontinent- und Weltkarte.
+- Kontrolleffekte ohne Zaubernamen; fehlender Schaden ohne aktivierten Schadensmesser.
+- Gruppen über Layer-Addons zählen nie.
+- Kürschnern zählt als Beute des Mobs (`loot`, Dropchance) und kann den Kill der Leiche
+  zählen, falls sie noch nicht gezählt war – zusätzlich zum Sammelvorgang. **Gewollt.**
+- `GET_ITEM_INFO_RECEIVED` löst in `Recipes` nach 0,3 s immer `DataChanged` aus, auch ohne
+  ergänzten Eintrag. Grund: Rezeptansichten und der Namensindex (`Recipes.ForName` nutzt
+  über `Items.Name` auch Client-Namen) zeigen bzw. enthalten Namen erst, wenn der Client die
+  Gegenstände geladen hat; außerdem werden Rezepte, die nur über ihren Rezeptgegenstand oder
+  ein Questziel bekannt sind, dabei vervollständigt.
+- Verlernte Rezepte bleiben mit `recipesKnown[id] = false` gespeichert und werden nicht als
+  gelernt angezeigt.
+
+## 9. Auffälligkeiten im Code (Absicht ungeklärt – bei Funden zuerst hier prüfen)
+
+Derzeit keine offenen Punkte. Neue Funde hier eintragen, bis geklärt ist, ob sie gewollt
+sind (dann nach Abschnitt 8) oder behoben werden.
+
+## 10. Bekannte Abweichungen Doku ↔ Code
+
+Derzeit keine.
+
+---
+
+## 11. Vorgehen bei einer Abweichung
+
+1. Gate prüfen (Pause, Kategorie, Option) – Abschnitt 1.2.
+2. Geheime Werte ausschließen – Debug-Meldungen zeigen `secret` bzw. fehlen.
+3. Verzögerung abwarten (Abschnitt 6), bevor die Daten geprüft werden.
+4. Den richtigen Scope lesen: Account- und Charakter-Scope müssen beide geschrieben sein;
+   die Ansicht zeigt nur den aktiven.
+5. Sitzungsgedächtnis bedenken (Leichname, GUIDs, Buff-Sperren, Rare-Meldungen gelten pro
+   Sitzung).
+6. Abschnitte 8–10 prüfen. Erst danach als Fehler melden.
