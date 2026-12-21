@@ -28,6 +28,7 @@ ns.L["Page not recorded."] = "Page not recorded."
 
 helpers.loadFile("Services/Books.lua", ns)
 helpers.loadFile("Services/BookOrigins.lua", ns)
+helpers.loadFile("Services/SpokenStories.lua", ns)
 helpers.loadFile("Services/BooksSpoken.lua", ns)
 helpers.loadFile("Services/BookMarks.lua", ns)
 
@@ -361,6 +362,64 @@ helpers.test("The Spoken bridge finds pages that only the client language's audi
     helpers.assertFalse(BooksSpoken.Available(entry, 3))
 
     _G.SpokenReadables = nil
+end)
+
+helpers.test("Spoken's public book functions come before Spoken Readables", function()
+    reset()
+
+    local entry = { title = "Die Chroniken", pages = { "Erste Seite", "Zweite Seite" } }
+    local calls = {}
+    local reading
+    _G.Spoken = {
+        IsCompatible = function(_, version)
+            return version <= 1
+        end,
+        IsPartOn = function()
+            return true
+        end,
+        FindBook = function(_, title, firstPage)
+            calls.find = { title, firstPage }
+            return title == "Die Chroniken" and 77 or nil
+        end,
+        ReadBookFrom = function(_, page, book)
+            calls.read = { page, book }
+            reading = book
+            return 2
+        end,
+        IsReadingBook = function(_, book)
+            return reading == book
+        end,
+        StopBook = function(_, book)
+            calls.stop = book
+            reading = nil
+        end,
+    }
+
+    local available, pageID, bookID = BooksSpoken.Available(entry, 2)
+    helpers.assertTrue(available)
+    helpers.assertEqual(pageID, nil)
+    helpers.assertEqual(bookID, 77)
+    helpers.assertEqual(calls.find[2], "Erste Seite", "the first page picks the book")
+
+    helpers.assertTrue(BooksSpoken.Read(entry, 2, "key"))
+    helpers.assertEqual(calls.read[1], 2, "from the page")
+    helpers.assertEqual(calls.read[2], 77)
+    helpers.assertTrue(BooksSpoken.IsReading(entry, "key"))
+    helpers.assertFalse(BooksSpoken.IsReading(entry, "other"))
+
+    helpers.assertTrue(BooksSpoken.Stop(entry))
+    helpers.assertEqual(calls.stop, 77)
+    helpers.assertFalse(BooksSpoken.IsReading(entry, "key"))
+
+    -- A writing the public functions do not know falls back to Spoken Readables.
+    helpers.assertFalse(BooksSpoken.Available({ title = "Unbekannt", pages = { "x" } }, 1))
+
+    -- Readables switched off in Spoken offers nothing.
+    _G.Spoken.IsPartOn = function()
+        return false
+    end
+    helpers.assertFalse(BooksSpoken.Available(entry, 1))
+    _G.Spoken = nil
 end)
 
 helpers.test("Title status marks read writings by their name for tooltips", function()

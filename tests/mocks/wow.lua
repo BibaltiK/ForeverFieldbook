@@ -1627,6 +1627,34 @@ function mock.Install()
     _G.GetTitleText = function()
         return mock.quest.title or ""
     end
+    -- Texts of the open quest window: description, objective, progress, reward.
+    _G.GetQuestText = function()
+        return mock.quest.text or ""
+    end
+    _G.GetObjectiveText = function()
+        return mock.quest.objective or ""
+    end
+    _G.GetProgressText = function()
+        return mock.quest.progress or ""
+    end
+    _G.GetRewardText = function()
+        return mock.quest.reward or ""
+    end
+    -- Quest lines by quest id: { questLineID, questLineName, isCampaign }, and
+    -- the quests of each line in order.
+    mock.questLineInfo = {}
+    mock.questLineQuests = {}
+    _G.C_QuestLine = {
+        GetQuestLineInfo = function(questID)
+            return mock.questLineInfo[questID]
+        end,
+        GetQuestLineQuests = function(lineID)
+            return mock.questLineQuests[lineID] or {}
+        end,
+    }
+    -- Titles the client has loaded, and the quests asked for with RequestLoadQuestByID.
+    mock.questTitles = {}
+    mock.questRequests = {}
     _G.C_QuestLog = {
         IsOnQuest = function(questID)
             return mock.activeQuests[questID] == true
@@ -1634,8 +1662,21 @@ function mock.Install()
         IsQuestFlaggedCompleted = function(questID)
             return mock.completedQuests[questID] == true
         end,
-        GetTitleForQuestID = function()
-            return nil
+        GetTitleForQuestID = function(questID)
+            return mock.questTitles[questID]
+        end,
+        RequestLoadQuestByID = function(questID)
+            mock.questRequests[#mock.questRequests + 1] = questID
+        end,
+        GetAllCompletedQuestIDs = function()
+            local list = {}
+            for questID, done in pairs(mock.completedQuests) do
+                if done then
+                    list[#list + 1] = questID
+                end
+            end
+            table.sort(list)
+            return list
         end,
         GetNumQuestLogEntries = function()
             return #mock.questLog, #mock.questLog

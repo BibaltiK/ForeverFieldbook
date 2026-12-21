@@ -132,6 +132,32 @@ function LinkRows.Book(bookKey, value)
     }
 end
 
+-- A story of the lore tab, by its key.
+function LinkRows.Story(story, value)
+    return {
+        key = "story:" .. story.key,
+        moduleID = "lore",
+        target = story.key,
+        text = story.name,
+        icon = Constants.icons.story,
+        value = value or (L["%d |4quest:quests;"]):format(#story.quests),
+    }
+end
+
+local TERM_ICONS = { person = "npc", place = "location", group = "group", item = "item" }
+
+-- A term of the lore register, by its register entry or dictionary term.
+function LinkRows.Term(term, value)
+    return {
+        key = "term:" .. term.key,
+        moduleID = "lore",
+        target = "term:" .. term.key,
+        text = term.name,
+        icon = Constants.icons[TERM_ICONS[term.kind]] or Constants.icons.lore,
+        value = value,
+    }
+end
+
 function LinkRows.Fishing(placeKey, value)
     local place = Services.Fishing.Get(placeKey)
     return {

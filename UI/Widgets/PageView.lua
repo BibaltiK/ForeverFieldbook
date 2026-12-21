@@ -96,8 +96,10 @@ function Widgets.CreatePageView(parent)
     scroll:SetScript("OnSizeChanged", layout)
     Theme.OnFontsChanged(layout)
 
-    -- `texts` is the list of page texts in reading order.
-    function view:SetPages(texts)
+    -- `texts` is the list of page texts in reading order. `numberFormat` labels
+    -- the gaps between them, "Page %d of %d" unless given.
+    function view:SetPages(texts, numberFormat)
+        numberFormat = numberFormat or ns.L["Page %d of %d"]
         -- Showing a text can resize the scroll frame and run layout() at once, so
         -- the count grows only after every page it covers exists.
         for index = 1, math.max(#texts, #self.pages) do
@@ -107,7 +109,7 @@ function Widgets.CreatePageView(parent)
             local shown = index <= #texts
             page.text:SetText(texts[index] or "")
             page.text:SetShown(shown)
-            page.number:SetText((ns.L["Page %d of %d"]):format(index, #texts))
+            page.number:SetText(numberFormat:format(index, #texts))
             page.number:SetShown(shown and index > 1)
             for _, line in ipairs(page.lines) do
                 line:SetShown(shown and index > 1)

@@ -19,6 +19,7 @@ keyboard shortcuts, troubleshooting and development notes.
 | `/ff collection` | Open the collection tab. |
 | `/ff bestiary` | Open the bestiary tab. |
 | `/ff books` | Open the library tab. |
+| `/ff lore` | Open the lore tab. |
 | `/ff items` | Open the items tab (`/ff compendium` also works). |
 | `/ff quests` | Open the quests tab. |
 | `/ff recipes` | Open the recipes tab. |

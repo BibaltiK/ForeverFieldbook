@@ -10,8 +10,15 @@ chapter shows how to back them up, merge them and clean them up.
 
 The **Data** options page lists every data set with its current count:
 
-notes, bestiary, library, items, quests, recipes, fishing, resources, professions,
-encounters, instances, chronicle, goals and collection.
+notes, bestiary, library, items, quests, quest texts, recipes, fishing, resources,
+professions, encounters, instances, chronicle, goals and collection.
+
+Quest texts are kept once for the account, so both modes show and reset the same quest
+texts.
+
+The stories of the lore tab are not a data set: they are worked out again from these
+records. Only your corrections of them are kept, with the options; **Correct...** in a
+story undoes them.
 
 At the top of the page you choose whether operations work on the **account data** or
 the **character data**. This is independent of the
@@ -69,11 +76,11 @@ The addon uses these SavedVariables:
 
 | Variable | Scope | Content |
 | --- | --- | --- |
-| `ForeverFieldbookDB` | Account | Options, filters, font sizes, the data mode per character, and the place and size of the Fieldbook, the abilities window, the errands window and the minimap button. |
+| `ForeverFieldbookDB` | Account | Options, filters, font sizes, your corrections of the lore stories, the data mode per character, and the place and size of the Fieldbook, the abilities window, the errands window and the minimap button. |
 | `ForeverFieldbookItemsDB` | Account | Item entries with names, quality, total finds, quest links and gather spots. |
-| `ForeverFieldbookSharedDB` | Account | The account records (`bundle`): notes, tracked items, writings with their origin and marks, quests, fishing, gathering, crafts, encounters, instances, chronicle and goals; the account bestiary (`bestiary`); and the catalog of every recipe a profession window listed (`recipeCatalog`). |
+| `ForeverFieldbookSharedDB` | Account | The account records (`bundle`): notes, tracked items, writings with their origin and marks, quests, fishing, gathering, crafts, encounters, instances, chronicle and goals; the account bestiary (`bestiary`); the catalog of every recipe a profession window listed (`recipeCatalog`); the texts of quests (`questTexts`) and the game's quest lines (`questLines`). |
 | `ForeverFieldbookRecipesDB` | Account | Account recipes, used in account mode. |
-| `ForeverFieldbookCharDB` | Character | The same records as the account `bundle`, for this character only, plus the character's own data: known and learned recipes, the errands with their groups and folded rows, the state of the current group and the instance run in progress. |
+| `ForeverFieldbookCharDB` | Character | The same records as the account `bundle`, for this character only, plus the character's own data: known and learned recipes, the errands with their groups and folded rows, the state of the current group, the instance run in progress and the completed quests without a title. |
 | `ForeverFieldbookBestiaryDB` | Character | Mob and NPC records, loot, money, abilities, services, sightings and spots. |
 | `ForeverFieldbookCharItemsDB` | Character | Character-specific item data. |
 | `ForeverFieldbookCharRecipesDB` | Character | Character recipes, used in character mode. |

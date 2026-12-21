@@ -158,7 +158,7 @@ end
 local function setEntry(row, entry)
     local header = entry.header == true
     row.entry = entry
-    row.highlight:SetShown(header or row.selectable or entry.target ~= nil or entry.spot ~= nil)
+    row.highlight:SetShown(header or row.selectable or entry.target ~= nil or entry.spot ~= nil or entry.onClick ~= nil)
     row.headerBar:SetShown(header)
     row.headerIcon:SetShown(header)
     row.divider:SetShown(not header)
@@ -225,10 +225,15 @@ end
 
 -- Tooltip of any frame with an `entry`.
 -- The summary of a quest and its objectives below the title, like the
--- tooltip of the quest tracker; finished objectives are grey.
+-- tooltip of the quest tracker; finished objectives are grey. A quest that
+-- left the log shows the objective its window gave, when it was stored.
 local function addQuestSummary(questID)
     local summary, objectives = ns.Services.Quests.LogSummary(questID)
     if not summary and #objectives == 0 then
+        local stored = ns.Services.QuestTexts.Part(questID, "o")
+        if stored then
+            GameTooltip:AddLine(stored, 1, 1, 1, true)
+        end
         local muted = Theme.colors.muted
         GameTooltip:AddLine(ns.L["Not in your quest log."], muted[1], muted[2], muted[3], true)
         return
@@ -245,7 +250,7 @@ end
 
 function Widgets.ShowEntryTooltip(row)
     local entry = row.entry
-    if not entry or not (entry.itemID or entry.spellID or entry.note or entry.questSummary) then
+    if not entry or not (entry.itemID or entry.spellID or entry.note or entry.questSummary or entry.passage) then
         return
     end
 
@@ -263,6 +268,9 @@ function Widgets.ShowEntryTooltip(row)
     if entry.questKind then
         local accent = Theme.colors.accent
         GameTooltip:AddLine(Widgets.QuestMarkLabel(entry.questKind), accent[1], accent[2], accent[3])
+    end
+    if entry.passage then
+        GameTooltip:AddLine(entry.passage, 1, 1, 1, true)
     end
     if entry.note then
         GameTooltip:AddLine(entry.note, entry.noteColor[1], entry.noteColor[2], entry.noteColor[3])
@@ -290,7 +298,9 @@ end
 -- portrait (creature id, shown instead of the icon), mapSpot (a place whose piece of the map is shown instead of the icon),
 -- iconInset, borderColor, unknown (greyed out), dimmed (grey text and a grey
 -- background, for entries that are hidden but shown on request), fadedIcon (a
--- grey icon only, the text keeps its colour), questKind,
+-- grey icon only, the text keeps its colour), questKind, passage (a longer
+-- text for the tooltip, wrapped), onClick (called instead of opening a record
+-- in lists of detail views),
 -- bar (share from 0 to 1 next to the value) with barWidth and barColor,
 -- height (instead of the list's row height), indent, fold ("expanded" or
 -- "collapsed" shows an arrow left of the icon, "none" only keeps its column)
@@ -630,6 +640,7 @@ end
 -- List for detail views. Rows with `moduleID` and `target` open that record in
 -- its tab; rows with a `spot` show it on the map; group headers collapse and
 -- call `onToggle` to rebuild the data. Lists without groups omit `onToggle`.
+-- A row's own `onRightClick` handles its right click.
 -- `rowHeight` defaults to one line of text.
 function Widgets.CreateLinkList(parent, onToggle, rowHeight)
     local list = Widgets.CreateScrollList(parent, {
@@ -640,8 +651,15 @@ function Widgets.CreateLinkList(parent, onToggle, rowHeight)
                 onToggle()
             elseif entry.spot then
                 ns.UI.MapPins.Show(entry.spots, entry.spot)
+            elseif entry.onClick then
+                entry.onClick(entry)
             elseif entry.target then
                 ns.UI.Book:Select(entry.moduleID, entry.target)
+            end
+        end,
+        onRightClick = function(entry, row)
+            if entry.onRightClick then
+                entry.onRightClick(entry, row)
             end
         end,
     })

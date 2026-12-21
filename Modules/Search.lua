@@ -187,6 +187,22 @@ local categories = {
         end,
     },
     {
+        moduleID = "lore",
+        collect = function(query)
+            local rows = {}
+            for _, story in ipairs(Services.Lore.Stories()) do
+                if
+                    ns.Modules.LoreBrowser.StoryMatches(story, query.text)
+                    and Search.MatchesRelations("lore", story, story.key, query)
+                then
+                    rows[#rows + 1] = LinkRows.Story(story)
+                end
+            end
+
+            return rows
+        end,
+    },
+    {
         moduleID = "collection",
         collect = function(query)
             local rows = {}

@@ -16,7 +16,7 @@ the window.
 The tabs on the left start with
 overview, goals and search, followed by four groups: **World** (bestiary, quests,
 encounters), **Finds** (items, collection), **Crafting** (resources, fishing, recipes,
-professions) and **Records** (library, notes, chronicle).
+professions) and **Records** (library, lore, notes, chronicle).
 
 A green number beside a tab counts the entries added since you last opened that tab
 in the current session. Clicking a tile on the overview opens its tab, with the newest
@@ -24,7 +24,7 @@ entries first if anything was added today. Clicking a record opens its detail vi
 **Back** returns to the tab and record you were looking at before. Up to 50 steps are
 kept; opening the window anew starts over.
 
-Drag the window to move it and its bottom right corner to resize it, from 980 × 600
+Drag the window to move it and its bottom right corner to resize it, from 980 × 630
 up to 1400 × 900 pixels, so that all tabs fit even in a small game window. Position
 and size are saved. The window has an opaque background, so other windows, the chat
 and nameplates do not shine through its pages. The line below the title shows the

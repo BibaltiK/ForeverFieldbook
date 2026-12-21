@@ -11,8 +11,15 @@ aufräumst.
 
 Die Optionsseite **Daten** listet jeden Datensatz mit seiner aktuellen Zahl:
 
-Notizen, Bestiarium, Bibliothek, Gegenstände, Quests, Rezepte, Angeln, Rohstoffe,
-Berufe, Begegnungen, Instanzen, Chronik, Ziele und Sammlung.
+Notizen, Bestiarium, Bibliothek, Gegenstände, Quests, Questtexte, Rezepte, Angeln,
+Rohstoffe, Berufe, Begegnungen, Instanzen, Chronik, Ziele und Sammlung.
+
+Questtexte gibt es nur einmal für den Account; beide Modi zeigen und leeren daher dieselben
+Questtexte.
+
+Die Handlungsstränge der Überlieferung sind kein Datensatz: Sie werden aus diesen
+Einträgen immer neu berechnet. Nur deine Korrekturen werden gespeichert, zusammen mit den
+Optionen; **Korrigieren …** in einem Strang nimmt sie zurück.
 
 Oben auf der Seite wählst du, ob sich Operationen auf die **Accountdaten** oder die
 **Charakterdaten** beziehen. Das ist unabhängig vom
@@ -72,11 +79,11 @@ Das Addon verwendet diese SavedVariables:
 
 | Variable | Geltung | Inhalt |
 | --- | --- | --- |
-| `ForeverFieldbookDB` | Konto | Optionen, Filter, Schriftgrößen, der Datenmodus pro Charakter sowie Platz und Größe des Feldbuchs, des Fähigkeitenfensters, des Besorgungsfensters und der Minimap-Schaltfläche. |
+| `ForeverFieldbookDB` | Konto | Optionen, Filter, Schriftgrößen, deine Korrekturen der Handlungsstränge, der Datenmodus pro Charakter sowie Platz und Größe des Feldbuchs, des Fähigkeitenfensters, des Besorgungsfensters und der Minimap-Schaltfläche. |
 | `ForeverFieldbookItemsDB` | Konto | Gegenstandseinträge mit Namen, Qualität, Fundzahl, Questverknüpfungen und Fundorten. |
-| `ForeverFieldbookSharedDB` | Konto | Die Kontodaten (`bundle`): Notizen, verfolgte Gegenstände, Schriftstücke mit Herkunft und Markierungen, Quests, Angeln, Rohstoffe, Herstellungen, Begegnungen, Instanzen, Chronik und Ziele; das Konto-Bestiarium (`bestiary`); und der Katalog aller Rezepte, die ein Berufefenster aufgelistet hat (`recipeCatalog`). |
+| `ForeverFieldbookSharedDB` | Konto | Die Kontodaten (`bundle`): Notizen, verfolgte Gegenstände, Schriftstücke mit Herkunft und Markierungen, Quests, Angeln, Rohstoffe, Herstellungen, Begegnungen, Instanzen, Chronik und Ziele; das Konto-Bestiarium (`bestiary`); der Katalog aller Rezepte, die ein Berufefenster aufgelistet hat (`recipeCatalog`); die Texte der Quests (`questTexts`) und die Questreihen des Spiels (`questLines`). |
 | `ForeverFieldbookRecipesDB` | Konto | Konto-Rezepte, im Account-Modus verwendet. |
-| `ForeverFieldbookCharDB` | Charakter | Dieselben Einträge wie das `bundle` des Kontos, nur für diesen Charakter, dazu die eigenen Daten des Charakters: bekannte und gelernte Rezepte, die Besorgungen mit ihren Gruppen und eingeklappten Zeilen, der Zustand der aktuellen Gruppe und der laufende Instanz-Durchlauf. |
+| `ForeverFieldbookCharDB` | Charakter | Dieselben Einträge wie das `bundle` des Kontos, nur für diesen Charakter, dazu die eigenen Daten des Charakters: bekannte und gelernte Rezepte, die Besorgungen mit ihren Gruppen und eingeklappten Zeilen, der Zustand der aktuellen Gruppe, der laufende Instanz-Durchlauf und die abgeschlossenen Quests ohne Titel. |
 | `ForeverFieldbookBestiaryDB` | Charakter | Mob- und NPC-Einträge, Beute, Geld, Fähigkeiten, Dienste, Sichtungen und Orte. |
 | `ForeverFieldbookCharItemsDB` | Charakter | Charakterbezogene Gegenstandsdaten. |
 | `ForeverFieldbookCharRecipesDB` | Charakter | Charakter-Rezepte, im Charaktermodus verwendet. |

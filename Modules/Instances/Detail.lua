@@ -9,6 +9,7 @@ local Bestiary = ns.Services.Bestiary
 local Locations = ns.Services.Locations
 local LootCodec = ns.Services.LootCodec
 local LinkRows = ns.Widgets.LinkRows
+local SpokenStories = ns.Services.SpokenStories
 
 local InstancesDetail = {}
 ns.Modules.InstancesDetail = InstancesDetail
@@ -75,6 +76,15 @@ local function bossValue(boss)
     return table.concat(parts, "  ·  ")
 end
 
+-- A right click reads the boss's story aloud with Spoken, or stops it.
+local function speakBoss(entry)
+    if SpokenStories.IsPlaying("boss", entry.encounterID) then
+        SpokenStories.Stop("boss", entry.encounterID)
+    else
+        SpokenStories.Play("boss", { entry.encounterID })
+    end
+end
+
 -- One row per boss fight. A fight with a known creature opens it in the bestiary.
 local function bossRows(record)
     local rows = {}
@@ -88,6 +98,12 @@ local function bossRows(record)
         row.value = bossValue(boss)
         if boss.firstKill then
             row.note = L["First kill: %s"]:format(Util.FormatTime(boss.firstKill))
+            row.noteColor = Theme.colors.muted
+        end
+        if SpokenStories.Can("boss", fight.encounterID) then
+            row.encounterID = fight.encounterID
+            row.onRightClick = speakBoss
+            row.note = (row.note and row.note .. "\n" or "") .. L["Right-click: read the story aloud"]
             row.noteColor = Theme.colors.muted
         end
         rows[#rows + 1] = row
@@ -292,6 +308,9 @@ function InstancesDetail.Build(parent)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "instances")
 
+    local speak = ns.Widgets.CreateSpeakButton(panel)
+    speak:SetPoint("BOTTOMLEFT", 16, 16)
+
     function object:SetInstance(instanceID)
         local record = instanceID and Instances.Get(instanceID)
         local changed = self.instanceID ~= instanceID
@@ -303,6 +322,7 @@ function InstancesDetail.Build(parent)
             links:SetData({})
             links.scroll:Hide()
             buttons:SetRecord(nil)
+            speak:SetStory("instance", nil)
             return
         end
 
@@ -314,6 +334,7 @@ function InstancesDetail.Build(parent)
         local spots = {}
         Locations.Append(spots, record, title, "instance")
         buttons:SetRecord(instanceID, title, spots)
+        speak:SetStory("instance", instanceID)
 
         local groups = {}
         LinkRows.AddGroup(groups, "bosses", L["Bosses: %d"], bossRows(record))
@@ -338,6 +359,7 @@ function InstancesDetail.Build(parent)
     object.facts = facts
     object.links = links
     object.buttons = buttons
+    object.speak = speak
     object:SetInstance(nil)
 
     return object

@@ -11,7 +11,9 @@ local _, ns = ...
 -- with item set for an item to collect,
 -- g/gn creature id or object name that starts it, i item that starts it,
 -- e/en creature id or object name that ends it, spots of a starting object,
--- p items handed over on accepting (see QuestItems).
+-- p items handed over on accepting (see QuestItems),
+-- ql quest line and pv quest before it (see QuestLines), h added afterwards
+-- from the completed quests, without dates.
 local Quests = ns.Services.Quests
 local Items = ns.Services.Items
 local LootCodec = ns.Services.LootCodec
@@ -378,7 +380,8 @@ local function questPartner()
     return nil
 end
 
-local function openQuestID()
+-- The quest of the open quest window while quests are recorded, or nil.
+function Quests.OpenQuestID()
     local questID = GetQuestID()
     if not ns.IsRecording("quests") or not questID or Compat.IsSecret(questID) or questID == 0 then
         return nil
@@ -398,7 +401,7 @@ end
 
 -- The offer window names who or what starts the quest.
 function Quests.Offered(startItemID)
-    local questID = openQuestID()
+    local questID = Quests.OpenQuestID()
     if not questID then
         return
     end
@@ -424,7 +427,7 @@ end
 
 -- The progress and reward windows name who takes the quest.
 function Quests.AtEnder()
-    local questID = openQuestID()
+    local questID = Quests.OpenQuestID()
     if not questID then
         return
     end
@@ -482,6 +485,8 @@ function Quests.ScanLog()
         local info = C_QuestLog.GetInfo(index)
         if info and not info.isHeader and not info.isHidden and not Compat.IsSecret(info.title) then
             changed = Quests.Learn(info.questID, { n = info.title, l = info.level }) or changed
+            changed = ns.Services.QuestTexts.FromLog(info.questID, index) or changed
+            changed = ns.Services.QuestLines.Learn(info.questID) or changed
 
             -- Objectives recorded before they named their kind are read again.
             local objectives = readObjectives(info.questID)

@@ -3,10 +3,32 @@ local _, ns = ...
 -- Optional bridge to Spoken Readables. Nothing here is required for the library
 -- to work: without the player addon every call stays silent and the read button
 -- is simply not shown.
+--
+-- Spoken's public book functions come first (FindBook, ReadBookFrom,
+-- IsReadingBook, StopBook). Writings they do not find, such as those only a
+-- voice pack knows, are looked up in Spoken Readables itself.
 local BooksSpoken = ns.Services.BooksSpoken
+local SpokenStories = ns.Services.SpokenStories
 
 local activeBookID
 local activeKey
+-- Whether the active book was started through Spoken's public functions.
+local activePublic
+
+-- The book Spoken's public functions know for `entry`, or nil.
+local function publicBookID(entry)
+    if SpokenStories.Call("IsPartOn", "readables") == false then
+        return nil
+    end
+
+    local title = entry.title
+    local firstPage = entry.pages and entry.pages[1]
+    if type(title) ~= "string" or title == "" then
+        return nil
+    end
+
+    return SpokenStories.Call("FindBook", title, type(firstPage) == "string" and firstPage or nil)
+end
 
 local function player()
     local value = _G.SpokenReadables
@@ -145,6 +167,11 @@ function BooksSpoken.Available(entry, pageIndex)
         return false
     end
 
+    local publicID = publicBookID(entry)
+    if publicID then
+        return true, nil, publicID, true
+    end
+
     if call("PlayerAvailable") ~= true or call("IsPartOn") ~= true then
         return false
     end
@@ -169,9 +196,21 @@ function BooksSpoken.Available(entry, pageIndex)
 end
 
 function BooksSpoken.Read(entry, pageIndex, key)
-    local available, pageID, bookID = BooksSpoken.Available(entry, pageIndex)
+    local available, pageID, bookID, public = BooksSpoken.Available(entry, pageIndex)
     if not available then
         return false
+    end
+
+    if public then
+        local queued = SpokenStories.Call("ReadBookFrom", pageIndex or 1, bookID)
+        if type(queued) ~= "number" or queued < 1 then
+            return false
+        end
+
+        activeBookID = bookID
+        activeKey = key
+        activePublic = true
+        return true
     end
 
     local reader = player()
@@ -183,12 +222,21 @@ function BooksSpoken.Read(entry, pageIndex, key)
     if ok then
         activeBookID = bookID
         activeKey = key
+        activePublic = false
     end
 
     return ok
 end
 
 function BooksSpoken.Stop(entry)
+    if activePublic and activeBookID then
+        SpokenStories.Call("StopBook", activeBookID)
+        activeBookID = nil
+        activeKey = nil
+        activePublic = nil
+        return true
+    end
+
     local bookID = activeBookID
     if not bookID and entry then
         bookID = BooksSpoken.BookID(entry)
@@ -213,6 +261,19 @@ end
 function BooksSpoken.IsReading(entry, key)
     if not activeBookID then
         return false
+    end
+
+    if activePublic then
+        if SpokenStories.Call("IsReadingBook", activeBookID) ~= true then
+            activeBookID = nil
+            activeKey = nil
+            activePublic = nil
+            return false
+        end
+        if not entry then
+            return false
+        end
+        return key == nil or activeKey == key
     end
 
     local reader = player()

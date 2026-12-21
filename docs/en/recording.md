@@ -22,7 +22,7 @@ The **Recording** options page switches these categories on or off independently
 | --- | --- |
 | Bestiary | Creatures you see, kill and loot, their abilities, merchants and services. Without it, rare creatures are not reported either. |
 | Items | Items you loot, receive by mail, buy, carry or see at merchants, and the quests that need them. |
-| Quests | Accepted and completed quests, their givers, objectives and rewards. |
+| Quests | Accepted and completed quests, their givers, objectives, rewards, texts and quest lines. |
 | Fishing | Your catches and the places where you fished. |
 | Resources | Herbs, ores and other resources you gather, and where. |
 | Professions | What you craft, how often and how many items it made. |
@@ -51,6 +51,8 @@ opening** reads every page of an opened book automatically.
   target are recorded as described in [Tabs and their records](tabs.md).
 - Quests are recorded when accepted and when a turn-in is confirmed; the chosen reward
   option comes from the reward dialogue. Currency and reputation rewards are skipped.
+  Their texts come from the quest windows and the log. Quests completed before they were
+  recorded are added after login, 20 per second and never in combat, without a date.
 - Encounters count groups and direct interactions with players, not merely seeing
   them. Whisper and emote texts are never stored, only the player names.
 - Instances record a run from entering to leaving a dungeon, raid or scenario, with

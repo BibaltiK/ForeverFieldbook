@@ -302,7 +302,7 @@ ns.UI.Help.topics = {
                 { "/ff", "Opens or closes the window. /fieldbook works the same." },
                 {
                     "/ff and a tab",
-                    "Opens that tab: dashboard, search, goals, notes, collection, bestiary, books, items, quests, recipes, crafting, fishing, resources, encounters, instances or chronicle.",
+                    "Opens that tab: dashboard, search, goals, notes, collection, bestiary, books, lore, items, quests, recipes, crafting, fishing, resources, encounters, instances or chronicle.",
                 },
                 {
                     "/ff note and a text",
@@ -544,6 +544,43 @@ ns.UI.Help.topics = {
         },
     },
     {
+        module = "lore",
+        sections = {
+            {
+                "The stories of your quests. Quests of one quest line or chain belong together; other quests join a story when their texts name the same rare persons, places, groups or items, or when they share a quest giver or an objective.",
+                {
+                    "Stories and Register",
+                    "Stories lists the bundled quests; Register lists every person, place, group and item the quest texts and writings name.",
+                },
+                {
+                    "Filter, Sort and Group by",
+                    "Register shows a kind of term; A-Z, size or recently met; date; stories grouped by continent or zone.",
+                },
+                {
+                    "Chapters on the parchment",
+                    "Each quest of the story with its description and completion, quest lines first in their order, then the other quests in the order you met them.",
+                },
+                {
+                    "Participants and Background",
+                    "The rare terms the story names, and the writings of your library that name them too.",
+                },
+                {
+                    "Right-click a chapter",
+                    "Moves the quest into another or a new story, takes it out, gives it back to the bundling, or reads it aloud.",
+                },
+                {
+                    "Correct...",
+                    "Renames the story, merges it into another, or undoes every correction. Right-click a participant to stop bundling by it.",
+                },
+                {
+                    "Read aloud",
+                    "With the Spoken addon and its quest voices, plays every chapter in order. Stop ends it.",
+                },
+                "Bestiary, library and quest details link back to the stories and the register.",
+            },
+        },
+    },
+    {
         module = "quests",
         sections = {
             {
@@ -551,9 +588,21 @@ ns.UI.Help.topics = {
                 { "Sort and Group by", "A-Z, newest or level; grouped by zone or status." },
                 {
                     "Detail view",
-                    "Shows status, level, who starts and ends the quest, objectives, items handed over on accepting, needed items, rewards and places.",
+                    "Shows status, level, quest line, the quest text, who starts and ends the quest, objectives, items handed over on accepting, needed items, rewards and places.",
                 },
                 { "Click an item or creature", "Opens its record." },
+                {
+                    "Click a part of the quest text",
+                    "Opens the description, objective, progress or completion text to read and copy. The quest windows give these texts; they are kept after the quest left the log.",
+                },
+                {
+                    "Before and After",
+                    "The recorded quests before and after this one in its quest line, or in the chain of quests you accepted one after another.",
+                },
+                {
+                    "Read aloud",
+                    "With the Spoken addon and its quest voices, plays the quest. Stop ends it.",
+                },
                 {
                     "Click an objective",
                     "Opens the recipe when the objective names a recorded recipe or the item it makes.",
@@ -665,6 +714,10 @@ ns.UI.Help.topics = {
                 {
                     "Click a boss",
                     "Opens it in the bestiary: the creature the end of the fight named, else the first creature that died right after it, else the creature of the bestiary with the boss's name.",
+                },
+                {
+                    "Read aloud, right-click a boss",
+                    "With the Spoken addon and its voices for places and bosses, plays the story of the instance or of the boss.",
                 },
                 "Loot is what reaches your bags inside, also items won by a roll. Items still rolled for or left in the corpse only count as seen; purchases, trades and quest rewards are no loot.",
             },

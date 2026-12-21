@@ -9,6 +9,8 @@ local Locations = ns.Services.Locations
 local LootCodec = ns.Services.LootCodec
 local Quests = ns.Services.Quests
 local Recipes = ns.Services.Recipes
+local QuestTexts = ns.Services.QuestTexts
+local QuestLines = ns.Services.QuestLines
 local LinkRows = ns.Widgets.LinkRows
 
 local QuestsDetail = {}
@@ -56,6 +58,50 @@ local function objectiveRows(objectives)
     return rows
 end
 
+-- The parts of the quest's text in the order the quest shows them. The tooltip
+-- shows a part, a click opens it in a window to read and copy.
+local TEXT_LABELS = {
+    d = "Description",
+    o = "Objective",
+    p = "Progress",
+    r = "Completion",
+}
+
+local function textRows(questID, title)
+    local rows = {}
+    for _, part in ipairs(QuestTexts.PARTS) do
+        local text = QuestTexts.Part(questID, part)
+        if text then
+            local label = L[TEXT_LABELS[part]]
+            rows[#rows + 1] = {
+                key = "text:" .. part,
+                text = label,
+                icon = Constants.icons.document,
+                passage = text,
+                onClick = function()
+                    ns.Widgets.ShowText(("%s: %s"):format(title, label), text)
+                end,
+            }
+        end
+    end
+
+    return rows
+end
+
+-- The recorded quests before and after this one in its line or chain.
+local function storyRows(questID)
+    local rows = {}
+    local before, after = QuestLines.Neighbours(questID)
+    if before then
+        rows[#rows + 1] = LinkRows.Quest(before, L["Before"])
+    end
+    if after then
+        rows[#rows + 1] = LinkRows.Quest(after, L["After"])
+    end
+
+    return rows
+end
+
 local function neededRows(questID)
     local rows = {}
     for index, need in ipairs(Items.NeededFor(questID)) do
@@ -97,6 +143,10 @@ local function questFacts(questID, quest)
     }
     if quest.l and quest.l > 0 then
         facts[#facts + 1] = { L["Level"], tostring(quest.l) }
+    end
+    local lineName = QuestLines.Name(quest.ql)
+    if lineName then
+        facts[#facts + 1] = { L["Quest line"], lineName }
     end
     local zone = ns.Compat.MapName(quest.m)
     if zone then
@@ -143,6 +193,9 @@ function QuestsDetail.Build(parent)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "quests")
 
+    local speak = ns.Widgets.CreateSpeakButton(panel)
+    speak:SetPoint("BOTTOMLEFT", 16, 16)
+
     function object:SetQuest(questID)
         local quest = questID and Quests.Get(questID)
         local changed = self.questID ~= questID
@@ -155,6 +208,7 @@ function QuestsDetail.Build(parent)
             links.scroll:Hide()
             buttons:SetRecord(nil)
             errandButton:SetQuest(nil)
+            speak:SetStory("quest", nil)
             return
         end
 
@@ -166,6 +220,7 @@ function QuestsDetail.Build(parent)
         local spots = questSpots(quest)
         buttons:SetRecord(questID, title, spots)
         errandButton:SetQuest(questID)
+        speak:SetStory("quest", questID)
 
         local groups = {}
         local function add(key, label, rows)
@@ -173,6 +228,9 @@ function QuestsDetail.Build(parent)
                 groups[#groups + 1] = { key = key, title = label, rows = rows }
             end
         end
+        add("text", L["Quest text"], textRows(questID, title))
+        add("story", L["Quest line"], storyRows(questID))
+        add("lore", L["Story"], ns.Modules.LoreDetail.QuestStoryRows(questID))
         add("starter", L["Started by"], partnerRows(quest.g, quest.gn, quest.i))
         add("ender", L["Handed in to"], partnerRows(quest.e, quest.en))
         add("objectives", L["Objectives"], objectiveRows(quest.o))
@@ -196,6 +254,7 @@ function QuestsDetail.Build(parent)
     object.links = links
     object.buttons = buttons
     object.errandButton = errandButton
+    object.speak = speak
     object:SetQuest(nil)
 
     return object

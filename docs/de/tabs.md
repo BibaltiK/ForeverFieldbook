@@ -36,7 +36,7 @@ und erscheinen als eigener Datensatz auf der Seite [Daten](data.md).
 ## Suche
 
 Der Tab **Suche** findet Notizen, Kreaturen, Gegenstände, Quests, Rezepte, Herstellungen,
-Angel- und Rohstoffstellen, Spieler, Schriftstücke und Sammlungseinträge in einer Liste, nach
+Angel- und Rohstoffstellen, Spieler, Schriftstücke, Handlungsstränge und Sammlungseinträge in einer Liste, nach
 Tab gruppiert. Die [Suchpräfixe](interface.md#suchpräfixe) wie `mob:` oder `zone:`
 funktionieren auch ohne weiteren Text.
 
@@ -231,6 +231,34 @@ nach, da sich die Mengen addieren. Mit der Option **Besorgungen angenommener Que
 hinzufügen** (standardmäßig an) kommt der Bedarf beim Annehmen von selbst dazu; Abgeben oder Abbrechen
 einer Quest entfernt ihre Besorgungen immer.
 
+### Questtexte und Questreihen
+
+Das Feldbuch behält, was die Fenster einer Quest sagen: ihre **Beschreibung** und ihr
+**Ziel** beim Anbieten, den Text des **Fortschritts**- und den des **Abschluss**fensters.
+Für Quests, die schon im Log stehen, kommen Beschreibung und Ziel aus dem Log. Das Spiel
+zeigt diese Texte nur, solange das Fenster offen ist oder die Quest im Log steht; deshalb
+werden sie für den ganzen Account gespeichert, und eine Quest zeigt sie, sobald sie im
+aktiven Datenmodus erfasst ist. Der Name deines Charakters wird als Platzhalter
+gespeichert und zeigt den Namen des Charakters, der liest. Die Detailansicht listet die
+Teile unter **Questtext**: Der Tooltip zeigt einen Teil, ein Klick öffnet ihn in einem
+Fenster zum Lesen und Kopieren. Eine Quest, die das Log verlassen hat, zeigt ihr
+gespeichertes Ziel im Tooltip.
+
+Wo das Spiel eine **Questreihe** nennt, zeigt die Detailansicht sie und verlinkt die
+erfassten Quests **davor** und **danach**; Quests der Reihe, die du nie getroffen hast,
+erscheinen nicht. Ohne Questreihe folgt eine Quest auf die vorige, wenn du sie innerhalb
+von zwei Minuten nach deren Abgabe bei demjenigen annimmst, der sie entgegengenommen hat,
+wenn sie von einem Gegenstand startet, den jene Quest als Belohnung gab oder übergab, oder
+wenn jene Quest einen Gegenstand übergab, den sie benötigt.
+
+Quests, die dein Charakter abgeschlossen hat, bevor sie erfasst wurden, werden nach dem
+Login einmal nachgetragen, mit Titel und Questreihe, aber ohne Datum; in der Chronik
+erscheinen sie daher nicht. Ihre Texte lassen sich nicht nachholen.
+
+Mit dem optionalen Addon **Spoken** und seinen Questsprachpaketen spielt **Vorlesen**
+unten links in der Detailansicht die Quest so ab wie Spokens Kompendium; **Stopp** beendet
+es.
+
 ![Quests](../../Artwork/Screen/05_Quests.png)
 
 ## Bibliothek
@@ -286,6 +314,56 @@ Eine Markierung merkt sich ihre Worte und bleibt deshalb auch dann auf ihnen, we
 Seite neu erfasst wird.
 
 ![Bibliothek](../../Artwork/Screen/12_Library.png)
+
+## Überlieferung
+
+Der Tab „Überlieferung“ erzählt die Geschichten hinter deinen Quests. Alles darin stammt
+aus deinen eigenen Aufzeichnungen: Questtexte, Questreihen, die Kreaturen des
+Bestiariums, die Zonen und Gegenstände, die du kennst, und die Schriften deiner
+Bibliothek. Nichts davon liefert das Addon mit, und Teile einer Geschichte, die du noch
+nicht erlebt hast, erscheinen nicht.
+
+**Handlungsstränge** bündeln Quests, die zusammengehören:
+
+- Quests einer Questreihe oder einer Kette, die du nacheinander angenommen hast, bilden
+  immer einen Strang, benannt nach der Questreihe.
+- Andere Quests kommen in einen Strang, wenn ihre Texte dieselben **seltenen** Personen,
+  Orte, Gruppen oder Gegenstände nennen. Ein Begriff zählt, wenn mindestens zwei und
+  höchstens ein Zehntel deiner Questtexte (oder sechs) ihn nennen; Namen wie eine
+  Hauptstadt bündeln deshalb nichts. Derselbe Questgeber oder Abgabeort und dasselbe
+  Ziel erhöhen die Punktzahl.
+- Gruppen sind Namensteile, die mehrere Kreaturen teilen, etwa „Defias“.
+
+Die Liste zeigt jeden Strang mit seiner Hauptzone und der Zahl seiner Quests, gruppiert
+nach Kontinent oder Zone, sortiert nach A-Z, Größe oder zuletzt erlebt, und gefiltert
+nach Datum. Die Suche findet auch Titel und Texte der Quests. Auf dem Pergament ist jede
+Quest ein Kapitel mit Beschreibung und Abschluss: zuerst die Questreihen in ihrer
+Reihenfolge, dann die übrigen Quests in der Reihenfolge, in der du sie erlebt hast. Unter
+den Fakten listet die Detailansicht die **Kapitel**, die **Beteiligten** (die seltenen
+Begriffe des Strangs, die das Register öffnen) und den **Hintergrund**: Schriften deiner
+Bibliothek, die dieselben seltenen Begriffe nennen.
+
+Die Bündelung geschieht automatisch und lässt sich korrigieren; deine Korrekturen haben
+immer Vorrang und gelten für den ganzen Account:
+
+- Ein Rechtsklick auf ein Kapitel verschiebt es in einen anderen oder neuen Strang, nimmt
+  es aus allen Strängen, gibt es der automatischen Bündelung zurück oder liest es vor.
+- **Korrigieren …** benennt den Strang um, legt ihn mit einem anderen zusammen oder nimmt
+  alle Korrekturen zurück.
+- Ein Rechtsklick auf einen Beteiligten hört auf, nach diesem Begriff zu bündeln, oder
+  erlaubt es wieder.
+
+Das **Register** listet jede Person, jeden Ort, jede Gruppe und jeden Gegenstand, die
+deine Questtexte und Schriften nennen, gefiltert nach Art unter **Register zeigt**. Ein
+Begriff öffnet seinen Eintrag im Bestiarium oder bei den Gegenständen, die Stränge, in
+denen er vorkommt, die Quests, die eine Person vergibt und annimmt, und die Quests und
+Schriften, die ihn nennen. Die Detailansichten von Bestiarium, Bibliothek und Quests
+verweisen zurück: **Erwähnt in** bei einer Kreatur, **Handlungsstränge** bei einer Schrift
+und **Handlungsstrang** bei einer Quest; eine Quest, die aus allen Strängen genommen
+wurde, gibt ein Klick dort der Bündelung zurück.
+
+Mit dem optionalen Addon **Spoken** und seinen Questsprachpaketen spielt **Vorlesen** alle
+Kapitel eines Strangs der Reihe nach ab; **Stopp** beendet es.
 
 ## Rezepte
 
@@ -547,6 +625,11 @@ Die Detailansicht zeigt außerdem dein Level bei den Besuchen, die Zeit in der I
 und, wo der Client Instanzsperren kennt, die aktuelle Sperre mit Zurücksetzung und
 besiegten Bossen. Darunter folgen die Kreaturen, Quests und Schriftstücke von den
 Karten der Instanz, ihre Eingänge und die verknüpften Notizen.
+
+Mit dem optionalen Addon **Spoken** und seinen Sprachpaketen für Orte und Bosse spielt
+**Vorlesen** unten links die Geschichte der Instanz ab, und ein Rechtsklick auf einen Boss
+die Geschichte des Bosses. Welche Geschichten es gibt, entscheidet Spoken: die seiner
+Sprachpakete, bei eingeschaltetem Modul und freigeschalteter Geschichte.
 
 Die Liste filtert nach Art, Zone des Eingangs und Datum, sortiert nach letztem Besuch,
 A–Z oder den meisten Besuchen und gruppiert nach Art oder Kontinent; das Suchfeld

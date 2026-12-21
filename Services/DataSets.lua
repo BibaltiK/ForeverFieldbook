@@ -108,6 +108,28 @@ DataSets.list = {
         end,
     },
     {
+        id = "questTexts",
+        title = "Quest texts",
+        -- Game data kept once for the account; both modes see the same tables.
+        parts = {
+            {
+                key = "questTexts",
+                get = function()
+                    return ns.sharedDB and ns.sharedDB.questTexts
+                end,
+            },
+            {
+                key = "questLines",
+                counted = false,
+                get = function()
+                    return ns.sharedDB and ns.sharedDB.questLines
+                end,
+            },
+        },
+        addedAt = field("s"),
+        lastAt = field("t"),
+    },
+    {
         id = "recipes",
         title = "Recipes",
         -- Each scope keeps its recipes; the character also keeps which it knows.

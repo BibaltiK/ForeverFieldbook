@@ -22,7 +22,7 @@ Die Optionsseite **Erfassung** schaltet diese Kategorien unabhängig ein oder au
 | --- | --- |
 | Bestiarium | Kreaturen, die du siehst, tötest und plünderst, ihre Fähigkeiten, Händler und Dienste. Ohne sie werden auch seltene Kreaturen nicht gemeldet. |
 | Gegenstände | Gegenstände, die du plünderst, per Post erhältst, kaufst, trägst oder bei Händlern siehst, und die Quests, die sie benötigen. |
-| Quests | Angenommene und abgeschlossene Quests, ihre Geber, Ziele und Belohnungen. |
+| Quests | Angenommene und abgeschlossene Quests, ihre Geber, Ziele, Belohnungen, Texte und Questreihen. |
 | Angeln | Deine Fänge und die Orte, an denen du geangelt hast. |
 | Rohstoffe | Kräuter, Erze und andere Rohstoffe, die du sammelst, und wo. |
 | Berufe | Was du herstellst, wie oft und wie viele Gegenstände dabei entstanden sind. |
@@ -52,7 +52,9 @@ bezieht auch Kreaturen oberhalb ihrer Köpfe ein (mehr Sichtungen, mehr Speicher
   eines Ziels werden wie in [Tabs und ihre Einträge](tabs.md) beschrieben erfasst.
 - Quests werden bei Annahme und bei bestätigter Abgabe gespeichert; die gewählte
   Belohnung stammt aus dem Belohnungsdialog. Währungs- und Rufbelohnungen werden
-  übersprungen.
+  übersprungen. Ihre Texte stammen aus den Questfenstern und dem Log. Quests, die vor der
+  Erfassung abgeschlossen wurden, werden nach dem Login nachgetragen, 20 pro Sekunde und nie
+  im Kampf, ohne Datum.
 - Begegnungen zählen Gruppen und direkte Interaktionen mit Spielern, nicht bloßes
   Sehen. Flüster- und Emote-Texte werden nie gespeichert, nur die Spielernamen.
 - Instanzen erfassen einen Durchlauf vom Betreten bis zum Verlassen eines Dungeons,

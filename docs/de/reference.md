@@ -20,6 +20,7 @@ verstanden.
 | `/ff collection` | Tab „Sammlung" öffnen. |
 | `/ff bestiary` | Tab „Bestiarium" öffnen. |
 | `/ff books` | Tab „Bibliothek" öffnen. |
+| `/ff lore` | Tab „Überlieferung" öffnen. |
 | `/ff items` | Tab „Gegenstände" öffnen (`/ff compendium` funktioniert ebenfalls). |
 | `/ff quests` | Tab „Quests" öffnen. |
 | `/ff recipes` | Tab „Rezepte" öffnen. |

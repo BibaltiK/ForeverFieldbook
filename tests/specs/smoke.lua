@@ -2425,7 +2425,15 @@ helpers.test("Offered, accepted and finished quests fill the quest tab", functio
     end
 
     local previousQuest = mock.quest
-    mock.quest = { questID = 880, title = "Eberplage", choices = {}, rewards = {} }
+    mock.quest = {
+        questID = 880,
+        title = "Eberplage",
+        text = "Die Eber fressen unsere Ernte, Anna.",
+        choices = {},
+        rewards = {},
+    }
+    mock.questLineInfo[880] = { questLineID = 88, questLineName = "Ärger mit Ebern" }
+    mock.questLineQuests[88] = { 879, 880 }
     mock.Fire("QUEST_DETAIL", 0)
     helpers.assertEqual(Quests.Title(880), "Eberplage")
     helpers.assertEqual(Quests.Get(880).g, 8800, "starter")
@@ -2460,6 +2468,50 @@ helpers.test("Offered, accepted and finished quests fill the quest tab", functio
     helpers.assertEqual(rowIn(links, "objective:1").value, "x3")
     helpers.assertEqual(rowIn(links, "item:8701").value, "x3", "needed item from the compendium")
     helpers.assertTrue(rowIn(links, "spot:1") ~= nil, "place of the starter")
+    helpers.assertEqual(rowIn(links, "text:d").passage, "Die Eber fressen unsere Ernte, Anna.", "stored text")
+    helpers.assertTrue(rowIn(links, "text:d").onClick ~= nil, "a click opens the text")
+    local lineFact
+    for _, fact in ipairs(view.detail.facts.rows) do
+        if fact.value:GetText() == "Ärger mit Ebern" then
+            lineFact = fact
+        end
+    end
+    helpers.assertTrue(lineFact ~= nil, "quest line")
+
+    -- With Spoken the quest is read aloud, without it the button stays hidden.
+    helpers.assertFalse(view.detail.speak:IsShown(), "no Spoken")
+    local played
+    _G.Spoken = {
+        IsCompatible = function()
+            return true
+        end,
+        HasStory = function(_, kind, id)
+            return kind == "quest" and id == 880
+        end,
+        GetNowPlaying = function()
+            return nil
+        end,
+        PlayStory = function(_, kind, id)
+            played = kind .. ":" .. id
+            return true
+        end,
+        IsPlayingStory = function(_, kind, id)
+            return played == kind .. ":" .. id
+        end,
+        StopStory = function()
+            played = nil
+            return true
+        end,
+    }
+    view:Reveal(880)
+    helpers.assertTrue(view.detail.speak:IsShown(), "Spoken tells the quest")
+    view.detail.speak.__scripts.OnClick(view.detail.speak)
+    helpers.assertEqual(played, "quest:880")
+    helpers.assertEqual(view.detail.speak:GetText(), "Stopp")
+    view.detail.speak.__scripts.OnClick(view.detail.speak)
+    helpers.assertEqual(played, nil, "stopped")
+    _G.Spoken = nil
+    view:Reveal(880)
 
     -- An objective that names the result of a recorded recipe opens the recipe.
     helpers.assertEqual(rowIn(links, "objective:1").target, nil, "no recipe yet")
@@ -2514,6 +2566,8 @@ helpers.test("Offered, accepted and finished quests fill the quest tab", functio
 
     _G.UnitGUID = previousGUID
     mock.quest = previousQuest
+    wipe(mock.questLineInfo)
+    wipe(mock.questLineQuests)
     host:Hide()
 end)
 
@@ -3436,10 +3490,10 @@ helpers.test("Tabs are grouped, fit the smallest window and count new entries", 
     end
     helpers.assertEqual(
         table.concat(order, " "),
-        "dashboard goals search bestiary quests encounters instances compendium collection gathering fishing recipes crafting books notes chronicle"
+        "dashboard goals search bestiary quests encounters instances compendium collection gathering fishing recipes crafting books lore notes chronicle"
     )
-    -- The smallest window leaves 600 - 58 - 50 pixels.
-    helpers.assertTrue(tabs.totalHeight <= 492, "height")
+    -- The smallest window leaves 630 - 58 - 50 pixels.
+    helpers.assertTrue(tabs.totalHeight <= 522, "height")
 
     local bestiary = tabs.buttons[4]
     local mobs = ns.bestiaryDB.mobs
@@ -6871,5 +6925,73 @@ helpers.test("Unlearned recipes stay recorded but are no longer learned", functi
 
     mock.Fire("TRADE_SKILL_SHOW")
     helpers.assertEqual(known[9001], true, "learned once the window lists it")
+    ns.DataChanged()
+end)
+
+helpers.test("The lore tab shows stories, the register and their corrections", function()
+    local Lore = ns.Services.Lore
+    local mobs, quests, texts = ns.bestiaryDB.mobs, ns.charDB.quests, ns.sharedDB.questTexts
+    mobs[9590] = { name = "Defias-Schleicher", maps = {} }
+    mobs[9591] = { name = "Defias-Wegelagerer", maps = {} }
+    local ids = {}
+    local function quest(questID, text, giver)
+        quests[questID] = { turnins = 0, n = "Kapitel " .. questID, s = questID, g = giver }
+        texts[questID] = { d = text, r = "Gut gemacht.", l = "deDE", s = 1, t = 1 }
+        ids[#ids + 1] = questID
+    end
+    quest(9501, "Die Defias bedrohen den Hof.", 9580)
+    quest(9502, "Die Defias stehlen Vieh.", 9580)
+    quest(9503, "Folgt den Defias in die Mine.", 9580)
+    for questID = 9510, 9521 do
+        quest(questID, "Sammelt Kräuter am Fluss.")
+    end
+    ns.DataChanged()
+
+    local host = CreateFrame("Frame", nil, frame)
+    local view = ns.Modules.LoreBrowser.Build(host)
+    view:SetView("stories")
+    helpers.assertTrue(rowIn(view.scroll, "t:defias") ~= nil, "the story is listed")
+    view:Reveal("t:defias")
+    local detail = view.detail
+    helpers.assertTrue(detail.pages.frame:IsShown(), "chapters on parchment")
+    helpers.assertEqual(detail.pages.pages[2].number:GetText(), "Kapitel 2 von 3")
+    helpers.assertTrue(detail.pages.pages[1].text:GetText():find("Die Defias bedrohen den Hof.", 1, true) ~= nil)
+    helpers.assertEqual(rowIn(detail.links, "quest:9502").value, "Kapitel 2")
+    helpers.assertTrue(rowIn(detail.links, "term:defias") ~= nil, "participant")
+
+    -- A right-click on a chapter takes it out of the story.
+    local owner = CreateFrame("Frame", nil, host)
+    rowIn(detail.links, "quest:9503").onRightClick(rowIn(detail.links, "quest:9503"), owner)
+    mock.ContextMenu()["Aus dem Strang nehmen"].run()
+    helpers.assertTrue(Lore.IsOut(9503), "taken out")
+    view:Refresh()
+    helpers.assertEqual(rowIn(detail.links, "quest:9503"), nil, "the detail follows")
+
+    -- Renamed through the Correct menu.
+    detail.correctButton.__scripts.OnClick(detail.correctButton)
+    mock.ContextMenu()["Umbenennen …"].run()
+    mock.AnswerPrompt("Die Bruderschaft")
+    helpers.assertEqual(Lore.Story("t:defias").name, "Die Bruderschaft")
+
+    -- The quest detail links its story and gives a quest taken out back.
+    local questView = ns.Modules.QuestsBrowser.Build(CreateFrame("Frame", nil, frame))
+    questView:Reveal(9501)
+    helpers.assertTrue(rowIn(questView.detail.links, "story:t:defias") ~= nil, "story of the quest")
+    questView:Reveal(9503)
+    rowIn(questView.detail.links, "lore:out").onClick()
+    helpers.assertTrue(not Lore.IsOut(9503), "bundled again")
+
+    -- The register opens a term with its quests.
+    view:Reveal("term:defias")
+    helpers.assertTrue(rowIn(view.scroll, "term:defias") ~= nil, "the register is shown")
+    helpers.assertEqual(detail.facts.rows[1].value:GetText(), "Gruppe")
+    helpers.assertTrue(rowIn(detail.links, "quest:9501") ~= nil, "a quest that names it")
+    helpers.assertFalse(detail.pages.frame:IsShown(), "no parchment")
+
+    Lore.ResetCorrections()
+    for _, questID in ipairs(ids) do
+        quests[questID], texts[questID] = nil, nil
+    end
+    mobs[9590], mobs[9591] = nil, nil
     ns.DataChanged()
 end)

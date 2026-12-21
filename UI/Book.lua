@@ -19,7 +19,7 @@ local backButton
 local sessionStart = time()
 local lastOpened = {}
 
-local MIN_WIDTH, MIN_HEIGHT = 980, 600
+local MIN_WIDTH, MIN_HEIGHT = 980, 630
 local MAX_HISTORY = 50
 
 -- Opened entries to go back to, as { moduleID, target }.
@@ -472,7 +472,7 @@ local function handleSlash(input)
         Book:Open(command)
     else
         print(
-            L["Usage: /ff [dashboard|search|goals|notes|collection|bestiary|books|items|quests|recipes|crafting|fishing|gathering|encounters|instances|chronicle|target|errands|pause|settings] or /ff note <text>"]
+            L["Usage: /ff [dashboard|search|goals|notes|collection|bestiary|books|lore|items|quests|recipes|crafting|fishing|gathering|encounters|instances|chronicle|target|errands|pause|settings] or /ff note <text>"]
         )
     end
 end

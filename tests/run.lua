@@ -97,6 +97,9 @@ local specs = {
     "tests/specs/database.lua",
     "tests/specs/lootcodec.lua",
     "tests/specs/books.lua",
+    "tests/specs/questtexts.lua",
+    "tests/specs/spoken.lua",
+    "tests/specs/lore.lua",
     "tests/specs/backup.lua",
     "tests/specs/auctionprices.lua",
     -- Smoke test installs the WoW API mock, so it must run last.

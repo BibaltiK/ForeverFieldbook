@@ -214,6 +214,10 @@ local function detailGroups(entry, spots)
     end
     LinkRows.AddGroup(groups, "starts", L["Starts quests: %d"], LinkRows.Quests(Quests.OfCreature(entry.id, "g")))
     LinkRows.AddGroup(groups, "ends", L["Ends quests: %d"], LinkRows.Quests(Quests.OfCreature(entry.id, "e")))
+    local named = ns.Services.Lore.Entry(ns.Services.Lore.KeyOf(entry.name))
+    if named then
+        LinkRows.AddGroup(groups, "lore", L["Named in: %d"], ns.Modules.LoreDetail.NamedRows(named), named.count)
+    end
     LinkRows.AddGroup(groups, "locations", L["Locations: %d"], LinkRows.Locations(spots))
     LinkRows.AddGroup(groups, "notes", L["Notes: %d"], LinkRows.Notes("bestiary", entry.id))
 

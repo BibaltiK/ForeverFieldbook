@@ -32,6 +32,7 @@ Services\Locations.lua
 Services\Bestiary.lua
 Services\SpellEffects.lua
 Services\Abilities.lua
+Services\SpokenStories.lua
 Services\BooksSpoken.lua
 Services\Books.lua
 Services\BookOrigins.lua
@@ -48,6 +49,9 @@ Services\NpcServices.lua
 Services\Mail.lua
 Services\Inventory.lua
 Services\Quests.lua
+Services\QuestTexts.lua
+Services\QuestLines.lua
+Services\Lore.lua
 Services\QuestItems.lua
 Services\Recipes.lua
 Services\Crafting.lua
@@ -81,6 +85,7 @@ UI\Widgets\LinkRows.lua
 UI\Widgets\RecordButtons.lua
 UI\Widgets\FloatingWindow.lua
 UI\Widgets\ErrandButton.lua
+UI\Widgets\SpeakButton.lua
 Modules\Notes\List.lua
 Modules\Notes\Editor.lua
 Modules\Collection\Detail.lua
@@ -108,6 +113,8 @@ Modules\Instances\Detail.lua
 Modules\Instances\Browser.lua
 Modules\Quests\Detail.lua
 Modules\Quests\Browser.lua
+Modules\Lore\Detail.lua
+Modules\Lore\Browser.lua
 Modules\Chronicle\Detail.lua
 Modules\Chronicle\Browser.lua
 Modules\Search.lua

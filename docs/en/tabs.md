@@ -34,7 +34,7 @@ and appear as their own data set on the [Data](data.md) page.
 ## Search
 
 The search tab finds notes, creatures, items, quests, recipes, crafts, fishing and
-gathering places, players, writings and collection entries in one list, grouped by tab. The
+gathering places, players, writings, stories and collection entries in one list, grouped by tab. The
 [search prefixes](interface.md#search-prefixes) such as `mob:` or `zone:` also work
 without further text.
 
@@ -215,6 +215,32 @@ errands of accepted quests** (on by default), accepting a quest adds its needs b
 itself; turning a
 quest in or abandoning it always removes its errands.
 
+### Quest texts and quest lines
+
+The Fieldbook keeps what a quest's windows say: its **description** and **objective**
+when it is offered, the text of the **progress** window and that of the **completion**
+window. For quests already in your log the description and objective come from the log.
+The game shows these texts only while the window is open or the quest is in the log, so
+they are kept for the whole account; a quest shows them when it is recorded in the
+active data mode. Your character's name is stored as a placeholder and shows the name of
+the character who reads it. The detail view lists the parts under **Quest text**: the
+tooltip shows a part, a click opens it in a window to read and copy. A quest that has
+left the log shows its stored objective in its tooltip.
+
+Where the game names a **quest line**, the detail view shows it and links the recorded
+quests **before** and **after** it; quests of the line you never met are not shown.
+Without a quest line, a quest follows the one before it when you accept it from the
+character who took that quest within two minutes of handing it in, when it starts from
+an item that quest gave as a reward or handed over, or when that quest handed over an
+item it needs.
+
+Quests your character completed before they were recorded are added once after login,
+with their title and quest line but without a date, so they do not appear in the
+chronicle. Their texts cannot be added afterwards.
+
+With the optional addon **Spoken** and its quest voices, **Read aloud** at the bottom
+left of the detail view plays the quest as Spoken's compendium does; **Stop** ends it.
+
 ![Quests](../../Artwork/Screen/05_Quests.png)
 
 ## Library
@@ -263,6 +289,51 @@ passages show in their ink on the parchment, and **Marked passages** lists all o
 to copy. A mark keeps its words, so it stays on them when the page is recorded again.
 
 ![Library](../../Artwork/Screen/12_Library.png)
+
+## Lore
+
+The lore tab tells the stories behind your quests. Everything in it comes from what you
+recorded yourself: quest texts, quest lines, the creatures of the bestiary, the zones
+and items you know and the writings of your library. Nothing is shipped with the addon,
+and parts of a story you have not met yet do not show.
+
+**Stories** bundle quests that belong together:
+
+- Quests of one quest line, or of a chain you accepted one after another, always form
+  one story, named after the quest line.
+- Other quests join a story when their texts name the same **rare** persons, places,
+  groups or items. A term counts when at least two and at most a tenth of your quest
+  texts (or six) name it, so names like a capital city bind nothing. A shared quest
+  giver or hand-in and the same objective add to the score.
+- Groups are parts that the names of several creatures share, such as "Defias".
+
+The list shows each story with its main zone and number of quests, grouped by continent
+or zone, sorted A-Z, by size or by when you last met it, and filtered by date. The
+search also finds the titles and texts of the quests. On the parchment every quest is a
+chapter with its description and completion: quest lines first in their order, then the
+other quests in the order you met them. Below the facts the detail lists the
+**Chapters**, the **Participants** (the rare terms of the story, which open the
+register) and the **Background**: writings of your library that name the same rare
+terms.
+
+The bundling is automatic and can be corrected; your corrections always win and are
+kept for the account:
+
+- A right-click on a chapter moves it into another story or a new one, takes it out of
+  every story, gives it back to the automatic bundling, or reads it aloud.
+- **Correct...** renames the story, merges it into another, or undoes every correction.
+- A right-click on a participant stops bundling by that term, or allows it again.
+
+**Register** lists every person, place, group and item that your quest texts and
+writings name, filtered by kind in **Register shows**. A term opens its record in the
+bestiary or the items tab, the stories it appears in, the quests a person gives and
+takes back, and the quests and writings that name it. The details of the bestiary, the
+library and the quests link back: **Named in** for a creature, **Stories** for a
+writing and **Story** for a quest; a quest taken out of every story can be given back
+there with a click.
+
+With the optional **Spoken** addon and its quest voices, **Read aloud** plays every
+chapter of a story in order; **Stop** ends it.
 
 ## Recipes
 
@@ -500,6 +571,11 @@ The detail pane also shows your level on your visits, the time spent inside and,
 the client knows instance locks, the current lock with its reset and the bosses
 killed. Below follow the creatures, quests and documents found on the maps of the
 instance, its entrances and the notes linked to it.
+
+With the optional addon **Spoken** and its voices for places and bosses, **Read aloud**
+at the bottom left plays the story of the instance, and a right click on a boss plays
+the boss's story. Spoken decides which stories are available: those of its voice packs,
+with the module switched on and the story unlocked.
 
 The list filters by kind, zone of the entrance and date, sorts by the last visit, A-Z
 or most visits, and groups by kind or continent; the search box also finds bosses and

@@ -140,6 +140,10 @@ local function accountDefaults()
             booksSort = "name",
             booksGroup = "continent",
             booksZones = {},
+            lore = "stories",
+            loreKind = "all",
+            loreSort = "name",
+            loreGroup = "zone",
             compendium = "newest",
             compendiumGroup = "none",
             compendiumQualities = {},
@@ -163,6 +167,7 @@ local function accountDefaults()
             questsDate = {},
             recipesDate = {},
             booksDate = {},
+            loreDate = {},
             fishingDate = {},
             gatheringDate = {},
             encountersDate = {},
@@ -192,6 +197,17 @@ local function accountDefaults()
             craftingDate = {},
         },
         collapsed = {},
+        -- The player's corrections of the stories, see Services/Lore.lua: names
+        -- by story key, quests pinned to a story, quests taken out, stories
+        -- merged into another, and terms that bind nothing.
+        lore = {
+            names = {},
+            pins = {},
+            out = {},
+            merged = {},
+            ignore = {},
+            nextStory = 1,
+        },
         -- Display ids of creature portraits by creature id.
         portraits = {},
     }
@@ -259,6 +275,9 @@ local function characterDefaults()
         -- Row keys of the items folded in in the window of the errands.
         errandsFolded = {},
         modeHint = false,
+        -- Completed quests without a title, the client's hidden markers; they
+        -- are not asked for again, see Services/QuestLines.lua.
+        questsUntitled = {},
         -- Members of the current group that were already handled, and whether
         -- the player joined or formed the group on purpose.
         group = {},
@@ -278,6 +297,11 @@ local function sharedDefaults()
         -- Game data rather than a record: it is only looked up, so a quest that
         -- names a recipe finds it without opening the window again.
         recipeCatalog = {},
+        -- Texts of quests as their windows showed them, see Services/QuestTexts.lua,
+        -- and the client's quest lines, see Services/QuestLines.lua. Game data,
+        -- the same for every character, so it is kept once.
+        questTexts = {},
+        questLines = {},
     }
 end
 

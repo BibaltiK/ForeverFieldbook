@@ -94,7 +94,7 @@ Eine ausgeschaltete Kategorie zeichnet nichts Neues auf, löscht aber nichts.
 | Option (`ForeverFieldbookDB.options`) | Befehl | Wirkung |
 | --- | --- | --- |
 | `debug` | `/ff debug` | Gibt jede aufgezeichnete Aktion im Chat aus (`ns.Debug`). |
-| `timing` | `/ff timing` | Gibt Dauer von Tab-Öffnen und Portrait-Zeichnen aus (`ns.Timing`). |
+| `timing` | `/ff timing` | Gibt Dauer von Tab-Öffnen, Portrait-Zeichnen und Neuberechnung der Überlieferung (`lore: … ms (… terms, … stories)`) aus (`ns.Timing`). |
 | `showIDs` | – | Zeigt interne IDs (Kreatur, Gegenstand, Karte) in Detailansichten. |
 
 Die Seite **Debug** in den Optionen (`Options/Debug.lua`) zeigt dieselben drei Schalter und
@@ -363,7 +363,8 @@ erscheinen nur in der Zauberzählung.
 
 Schlüssel: `n` Titel, `l` Stufe, `m` Karte, `s` erstmals gesehen, `t` angenommen, `d`
 abgegeben, `turnins`, `items` Belohnungen, `o` Ziele `{ text, count, item }`, `g/gn`
-Startkreatur/-objekt, `i` Startgegenstand, `e/en` Abgabe, `spots`, `p` übergebene Gegenstände.
+Startkreatur/-objekt, `i` Startgegenstand, `e/en` Abgabe, `spots`, `p` übergebene Gegenstände,
+`ql` Questreihe, `pv` vorherige Quest, `h` nachgetragen (siehe 4.8.2).
 
 | Ereignis | Wirkung (nur mit `quests`) |
 | --- | --- |
@@ -383,6 +384,54 @@ Taschenzuwachs bei `BAG_UPDATE_DELAYED`; spätestens nach 5 s erzwungen. Dann je
 
 Status (abgeleitet, nicht gespeichert): `active` (im Log), `done` (`turnins > 0` oder vom
 Client als abgeschlossen markiert), sonst `open`.
+
+#### 4.8.1 Questtexte (`Services/QuestTexts.lua`)
+
+- Speicher: **einmal für den Account** in `sharedDB.questTexts[questID] = { d, o, p, r, l, s, t }`
+  (Beschreibung, Ziel, Fortschritt, Abschluss, Locale, erstmals, zuletzt geändert). Nicht in
+  den Scopes; die Ansichten zeigen einen Text nur, wenn die Quest im aktiven Modus erfasst ist
+  (`QuestTexts.Get` prüft `Quests.Get`).
+- Gate `quests` (`QuestTexts.Store`). Quest-ID aus `Quests.OpenQuestID()` (`GetQuestID`).
+
+| Ereignis | Teil |
+| --- | --- |
+| `QUEST_DETAIL` | `d` = `GetQuestText()`, `o` = `GetObjectiveText()` |
+| `QUEST_PROGRESS` | `p` = `GetProgressText()` |
+| `QUEST_COMPLETE` | `r` = `GetRewardText()` |
+| `ScanLog` (Abschnitt 4.8) | `d`, `o` aus `GetQuestLogQuestText(logIndex)`, nur solange kein `d` in dieser Locale steht |
+
+- Leere oder geheime Teile überschreiben nie. Ein Text einer anderen Locale ersetzt den ganzen
+  Eintrag (`s` bleibt). `DataChanged` nur bei Änderung.
+- Der Spielername wird als ganzes Wort zu `$N` (Wortgrenze: kein Buchstabe, keine Ziffer, kein
+  UTF-8-Byte davor/danach); Anzeige setzt den Namen des lesenden Charakters ein, `$B`/`|n` werden
+  Zeilenumbrüche. **Rasse und Klasse werden nicht ersetzt** (dt. „Krieger“ ist Ein- und Mehrzahl).
+- Quest-Detail: Gruppe „Questtext“ mit einer Zeile je Teil (Tooltip = Text, Klick = Textfenster
+  zum Kopieren); Fakt „Questreihe“; Gruppe „Questreihe“ mit „Davor“/„Danach“
+  (`QuestLines.Neighbours`). Quest-Tooltip einer Quest außerhalb des Logs zeigt das gespeicherte
+  `o` über „Nicht in deinem Questlog“.
+
+#### 4.8.2 Questreihen, Ketten, Nachtrag (`Services/QuestLines.lua`)
+
+- **Questreihe:** `C_QuestLine.GetQuestLineInfo(questID)` (ohne Karte, sonst mit aktueller
+  Karte) bei `QUEST_DETAIL`, `QUEST_ACCEPTED`, `ScanLog` und Nachtrag; je Quest höchstens
+  **einmal pro Sitzung** gefragt. Katalog `sharedDB.questLines[lineID] = { n, q, c }`; `q` aus
+  `GetQuestLineQuests` (neu gelesen, wenn die Quest fehlt). Quest bekommt `ql` in allen Scopes.
+  Gate `quests`. Liefert der Client nichts, bleibt `ql` leer (Forever: im Spiel prüfen).
+- **Kette `pv`** bei `QUEST_ACCEPTED`, aus `characterDB.quests`, nur wenn noch kein `pv`:
+  (a) letzte `QUEST_TURNED_IN` ≤ 120 s her, andere Quest, deren `e` = `g` der neuen;
+  (b) eine Quest, deren Belohnungen (`items`) den Startgegenstand `i` enthalten;
+  (c) eine Quest, deren übergebene Gegenstände (`p`) `i` oder einen benötigten Gegenstand
+  (`Items.NeededFor`) enthalten. Bei mehreren Treffern die kleinste ID. In allen Scopes.
+- **Nachbarn** (`Neighbours`): erfasste Quest davor/danach in `q` der Reihe, sonst `pv` bzw. die
+  Quest mit `pv` = diese (kleinste ID). Nie erfasste IDs der Reihe werden übersprungen.
+- **Nachtrag erledigter Quests:** 15 s nach `PLAYER_LOGIN` → `ImportCompleted`: alle IDs aus
+  `C_QuestLog.GetAllCompletedQuestIDs()`, die weder in `characterDB.quests` noch in
+  `meta.questsUntitled` stehen. Je Sekunde 20 IDs; im Kampf 10 s Pause. Titel aus
+  `GetTitleForQuestID`, sonst `RequestLoadQuestByID` und Warten auf `QUEST_DATA_LOAD_RESULT`
+  (ohne Titel oder `success = false` → `meta.questsUntitled[id] = true`, nie wieder gefragt).
+  Anlage je Scope nur, wenn dort noch kein Eintrag steht: `{ turnins = 0, n, h = true }`
+  **ohne `s`/`t`/`d`**, danach Questreihe. `DataChanged` 2 s entprellt. Gate `quests` bei jedem
+  Schritt; Pause bricht die Warteschlange ab (nächster Login macht weiter).
 
 ### 4.9 Quest-Gegenstände (`Services/QuestItems.lua`)
 
@@ -527,6 +576,10 @@ Ungefährer Ort bei trade, duel, emote, buff.
   erneut durchgeblättert.
 - Speichern je Scope: `reads + 1`, `firstRead(+By)` beim Anlegen, `lastRead(+By)`, Seiten,
   `finished` bei erreichtem Ende, `partial` = nicht (fertig und lückenlos), `maps`.
+- Vorlesen (`Services/BooksSpoken.lua`): zuerst Spokens öffentliche Buchfunktionen
+  (`FindBook(title, erste Seite)`, `ReadBookFrom(page, book)`, `IsReadingBook`, `StopBook`;
+  nicht, wenn `IsPartOn("readables")` false ist). Findet `FindBook` nichts, die internen
+  Funktionen von `SpokenReadables` wie bisher (Seiten-ID per Prüfsumme, `HasAudio`).
 - Herkunft: Gegenstand, der ≤ 3 s vorher benutzt wurde und dessen Name zum Titel passt (`itemID`,
   `startsQuest`), sonst präziser Fundort und Instanzname.
 - Markierungen (`marks[page]`) behalten Bytebereich und Text; Farben red/green/blue/violet.
@@ -586,8 +639,10 @@ Ungefährer Ort bei trade, duel, emote, buff.
 
 ### 4.19 Daten: Export, Import, Reset (`Services/Backup.lua`, `DataSets.lua`)
 
-- Datensätze: notes, bestiary, books, compendium, quests, recipes, fishing, gathering,
-  crafting, encounters, instances, chronicle, goals, collection. Notizen und Ziele gelten nur
+- Datensätze: notes, bestiary, books, compendium, quests, questTexts, recipes, fishing,
+  gathering, crafting, encounters, instances, chronicle, goals, collection. `questTexts` liest
+  in beiden Modi dieselben Account-Tabellen `sharedDB.questTexts` und `sharedDB.questLines`
+  (nicht gezählt); ein Reset im Charaktermodus leert sie daher für alle Charaktere. Notizen und Ziele gelten nur
   für den gewählten Modus.
 - Export `FFB1:` + `Z:` (deflate per `C_EncodingUtil`) oder `B:` + Base64; Inhalt
   `{ v, addon, at, mode, sets }`, ohne Codeausführung geparst (`Shared/Codec.lua`).
@@ -600,6 +655,68 @@ Ungefährer Ort bei trade, duel, emote, buff.
   Filter, Datenmodus und Besorgungen bleiben. „Delete older…“ löscht nach letzter Aktivität,
   Einträge ohne Datum bleiben.
 
+### 4.20 Vorlesen mit Spoken (`Services/SpokenStories.lua`, `UI/Widgets/SpeakButton.lua`)
+
+- Nur öffentliche Funktionen von `_G.Spoken`, wenn `Spoken:IsCompatible(1)`; jeder Aufruf per
+  `pcall`. Ohne Spoken: keine Knöpfe, keine Fehler.
+- `HasStory(kind, id)` entscheidet, ob ein Knopf erscheint (false ohne Sprachpaket, mit
+  abgeschaltetem Modul oder gesperrter Geschichte). Arten: `quest` (questID), `boss`
+  (encounterID), `instance` (instanceID = 8. Wert von `GetInstanceInfo`).
+- Knopf „Vorlesen“/„Stopp“ unten links in Quest- und Instanz-Detail; Bosszeilen einer Instanz:
+  **Rechtsklick** (Tooltip „Rechtsklick: Geschichte vorlesen“). Der Knopf prüft jede Sekunde
+  (`OnUpdate`, nur sichtbar), ob noch vorgelesen wird.
+- Mehrere Geschichten (`SpokenStories.Play(kind, ids)`): nur die mit `HasStory`. Spricht nichts
+  (`GetNowPlaying() == nil`), startet die erste, die übrigen werden **rückwärts** eingereiht,
+  sonst alle rückwärts – Spoken stellt jede Geschichte direkt hinter die sprechende Zeile.
+  Reihenfolge im Spiel nicht verifiziert (Abschnitt 9).
+- Quest-Geschichte = erster vertonter Teil (Angebot, Fortschritt, nach Abgabe Abschluss),
+  wie Spokens Kompendium.
+- Überlieferung: Knopf unten links spielt alle Kapitel eines Strangs (`Play("quest", quests)`);
+  das Rechtsklickmenü eines Kapitels hat „Vorlesen“/„Stopp“, wenn `HasStory` wahr ist.
+
+### 4.21 Überlieferung (`Services/Lore.lua`, `Modules/Lore/*`)
+
+- **Speichert nichts außer Korrekturen.** Alles wird aus den Daten des aktiven Modus
+  berechnet: lazy beim ersten Aufruf nach `DataChanged` (Dirty-Flag), dann gecacht.
+  Erwähnungen pro Quest/Buch werden mit Stempel (`t` des Texts bzw. `lastRead` + Seitenzahl,
+  plus Größe des Wörterbuchs) gecacht; ein neuer Begriff im Wörterbuch tokenisiert alle Texte
+  neu. Aufrufer: Tab Überlieferung, Detail von Quest (Gruppe „Handlungsstrang“), Kreatur
+  („Erwähnt in“) und Buch („Handlungsstränge“), globale Suche.
+- **Wörterbuch:** Personen = Namen aller NPCs/Mobs (`Bestiary.All`), bei gleichem Namen
+  gewinnt der NPC vor dem Mob, dann die kleinste ID; Orte = `Compat.MapName` aller `quest.m` und Karten des Bestiariums,
+  Subzonen von Angel-/Sammelorten; Gegenstände = `itemsDB.items[].n`; Gruppen = Namensteile
+  (getrennt an Leerzeichen/Bindestrich, ≥ 4 Zeichen), die ≥ 2 Kreaturennamen teilen. Schlüssel
+  = normalisierte Wörter (`Util.Normalize`, `%w+`), mind. 3 Zeichen; Treffer: längster zuerst.
+- **Gewicht** eines Begriffs = `log(N/df)` mit N = Quests mit Text; nur bei
+  `2 ≤ df ≤ max(6, floor(0,1·N))` und nicht ignoriert.
+- **Paarpunkte:** Summe gemeinsamer Gewichte + 1,0 bei gemeinsamem `g`/`e` (nur Kreaturen-ID)
+  + 0,5 je gemeinsamem normalisierten Zieltext. Kante ab **2,5** (`LINK_THRESHOLD`). Immer
+  verbunden: gleiche `ql`, `pv`-Kette (Vorgänger wird Knoten, auch ohne Text). Knoten sind nur
+  Quests mit Text, `ql` oder `pv`.
+- **Schlüssel:** `ql:<id>` (häufigste Questreihe) > `t:<stärkster Begriff mit count ≥ 2>` >
+  `q:<kleinste questID>`; eigene Stränge `u:<n>`. Name: `lore.names[key]` > Questreihenname >
+  Begriffsname > Questtitel > „Unbenannter Strang“. Ein Strang braucht ≥ 2 Quests oder eine
+  angeheftete.
+- **Kapitelfolge:** Questreihen (nach erster Begegnung) in ihrer Reihenfolge, dann lose Quests
+  nach `t`/`s`/`d`. `first`/`last` aus denselben Feldern (0 = ohne Datum, nachgetragen).
+- **Korrekturen** in `ForeverFieldbookDB.lore` (Account, kein Datensatz, kein Export):
+  `names[key]`, `pins[questID]=key`, `out[questID]=true`, `merged[key]=key` (Ketten aufgelöst,
+  Schleifenschutz; keine Zusammenlegung in sich selbst), `ignore[termKey]=true`, `nextStory`.
+  Vorrang vor den Regeln. „Alle Korrekturen zurücknehmen“ leert alles außer `nextStory`.
+  Nach jeder Korrektur `DataChanged` und `Book:Refresh()`.
+- **Hintergrund (Bücher):** Erwähnungen in den Seitentexten (`Books.PageText`) der Bibliothek
+  des aktiven Modus; Punktzahl = Summe der Gewichte der Strang-Begriffe, die das Buch nennt.
+  Ab **2,5** (`BOOK_THRESHOLD`), höchstens 5 pro Strang, stärkste zuerst.
+- **Register:** jeder Begriff, den ≥ 1 Questtext oder Buch nennt (auch ohne Gewicht), mit
+  Quests, Büchern, `count` = beide zusammen; „Bündelt Stränge“ = Ja (Gewicht), Ignoriert oder
+  „Nein, zu selten oder zu häufig“. Personen zeigen ihre vergebenen/angenommenen Quests.
+- **Tab:** `lore`, Abschnitt Records, Reihenfolge 115. Filter `lore` (stories/register),
+  `loreKind`, `loreSort` (name/size/recent; im Register size/recent = nach `count`),
+  `loreGroup` (continent/zone/none, nur Stränge), `loreDate` (Basis `first`, „zuletzt“ =
+  `last`). Ziel von `Book:Select("lore", target)`: Strangschlüssel oder `term:<key>`. Keine
+  Neu-Zahl am Tab. Suche: Strangname, Questtitel, alle Questtextteile; Präfixe `zone:`
+  (Karten der Quests), `mob:` (Personen-Begriffe, `g`/`e`), `item:` (Gegenstands-Begriffe).
+
 ---
 
 ## 5. Oberfläche und Befehle
@@ -610,7 +727,8 @@ Ungefährer Ort bei trade, duel, emote, buff.
   `professions`→`crafting`). Unbekannt → Usage-Text.
 - Einzige Globals außer SavedVariables: `SLASH_FOREVERFIELDBOOK1/2`,
   `SlashCmdList.FOREVERFIELDBOOK`, `ForeverFieldbook_OnAddonCompartmentClick`.
-- Fenster 980×600 bis 1400×900, Position/Größe gespeichert; Verlauf „Zurück“ max. 50 Schritte,
+- Fenster 980×630 bis 1400×900 (Mindesthöhe 630 seit dem Tab Überlieferung, damit alle Tabs
+  passen), Position/Größe gespeichert; Verlauf „Zurück“ max. 50 Schritte,
   neu beim Öffnen.
 - Fähigkeitenfenster: zeigt das Ziel, wenn es ein bekannter **Mob** des aktiven Modus ist
   (NPCs nie) und `showTargetInfo` an ist; bei `targetInfo.shown` (Standard `true`) bleibt es
@@ -668,6 +786,9 @@ Ungefährer Ort bei trade, duel, emote, buff.
 | 1 s | Gruppen-Scan | `Services/Encounters.lua` |
 | 600 s | Buff-Sperre je Richtung/Spieler/Zauber | `Services/Encounters.lua` |
 | 900 s | Wiedereintritt in Instanzlauf | `Services/Instances.lua` |
+| 120 s | Abgabe → Annahme gilt als Kette (`pv`) | `Services/QuestLines.lua` |
+| 15 s / 1 s / 10 s / 2 s | Nachtrag erledigter Quests: Start nach Login / Takt / Kampfpause / `DataChanged` | `Services/QuestLines.lua` |
+| 1 s | Vorlesen-Knopf prüft den Zustand | `UI/Widgets/SpeakButton.lua` |
 | 300 s / 60 s / 5 s / 3 s | Boss-Würfeln / Boss-Persönliche Beute / Boss-Tod / Ruhezeit nach Fenstern | `Services/Instances.lua` |
 | 60 s | Instanz-Sperren höchstens so oft anfragen | `Services/Instances.lua` |
 | 3 s | Gegenstand benutzt → Text geöffnet | `Services/BookOrigins.lua` |
@@ -686,11 +807,14 @@ Ungefährer Ort bei trade, duel, emote, buff.
 | Chronik-Ereignisse pro Scope | 2000 |
 | Rezepte pro Berufsfenster / Lehrerliste | 2000 |
 | Buchseiten | 255 |
+| Nachtrag erledigter Quests je Takt | 20 |
 | Zurück-Verlauf | 50 |
 | Rezepte im Item-Tooltip | 8 |
 | Zeilen im Fähigkeitenfenster | 6 |
 | Übersicht | Quests 6, Kreaturen 12, Händler 6, Ressourcen 9, Angelorte 6, Seltene 6, Dienste unbegrenzt |
 | Rekursionstiefe Besorgungsbaum | 6 |
+| Beteiligte eines Strangs / Hintergrundbücher | 12 / 5 |
+| Detail-Linkliste der Überlieferung über dem Pergament | 170 px |
 
 ---
 
@@ -722,11 +846,30 @@ Ungefährer Ort bei trade, duel, emote, buff.
   Kreatur gesichtet wird.
 - Verlernte Rezepte bleiben mit `recipesKnown[id] = false` gespeichert und werden nicht als
   gelernt angezeigt.
+- Nachgetragene erledigte Quests (`h = true`) haben kein Datum: keine Chronik-Einträge, kein
+  Datumsfilter-Treffer, keine Neu-Zahl. Nach einem Reset der Quests trägt der nächste Login sie
+  erneut nach.
+- Questtexte nennen die Rasse und Klasse des Charakters, der sie erfasst hat (nur der Name
+  wird ersetzt).
+- Eine Quest ohne Questreihe und ohne Kette zeigt keine Gruppe „Questreihe“.
+- Nachgetragene Quests ohne Text bündeln nur über `ql`/`pv`; lose bleiben sie außerhalb aller
+  Stränge, bis man sie per Rechtsklick verschiebt.
+- Ein Strangschlüssel `t:…` kann wechseln, wenn ein anderer Begriff stärker wird; ein
+  ausgewählter Strang verschwindet dann aus der Auswahl. Umbenennungen hängen am Schlüssel.
+- Mit wenigen Questtexten (N klein) haben Begriffe, die alle Texte nennen, Gewicht 0 und
+  bündeln nichts.
 
 ## 9. Auffälligkeiten im Code (Absicht ungeklärt – bei Funden zuerst hier prüfen)
 
-Derzeit keine offenen Punkte. Neue Funde hier eintragen, bis geklärt ist, ob sie gewollt
-sind (dann nach Abschnitt 8) oder behoben werden.
+- **Reihenfolge beim Vorlesen mehrerer Geschichten** (`SpokenStories.Play`): Die
+  Rückwärts-Einreihung nimmt an, dass Spoken jede Geschichte direkt hinter die sprechende Zeile
+  stellt (`PlayStory` → `source:PlayNow`). Im Spiel noch nicht bestätigt; kommt die Reihenfolge
+  verkehrt heraus, ist diese Annahme falsch.
+- **Laufzeit der Überlieferung:** Neuberechnung nach jedem `DataChanged`, sobald ein
+  Quest-, Kreaturen- oder Buch-Detail oder der Tab sie braucht. Bei großen Datenbeständen
+  ungemessen; `/ff timing` zeigt die Dauer. Bei spürbaren Rucklern Aufbau aufteilen.
+- **Questreihen auf WoW Forever:** Ob `C_QuestLine.GetQuestLineInfo` für alte Inhalte Daten
+  liefert, ist ungeprüft. Ohne Daten tragen nur die abgeleiteten Ketten (`pv`).
 
 ## 10. Bekannte Abweichungen Doku ↔ Code
 

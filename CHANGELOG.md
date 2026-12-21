@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+- Quests: the Fieldbook keeps the **texts of quests**: the description and objective of
+  the offer, the progress text and the completion text, also for quests already in your
+  log. The game shows them only while a quest window is open or the quest is in the log,
+  so they are kept once for the account and stay after the quest is handed in. The
+  detail view of a quest lists them under **Quest text**: the tooltip shows a part, a
+  click opens it to read and copy. Your name is stored as a placeholder and shows the
+  name of the character who reads. A quest that left the log shows its objective in its
+  tooltip. New data set **Quest texts** on the Data page.
+- Quests: the detail view names the **quest line** the game knows for a quest and links
+  the recorded quests **before** and **after** it. Without a quest line, a quest follows
+  the one before it when you accept it from the character who took that quest within two
+  minutes of handing it in, or when that quest gave or handed over the item it starts
+  from or needs.
+- Quests: quests your character completed before they were recorded are added once after
+  login, with their title and quest line but without a date, 20 per second and never in
+  combat. They do not appear in the chronicle.
+- Spoken: with the optional addon **Spoken**, **Read aloud** in the detail view of a
+  quest or an instance plays its story, and a right click on a boss of an instance plays
+  the boss's story, wherever a voice pack of Spoken has it. The library asks Spoken's
+  public functions first and Spoken Readables as before for writings they do not find.
+- New tab **Lore**: **stories** made of your quests. Quests of one quest line or chain
+  always form one story; other quests join a story when their texts name the same rare
+  persons, places, groups or items, or share a quest giver or objective. A story shows
+  its quests as chapters on parchment with description and completion, its participants
+  and, as background, the writings of your library that name the same terms. The
+  bundling can be corrected: rename, merge, move a quest into another or a new story,
+  take it out, or stop bundling by a term; corrections are kept for the account.
+  **Read aloud** plays every chapter with Spoken. `/ff lore` opens the tab.
+- Lore: the **register** lists every person, place, group and item that your quest
+  texts and writings name, with its record, its stories, the quests a person gives and
+  takes back, and the quests and writings that name it.
+- Bestiary, library and quests: the detail views link back to the lore (**Named in**,
+  **Stories**, **Story**). The search tab also finds stories.
+- Window: the smallest size is now 980 × 630, so all tabs fit.
+- Help, guides, DEBUG.md and tests updated.
+
 ## v1.60.1-0.7.3
 
 - Loot: a loot window is now read as soon as it is ready. With fast auto loot the

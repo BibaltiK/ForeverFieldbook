@@ -18,7 +18,7 @@ Fenster.
 Die Tabs links beginnen mit
 Übersicht, Zielen und Suche, danach folgen vier Gruppen: **Welt** (Bestiarium, Quests,
 Begegnungen), **Funde** (Gegenstände, Sammlung), **Handwerk** (Rohstoffe, Angeln, Rezepte,
-Berufe) und **Aufzeichnungen** (Bibliothek, Notizen, Chronik).
+Berufe) und **Aufzeichnungen** (Bibliothek, Überlieferung, Notizen, Chronik).
 
 Eine grüne Zahl neben einem Tab zählt die Einträge, die seit dem letzten Öffnen in
 dieser Sitzung hinzugekommen sind. Ein Klick auf eine Kachel der Übersicht öffnet den
@@ -28,7 +28,7 @@ zurück. Bis zu 50 Schritte werden gemerkt; beim erneuten Öffnen des Fensters b
 die Liste von vorn.
 
 Du verschiebst das Fenster durch Ziehen und änderst seine Größe an der unteren rechten
-Ecke, von 980 × 600 bis 1400 × 900 Pixel, damit auch in einem kleinen Spielfenster alle
+Ecke, von 980 × 630 bis 1400 × 900 Pixel, damit auch in einem kleinen Spielfenster alle
 Tabs Platz haben. Position und Größe werden gespeichert. Das Fenster hat einen
 deckenden Hintergrund, sodass andere Fenster, der Chat und Namensplaketten nicht durch
 seine Seiten scheinen. Die Zeile unter dem Titel zeigt die Addon-Version und ob der

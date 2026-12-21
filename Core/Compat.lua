@@ -298,6 +298,113 @@ local function readable(value)
     return value
 end
 
+-- The functions of the open quest window that give its texts: "d" the
+-- description and "o" the objective of an offered quest, "p" the text of the
+-- progress window and "r" that of the reward window.
+local QUEST_WINDOW_TEXTS = {
+    d = "GetQuestText",
+    o = "GetObjectiveText",
+    p = "GetProgressText",
+    r = "GetRewardText",
+}
+
+-- A text of the open quest window, or nil when the window shows none.
+function Compat.QuestWindowText(part)
+    local read = _G[QUEST_WINDOW_TEXTS[part]]
+    if type(read) ~= "function" then
+        return nil
+    end
+
+    return readable(read())
+end
+
+-- The description and objective of the quest at `logIndex` of the quest log.
+function Compat.QuestLogTexts(logIndex)
+    if type(GetQuestLogQuestText) ~= "function" then
+        return nil
+    end
+
+    local description, objective = GetQuestLogQuestText(logIndex)
+    return readable(description), readable(objective)
+end
+
+---@return QuestLineInfo?
+local function questLineInfo(questID, mapID)
+    local ok, info = pcall(C_QuestLine.GetQuestLineInfo, questID, mapID)
+    if ok and type(info) == "table" then
+        return info
+    end
+
+    return nil
+end
+
+-- The quest line of `questID`: its id, name and whether it is a campaign, or
+-- nil where the client knows none. Some clients only answer for the map the
+-- line's quest giver stands on, so the current map is asked second.
+function Compat.QuestLine(questID)
+    if not (C_QuestLine and C_QuestLine.GetQuestLineInfo) then
+        return nil
+    end
+
+    local info = questLineInfo(questID)
+    if not info then
+        local mapID = Compat.CurrentMapID()
+        info = mapID and questLineInfo(questID, mapID)
+    end
+    if not info then
+        return nil
+    end
+
+    local lineID = info.questLineID
+    if type(lineID) ~= "number" or Compat.IsSecret(lineID) or lineID == 0 then
+        return nil
+    end
+
+    return lineID, readable(info.questLineName), Compat.Boolean(info.isCampaign) or nil
+end
+
+-- The quests of a quest line in their order, or nil.
+function Compat.QuestLineQuests(lineID)
+    local api = C_QuestLine
+    if not (api and api.GetQuestLineQuests) then
+        return nil
+    end
+
+    local ok, questIDs = pcall(api.GetQuestLineQuests, lineID)
+    if not (ok and type(questIDs) == "table") then
+        return nil
+    end
+
+    local out = {}
+    for _, questID in ipairs(questIDs) do
+        if type(questID) == "number" and not Compat.IsSecret(questID) then
+            out[#out + 1] = questID
+        end
+    end
+
+    return #out > 0 and out or nil
+end
+
+-- Ids of every quest the character completed, as a list.
+function Compat.CompletedQuestIDs()
+    if not (C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs) then
+        return {}
+    end
+
+    return C_QuestLog.GetAllCompletedQuestIDs() or {}
+end
+
+-- The title of any quest, or nil until the client has loaded it. `request`
+-- asks the server for it; QUEST_DATA_LOAD_RESULT tells when it arrived.
+function Compat.QuestTitle(questID, request)
+    local title = C_QuestLog.GetTitleForQuestID and readable(C_QuestLog.GetTitleForQuestID(questID))
+    if not title and request and C_QuestLog.RequestLoadQuestByID then
+        C_QuestLog.RequestLoadQuestByID(questID)
+    end
+
+    return title
+end
+
 -- The second value of UnitName is the surname on WoW Forever. On Retail it is the
 -- realm, which is missing for players of the own realm.
 function Compat.PlayerFullName(unit)

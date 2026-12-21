@@ -171,8 +171,9 @@ local function appendHandInSpots(spots, questRows)
 end
 
 -- Returns the rows of the origin list and the places the map button shows:
--- where the writing was found and where it is handed in.
-local function originGroups(entry)
+-- where the writing was found and where it is handed in. The list ends with
+-- the stories the writing is background of.
+local function originGroups(key, entry)
     local questRows = BookOrigins.Quests(entry)
     local spots = findSpots(entry)
     local groups = {}
@@ -180,6 +181,12 @@ local function originGroups(entry)
     LinkRows.AddGroup(groups, "received", L["Received from"], receivedRows(entry, questRows))
     LinkRows.AddGroup(groups, "quests", L["Quests"], questLinkRows(questRows))
     LinkRows.AddGroup(groups, "handin", L["Handed in to"], handInRows(questRows))
+    LinkRows.AddGroup(
+        groups,
+        "stories",
+        L["Stories: %d"],
+        ns.Modules.LoreDetail.StoryRows(ns.Services.Lore.BookStories(key))
+    )
 
     local data = {}
     ns.Widgets.AppendGroups(data, groups, "bookdetail:")
@@ -348,7 +355,7 @@ function BooksDetail.Build(parent)
         status:SetText(table.concat(statusLines, "   "))
         history:SetFacts(historyFacts(entry))
 
-        showOrigin(originGroups(entry))
+        showOrigin(originGroups(object.key, entry))
 
         pages:SetPages(pageTexts(entry))
         pages.frame:Show()

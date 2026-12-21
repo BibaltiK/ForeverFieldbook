@@ -309,6 +309,40 @@ Search.relations = {
     crafting = {
         item = recipeItem,
     },
+    -- Stories of the lore tab: their zones, their persons and items, and the
+    -- partners and items of their quests.
+    lore = {
+        zone = function(story, _, test)
+            return anyKey(story.maps, test)
+        end,
+        item = function(story, _, test)
+            for _, entry in ipairs(story.terms) do
+                local term = ns.Services.Lore.Term(entry.key)
+                if term and term.kind == "item" and test(term.target) then
+                    return true
+                end
+            end
+            return false
+        end,
+        mob = function(story, _, test)
+            for _, entry in ipairs(story.terms) do
+                local term = ns.Services.Lore.Term(entry.key)
+                if term and term.kind == "person" and test(term.target) then
+                    return true
+                end
+            end
+            for _, questID in ipairs(story.quests) do
+                local quest = ns.Services.Quests.Get(questID)
+                if
+                    quest
+                    and ((type(quest.g) == "number" and test(quest.g)) or (type(quest.e) == "number" and test(quest.e)))
+                then
+                    return true
+                end
+            end
+            return false
+        end,
+    },
     books = {
         zone = function(entry, _, test)
             return anyKey(entry.maps, test)
