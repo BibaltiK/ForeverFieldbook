@@ -555,7 +555,7 @@ ns.UI.Help.topics = {
         module = "lore",
         sections = {
             {
-                "The stories of your quests. Quests of one quest line or chain belong together; other quests join a story when their texts name the same rare persons, places, groups or items, or when they share a quest giver or an objective.",
+                "The stories of your quests. Quests of one storyline of the Warcraft Wiki (shipped with the addon), one quest line or one chain belong together; other quests join a story when their texts name the same rare persons, places, groups or items, or when they share a quest giver or an objective. Only quests you recorded appear.",
                 {
                     "Stories and Register",
                     "Stories lists the bundled quests; Register lists every person, place, group and item the quest texts and writings name.",
@@ -566,7 +566,7 @@ ns.UI.Help.topics = {
                 },
                 {
                     "Chapters on the parchment",
-                    "Each quest of the story with its description and completion, quest lines first in their order, then the other quests in the order you met them.",
+                    "Each quest of the story with its description and completion, or its objective when both are missing: storylines in their order with side quests last, then quest lines in their order, then the other quests in the order you met them.",
                 },
                 {
                     "Participants and Background",
@@ -605,7 +605,7 @@ ns.UI.Help.topics = {
                 { "Click an item or creature", "Opens its record." },
                 {
                     "Click a part of the quest text",
-                    "Opens the description, objective, progress or completion text to read and copy. The quest windows give these texts; they are kept after the quest left the log.",
+                    "Opens the description, objective, progress or completion text to read and copy. The quest windows give these texts; they are kept after the quest left the log. With the QuestieDB addon, a quest without a stored objective shows the one QuestieDB has.",
                 },
                 {
                     "Before and After",

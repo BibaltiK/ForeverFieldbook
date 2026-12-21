@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- Lore: the addon ships the **storylines of the Warcraft Wiki** for WoW Forever (as
+  compiled by LoreForever, CC BY-SA 4.0). Quests of one storyline always form one story,
+  also without recorded texts, named after the first of them you recorded, with chapters
+  in story order and side quests last. Only quests you recorded appear.
+- Lore and quests: with the optional addon **QuestieDB**, a quest follows the quest
+  QuestieDB names before it, in the stories and under **Before** and **After**. Nothing of
+  QuestieDB is shipped.
+- Quests and lore: with QuestieDB, a recorded quest without a stored objective shows the
+  objective QuestieDB has (marked **Objective (QuestieDB)**), and a quest without a title
+  takes its name from QuestieDB. These texts are read while the game runs and never stored.
+- Lore: a chapter without description and completion shows the quest's objective instead
+  of "Quest text not recorded." when one is known.
+- Lore: a story whose key changes to its storyline loses an earlier renaming.
+- Development: scripts in `tools/storydata` generate the story data and can turn a local
+  export of the client table QuestLineXQuest into quest-line data. That data is not
+  shipped: WoW Forever 1.60.1 lists only three new quest lines there. All Python tests now
+  run in CI.
+- Help, guides, README, license notes, DEBUG.md and tests updated.
+
 ## v1.60.1-0.8.0
 
 - Quests: the Fieldbook keeps the **texts of quests**: the description and objective of

@@ -254,7 +254,10 @@ end
 
 function Quests.Title(questID)
     local quest = Quests.Get(questID)
-    return quest and quest.n or C_QuestLog.GetTitleForQuestID(questID) or ns.L["Quest #%d"]:format(questID)
+    return quest and quest.n
+        or C_QuestLog.GetTitleForQuestID(questID)
+        or ns.Services.StoryData.QuestName(questID)
+        or ns.L["Quest #%d"]:format(questID)
 end
 
 -- Lists and the toolbar ask for the status of every quest on each rebuild, so

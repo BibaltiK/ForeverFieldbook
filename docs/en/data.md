@@ -98,6 +98,17 @@ Only what the Fieldbook needs is stored. Encounters keep player names, classes,
 races, levels, guilds and counts, but never whisper or emote texts. Imports are parsed
 as data, never executed as code.
 
+## Shipped story data
+
+The addon ships one data file of its own: `Data/Storylines.lua`, the storylines of the
+[Warcraft Wiki](https://warcraft.wiki.gg/wiki/Category:Zone_storylines) as compiled by
+[LoreForever](https://github.com/mliudev/LoreForever), licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). It holds quest ids in
+story order, side quests, an English name and the faction; the lore tab uses it to bundle
+and order the quests you recorded, never to show quests you have not met. With the
+optional addon **QuestieDB**, the quests before a quest, missing titles and missing
+objectives are read from it while the game runs and never stored. Neither is a data set: they are not exported and not reset.
+
 This concludes the tour of everyday use. The final chapter collects commands,
 troubleshooting and technical notes.
 

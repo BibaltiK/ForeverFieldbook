@@ -246,7 +246,10 @@ aktiven Datenmodus erfasst ist. Der Name deines Charakters wird als Platzhalter
 gespeichert und zeigt den Namen des Charakters, der liest. Die Detailansicht listet die
 Teile unter **Questtext**: Der Tooltip zeigt einen Teil, ein Klick öffnet ihn in einem
 Fenster zum Lesen und Kopieren. Eine Quest, die das Log verlassen hat, zeigt ihr
-gespeichertes Ziel im Tooltip.
+gespeichertes Ziel im Tooltip. Ist das optionale Addon **QuestieDB** installiert, zeigt eine
+erfasste Quest ohne gespeichertes Ziel das Ziel aus QuestieDB, als **Ziel (QuestieDB)**; es
+wird nicht gespeichert, und ein Text aus dem Questfenster hat Vorrang. Beschreibung und
+Abschluss liefert QuestieDB nicht.
 
 Wo das Spiel eine **Questreihe** nennt, zeigt die Detailansicht sie und verlinkt die
 erfassten Quests **davor** und **danach**; Quests der Reihe, die du nie getroffen hast,
@@ -337,8 +340,14 @@ nicht erlebt hast, erscheinen nicht.
 
 **Handlungsstränge** bündeln Quests, die zusammengehören:
 
+- Quests eines Handlungsstrangs des Warcraft Wiki, der mit dem Addon geliefert wird (siehe
+  [mitgelieferte Daten](data.md#mitgelieferte-daten-zu-geschichten)), bilden immer einen
+  Strang. Er heißt wie die erste Quest daraus, die du erfasst hast, und seine Kapitel folgen
+  der Reihenfolge der Geschichte, Nebenquests zuletzt. Es erscheinen nur Quests, die du
+  erfasst hast.
 - Quests einer Questreihe oder einer Kette, die du nacheinander angenommen hast, bilden
-  immer einen Strang, benannt nach der Questreihe.
+  immer einen Strang, benannt nach der Questreihe. Mit dem optionalen Addon QuestieDB folgt
+  eine Quest auch der Quest, die QuestieDB als vorherige nennt.
 - Andere Quests kommen in einen Strang, wenn ihre Texte dieselben **seltenen** Personen,
   Orte, Gruppen oder Gegenstände nennen. Ein Begriff zählt, wenn mindestens zwei und
   höchstens ein Zehntel deiner Questtexte (oder sechs) ihn nennen; Namen wie eine
@@ -349,8 +358,10 @@ nicht erlebt hast, erscheinen nicht.
 Die Liste zeigt jeden Strang mit seiner Hauptzone und der Zahl seiner Quests, gruppiert
 nach Kontinent oder Zone, sortiert nach A-Z, Größe oder zuletzt erlebt, und gefiltert
 nach Datum. Die Suche findet auch Titel und Texte der Quests. Auf dem Pergament ist jede
-Quest ein Kapitel mit Beschreibung und Abschluss: zuerst die Questreihen in ihrer
-Reihenfolge, dann die übrigen Quests in der Reihenfolge, in der du sie erlebt hast. Unter
+Quest ein Kapitel mit Beschreibung und Abschluss (fehlen beide, mit ihrem Ziel): zuerst
+die Handlungsstränge in der Reihenfolge der Geschichte, Nebenquests zuletzt, dann die
+Questreihen in ihrer Reihenfolge, dann die übrigen Quests in der Reihenfolge, in der du
+sie erlebt hast. Unter
 den Fakten listet die Detailansicht die **Kapitel**, die **Beteiligten** (die seltenen
 Begriffe des Strangs, die das Register öffnen) und den **Hintergrund**: Schriften deiner
 Bibliothek, die dieselben seltenen Begriffe nennen.

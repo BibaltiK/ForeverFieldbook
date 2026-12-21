@@ -41,5 +41,5 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run release notes tests
-        run: python -B -m unittest discover -s tests -p "release_notes_test.py"
+      - name: Run Python tests
+        run: python -B -m unittest discover -s tests -p "*_test.py"

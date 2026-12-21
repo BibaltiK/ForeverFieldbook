@@ -15,10 +15,14 @@ helpers.loadFile("Services/Locations.lua", ns)
 helpers.loadFile("Services/Items.lua", ns)
 helpers.loadFile("Services/Quests.lua", ns)
 helpers.loadFile("Services/QuestTexts.lua", ns)
+helpers.loadFile("Services/StoryData.lua", ns)
 helpers.loadFile("Services/QuestLines.lua", ns)
 helpers.loadFile("Services/Lore.lua", ns)
 
 local Lore = ns.Services.Lore
+
+-- Shipped storylines; only quests 50 to 53 of the last tests are in them.
+ns.StoryData = { storylines = { [7] = { n = "The Defias Brotherhood", c = { 50, 51, 52 }, s = { 53 } } } }
 
 ns.L["Untitled story"] = "Untitled story"
 ns.db = {
@@ -266,4 +270,21 @@ helpers.test("Ignored terms and quests taken out can come back", function()
     helpers.assertTrue(Lore.IsPinned(4))
     Lore.Restore(4)
     helpers.assertEqual(Lore.StoryOf(4), nil, "back on its own")
+end)
+
+helpers.test("Quests of one storyline form a story, also without texts", function()
+    world()
+    quest(52, nil, { t = 5 })
+    quest(50, nil, { t = 9 })
+    quest(53, nil, { t = 1 })
+    ns.DataChanged()
+
+    local story = Lore.StoryOf(52)
+    helpers.assertEqual(story.key, "sl:7")
+    helpers.assertEqual(storyQuests(story), "50,52,53", "main path in story order, then side quests")
+    helpers.assertEqual(story.name, "Quest 50", "named after its first recorded quest")
+
+    Lore.Move(52, "t:defias")
+    helpers.assertEqual(Lore.StoryOf(52).key, "t:defias", "a correction wins over the storyline")
+    helpers.assertEqual(storyQuests(Lore.StoryOf(50)), "50,53")
 end)

@@ -409,6 +409,15 @@ Client als abgeschlossen markiert), sonst `open`.
   zum Kopieren); Fakt „Questreihe“; Gruppe „Questreihe“ mit „Davor“/„Danach“
   (`QuestLines.Neighbours`). Quest-Tooltip einer Quest außerhalb des Logs zeigt das gespeicherte
   `o` über „Nicht in deinem Questlog“.
+- **Ziel aus QuestieDB:** `QuestTexts.Part(questID, "o")` liefert für eine erfasste Quest
+  (`Quests.Get`) ohne gespeichertes `o` den Zielsatz aus QuestieDB (`StoryData.Objective`) und
+  als zweiten Wert `"questie"`. Er wird **nie gespeichert**; ein Text aus dem Questfenster hat
+  Vorrang. Wirkt überall, wo `Part` gelesen wird: Questdetail (Zeile „Ziel (QuestieDB)“),
+  Quest-Tooltip, Suche der Überlieferung, Pergament. Beschreibung, Fortschritt und Abschluss
+  kommen nie aus QuestieDB. Für Begriffe der Überlieferung zählt er nicht (`Lore` liest
+  `QuestTexts.Get`).
+- Pergament der Überlieferung: ein Kapitel ohne `d` und `r` zeigt „Ziel:“ mit `o` (gespeichert
+  oder aus QuestieDB), sonst „Questtext nicht erfasst.“.
 
 #### 4.8.2 Questreihen, Ketten, Nachtrag (`Services/QuestLines.lua`)
 
@@ -689,16 +698,38 @@ Ungefährer Ort bei trade, duel, emote, buff.
   = normalisierte Wörter (`Util.Normalize`, `%w+`), mind. 3 Zeichen; Treffer: längster zuerst.
 - **Gewicht** eines Begriffs = `log(N/df)` mit N = Quests mit Text; nur bei
   `2 ≤ df ≤ max(6, floor(0,1·N))` und nicht ignoriert.
+- **Mitgelieferte Daten (`Services/StoryData.lua`):**
+  - `Data/Storylines.lua` (`ns.StoryData.storylines[id] = { n, f, c, s }`, aus LoreForever
+    erzeugt, CC BY-SA 4.0): Quests desselben Storyline-Eintrags werden immer verbunden und
+    sind auch ohne Text Knoten. Gehört eine Quest zu mehreren, gewinnt die kleinste ID mit der
+    Quest im Hauptpfad `c`, sonst die kleinste mit ihr in `s` (Position 0 = Nebenquest).
+  - `ns.StoryData.questLines[lineID] = {questIDs}` (Client-Tabelle QuestLineXQuest):
+    `QuestLines.Learn` übernimmt daraus `ql` und die Reihenfolge, wenn `C_QuestLine` nichts
+    liefert (Name dann leer). Wird derzeit **nicht** mitgeliefert (`Data/QuestLines.lua`
+    fehlt, die Tabelle bleibt `nil`): Der Export aus Build 1.60.1.71542 enthält nur 3 Reihen
+    mit 22 Quests (5963, 6026, 6293; Quest-IDs ab 91564), keine klassischen Zonen.
+  - QuestieDB: `GetLibQuestieDB(6, "ForeverFieldbook", onWarning)` einmal pro Sitzung, per
+    `pcall`; `Quest.Get(id, "preQuestSingle")` und `"preQuestGroup"` je Quest gecacht. Die erste
+    erfasste ID gilt als Vorgänger, wenn `pv` fehlt oder nicht erfasst ist (Lore-Kanten und
+    `QuestLines.Neighbours`). `"name"` und `"objectivesText"` (Zeilen ohne leere, mit `\n`
+    verbunden) je Quest gecacht: `StoryData.QuestName` ist in `Quests.Title` der letzte Ausweg
+    vor „Quest #ID“ (nach `quest.n` und `C_QuestLog.GetTitleForQuestID`), `StoryData.Objective`
+    siehe 4.8.1. Die Übersetzung kommt aus QuestieDB; was es nicht übersetzt hat, bleibt
+    englisch. Warnungen von QuestieDB gehen an `ns.Debug("QuestieDB", …)`.
+  - Erzeugt mit `tools/storydata/build_storylines.py` / `build_questlines.py` (nicht im Paket).
 - **Paarpunkte:** Summe gemeinsamer Gewichte + 1,0 bei gemeinsamem `g`/`e` (nur Kreaturen-ID)
   + 0,5 je gemeinsamem normalisierten Zieltext. Kante ab **2,5** (`LINK_THRESHOLD`). Immer
   verbunden: gleiche `ql`, `pv`-Kette (Vorgänger wird Knoten, auch ohne Text). Knoten sind nur
   Quests mit Text, `ql` oder `pv`.
-- **Schlüssel:** `ql:<id>` (häufigste Questreihe) > `t:<stärkster Begriff mit count ≥ 2>` >
-  `q:<kleinste questID>`; eigene Stränge `u:<n>`. Name: `lore.names[key]` > Questreihenname >
-  Begriffsname > Questtitel > „Unbenannter Strang“. Ein Strang braucht ≥ 2 Quests oder eine
+- **Schlüssel:** `sl:<id>` (häufigster Storyline-Eintrag) > `ql:<id>` (häufigste Questreihe) >
+  `t:<stärkster Begriff mit count ≥ 2>` > `q:<kleinste questID>`; eigene Stränge `u:<n>`.
+  Name: `lore.names[key]` > für `sl` Titel der ersten erfassten Quest des Eintrags (Hauptpfad,
+  dann Nebenquests), sonst englischer Name `n` > Questreihenname > Begriffsname > Questtitel >
+  Titel des ersten Kapitels > „Unbenannter Strang“. Ein Strang braucht ≥ 2 Quests oder eine
   angeheftete.
-- **Kapitelfolge:** Questreihen (nach erster Begegnung) in ihrer Reihenfolge, dann lose Quests
-  nach `t`/`s`/`d`. `first`/`last` aus denselben Feldern (0 = ohne Datum, nachgetragen).
+- **Kapitelfolge:** zuerst Storyline-Gruppen (Hauptpfad nach Position, Nebenquests danach
+  nach `t`/`s`/`d`), dann Questreihen in ihrer Reihenfolge – Gruppen jeweils nach erster
+  Begegnung –, dann lose Quests nach `t`/`s`/`d`. `first`/`last` aus denselben Feldern (0 = ohne Datum, nachgetragen).
 - **Korrekturen** in `ForeverFieldbookDB.lore` (Account, kein Datensatz, kein Export):
   `names[key]`, `pins[questID]=key`, `out[questID]=true`, `merged[key]=key` (Ketten aufgelöst,
   Schleifenschutz; keine Zusammenlegung in sich selbst), `ignore[termKey]=true`, `nextStory`.
@@ -873,7 +904,12 @@ Ungefährer Ort bei trade, duel, emote, buff.
   Quest-, Kreaturen- oder Buch-Detail oder der Tab sie braucht. Bei großen Datenbeständen
   ungemessen; `/ff timing` zeigt die Dauer. Bei spürbaren Rucklern Aufbau aufteilen.
 - **Questreihen auf WoW Forever:** Ob `C_QuestLine.GetQuestLineInfo` für alte Inhalte Daten
-  liefert, ist ungeprüft. Ohne Daten tragen nur die abgeleiteten Ketten (`pv`).
+  liefert, ist ungeprüft. Ohne Daten tragen die mitgelieferten Storylines, abgeleitete Ketten
+  (`pv`) und – falls installiert – QuestieDB. Die Client-Tabelle QuestLineXQuest von Build
+  1.60.1.71542 kennt nur 3 neue Reihen (22 Quests); `Data/QuestLines.lua` wird deshalb nicht
+  mitgeliefert. Bei einem neuen Build erneut exportieren und prüfen.
+- **Umbenennungen nach dem Update:** Stränge, deren Schlüssel durch die Storylines von `ql:`/`t:`
+  zu `sl:` wechselt, verlieren eine frühere Umbenennung (`lore.names` hängt am Schlüssel).
 
 ## 10. Bekannte Abweichungen Doku ↔ Code
 

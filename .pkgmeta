@@ -5,6 +5,8 @@ ignore:
   - Artwork/Source
   - docs
   - tests
+  - tools
+  - .styluaignore
   - .github
   - AGENTS.md
   - DEBUG.md

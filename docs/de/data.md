@@ -102,6 +102,19 @@ Gespeichert wird nur, was das Feldbuch braucht. Begegnungen enthalten Spielernam
 Klassen, Rassen, Stufen, Gilden und Zahlen, aber nie Flüster- oder Emote-Texte.
 Importe werden als Daten gelesen, nie als Code ausgeführt.
 
+## Mitgelieferte Daten zu Geschichten
+
+Das Addon liefert eine eigene Datendatei mit: `Data/Storylines.lua`, die Handlungsstränge
+des [Warcraft Wiki](https://warcraft.wiki.gg/wiki/Category:Zone_storylines), wie
+[LoreForever](https://github.com/mliudev/LoreForever) sie zusammengestellt hat, unter
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Sie enthält Quest-IDs in
+der Reihenfolge der Geschichte, Nebenquests, einen englischen Namen und die Fraktion; die
+Überlieferung bündelt und ordnet damit die Quests, die du erfasst hast, und zeigt nie
+Quests, die du nicht getroffen hast. Mit dem optionalen Addon **QuestieDB** werden die
+vorherigen Quests einer Quest, fehlende Titel und fehlende Ziele während des Spiels daraus
+gelesen und nie gespeichert. Beides ist kein
+Datensatz: Es wird weder exportiert noch zurückgesetzt.
+
 Damit endet der Rundgang durch die Bedienung. Das letzte Kapitel sammelt Befehle,
 Fehlersuche und technische Hinweise.
 

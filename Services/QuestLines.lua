@@ -13,9 +13,13 @@ local _, ns = ...
 --
 -- Quests completed before they were recorded are added once, with their title
 -- and line but without a date (`h` marks them), see ImportCompleted.
+--
+-- When the client names no line, the shipped quest lines of StoryData are used
+-- (without a name), and QuestieDB names the quest before one without `pv`.
 local QuestLines = ns.Services.QuestLines
 local Compat = ns.Compat
 local LootCodec = ns.Services.LootCodec
+local StoryData = ns.Services.StoryData
 
 local CHAIN_WINDOW = 120
 local IMPORT_DELAY = 15
@@ -68,8 +72,12 @@ function QuestLines.Learn(questID)
 
     asked[questID] = true
     local lineID, name, campaign = Compat.QuestLine(questID)
+    local shippedOrder
     if not lineID then
-        return false
+        lineID, shippedOrder = StoryData.QuestLine(questID)
+        if not lineID then
+            return false
+        end
     end
 
     local changed = false
@@ -89,6 +97,12 @@ function QuestLines.Learn(questID)
     end
     if not (line.q and indexOf(line.q, questID)) then
         local order = Compat.QuestLineQuests(lineID)
+        if not order and shippedOrder then
+            order = {}
+            for index, otherID in ipairs(shippedOrder) do
+                order[index] = otherID
+            end
+        end
         if order then
             line.q = order
             changed = true
@@ -136,9 +150,13 @@ function QuestLines.Neighbours(questID)
     if not before and quest.pv and quests[quest.pv] then
         before = quest.pv
     end
+    if not before then
+        before = StoryData.Previous(questID, quests)
+    end
     if not after then
         for otherID, other in pairs(quests) do
-            if other.pv == questID and (not after or otherID < after) then
+            local previous = other.pv or StoryData.Previous(otherID, quests)
+            if previous == questID and (not after or otherID < after) then
                 after = otherID
             end
         end

@@ -24,6 +24,7 @@ Shared\Constants.lua
 Shared\Cache.lua
 Shared\Grouping.lua
 Shared\Codec.lua
+Data\Storylines.lua
 Services\Search.lua
 Services\Notes.lua
 Services\Collection.lua
@@ -50,6 +51,7 @@ Services\Mail.lua
 Services\Inventory.lua
 Services\Quests.lua
 Services\QuestTexts.lua
+Services\StoryData.lua
 Services\QuestLines.lua
 Services\Lore.lua
 Services\QuestItems.lua

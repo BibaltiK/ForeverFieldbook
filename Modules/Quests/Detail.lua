@@ -70,9 +70,9 @@ local TEXT_LABELS = {
 local function textRows(questID, title)
     local rows = {}
     for _, part in ipairs(QuestTexts.PARTS) do
-        local text = QuestTexts.Part(questID, part)
+        local text, source = QuestTexts.Part(questID, part)
         if text then
-            local label = L[TEXT_LABELS[part]]
+            local label = source == "questie" and L["Objective (QuestieDB)"] or L[TEXT_LABELS[part]]
             rows[#rows + 1] = {
                 key = "text:" .. part,
                 text = label,

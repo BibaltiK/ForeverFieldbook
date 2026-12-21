@@ -229,7 +229,10 @@ they are kept for the whole account; a quest shows them when it is recorded in t
 active data mode. Your character's name is stored as a placeholder and shows the name of
 the character who reads it. The detail view lists the parts under **Quest text**: the
 tooltip shows a part, a click opens it in a window to read and copy. A quest that has
-left the log shows its stored objective in its tooltip.
+left the log shows its stored objective in its tooltip. With the optional addon
+**QuestieDB** installed, a recorded quest without a stored objective shows the objective
+QuestieDB has, as **Objective (QuestieDB)**; it is not stored, and a text from the quest
+window wins. QuestieDB gives no description or completion.
 
 Where the game names a **quest line**, the detail view shows it and links the recorded
 quests **before** and **after** it; quests of the line you never met are not shown.
@@ -309,8 +312,13 @@ and parts of a story you have not met yet do not show.
 
 **Stories** bundle quests that belong together:
 
+- Quests of one storyline of the Warcraft Wiki, shipped with the addon (see
+  [shipped story data](data.md#shipped-story-data)), always form one story. It is named
+  after the first quest of it you recorded, and its chapters follow the story's order,
+  side quests last. Only quests you recorded appear.
 - Quests of one quest line, or of a chain you accepted one after another, always form
-  one story, named after the quest line.
+  one story, named after the quest line. With the optional addon QuestieDB, a quest also
+  follows the quest QuestieDB names before it.
 - Other quests join a story when their texts name the same **rare** persons, places,
   groups or items. A term counts when at least two and at most a tenth of your quest
   texts (or six) name it, so names like a capital city bind nothing. A shared quest
@@ -320,8 +328,9 @@ and parts of a story you have not met yet do not show.
 The list shows each story with its main zone and number of quests, grouped by continent
 or zone, sorted A-Z, by size or by when you last met it, and filtered by date. The
 search also finds the titles and texts of the quests. On the parchment every quest is a
-chapter with its description and completion: quest lines first in their order, then the
-other quests in the order you met them. Below the facts the detail lists the
+chapter with its description and completion (without both, with its objective):
+storylines first in story order with side quests last, then quest lines in their order,
+then the other quests in the order you met them. Below the facts the detail lists the
 **Chapters**, the **Participants** (the rare terms of the story, which open the
 register) and the **Background**: writings of your library that name the same rare
 terms.

@@ -99,6 +99,7 @@ local specs = {
     "tests/specs/books.lua",
     "tests/specs/questtexts.lua",
     "tests/specs/spoken.lua",
+    "tests/specs/storydata.lua",
     "tests/specs/lore.lua",
     "tests/specs/backup.lua",
     "tests/specs/auctionprices.lua",

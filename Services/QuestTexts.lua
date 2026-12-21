@@ -94,10 +94,24 @@ function QuestTexts.Get(questID)
     return entry
 end
 
--- A part of the texts ready to read, or nil.
+-- A part of the texts ready to read, or nil. A recorded quest without a stored
+-- objective shows the one QuestieDB has; the second result is then "questie".
+-- It is never stored, so a text the quest window gives still wins.
 function QuestTexts.Part(questID, part)
     local entry = QuestTexts.Get(questID)
-    return entry and QuestTexts.Display(entry[part])
+    local text = entry and entry[part]
+    if text then
+        return QuestTexts.Display(text)
+    end
+    if part ~= "o" or not ns.Services.Quests.Get(questID) then
+        return nil
+    end
+
+    local objective = ns.Services.StoryData.Objective(questID)
+    if objective then
+        return QuestTexts.Display(objective), "questie"
+    end
+    return nil
 end
 
 -- Whether the quest has every part a finished quest can have.

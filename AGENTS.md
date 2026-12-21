@@ -80,8 +80,8 @@ listed in `.pkgmeta`.
 - The repository secret `CF_API_TOKEN` holds the CurseForge API token.
 - To publish an existing tag again, run the workflow manually with `release_tag`;
   this does not move the tag.
-- Tests (`tests/run.lua` under Lua 5.1, `stylua --check .` and
-  `tests/release_notes_test.py`) also run on every push to `master` via
+- Tests (`tests/run.lua` under Lua 5.1, `stylua --check .` and the Python tests
+  `tests/*_test.py`) also run on every push to `master` via
   `.github/workflows/tests.yml`.
 
 ## Push & Changelog Workflow

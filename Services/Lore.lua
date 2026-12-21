@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- Stories made of quests. Quests of one quest line or chain always belong
+-- Stories made of quests. Quests of one storyline of the Warcraft Wiki
+-- (shipped, see StoryData), one quest line or one chain always belong
 -- together. Other quests join a story when their texts name the same rare
 -- persons, places, groups or items, when they share a quest giver or an
 -- objective. Nothing of this is stored: the stories are worked out again from
@@ -14,6 +15,7 @@ local _, ns = ...
 local Lore = ns.Services.Lore
 local Compat = ns.Compat
 local Util = ns.Util
+local StoryData = ns.Services.StoryData
 
 -- Smallest score of two quests that puts them into one story.
 local LINK_THRESHOLD = 2.5
@@ -361,36 +363,52 @@ local function metAt(quest)
     return quest.t or quest.s or quest.d or 0
 end
 
+-- Chapters come in groups: storylines first, then quest lines, each started
+-- by the group met first, then the other quests in the order they were met.
+-- A storyline lists its main path in story order, then its side quests; a
+-- quest line keeps its order.
 local function orderChapters(story, records)
-    local lines = {}
-    local lineOrder = {}
+    local groups = {}
+    local groupOrder = {}
+    local position = {}
     local loose = {}
     for _, questID in ipairs(story.quests) do
-        local lineID = records[questID].ql
-        local line = ns.Services.QuestLines.Get(lineID)
-        if line and line.q then
-            if not lines[lineID] then
-                lines[lineID] = {}
-                lineOrder[#lineOrder + 1] = lineID
+        local groupKey
+        local storylineID, at = StoryData.Storyline(questID)
+        if storylineID then
+            groupKey = "sl:" .. storylineID
+            -- Side quests (0) follow the main path.
+            position[questID] = at > 0 and at or 1000 + metAt(records[questID]) / 1e10
+        else
+            local lineID = records[questID].ql
+            local line = ns.Services.QuestLines.Get(lineID)
+            if line and line.q then
+                groupKey = "ql:" .. lineID
+                for index, otherID in ipairs(line.q) do
+                    if otherID == questID then
+                        position[questID] = index
+                    end
+                end
+                position[questID] = position[questID] or 0
             end
-            local list = lines[lineID]
+        end
+
+        if groupKey then
+            local list = groups[groupKey]
+            if not list then
+                list = {}
+                groups[groupKey] = list
+                groupOrder[#groupOrder + 1] = groupKey
+            end
             list[#list + 1] = questID
         else
             loose[#loose + 1] = questID
         end
     end
 
-    local position = {}
-    for _, lineID in ipairs(lineOrder) do
-        for at, questID in ipairs(ns.Services.QuestLines.Get(lineID).q) do
-            position[questID] = at
-        end
-    end
-
-    -- Lines start with the one met first.
-    local function lineStart(lineID)
+    local function groupStart(groupKey)
         local first
-        for _, questID in ipairs(lines[lineID]) do
+        for _, questID in ipairs(groups[groupKey]) do
             local at = metAt(records[questID])
             if not first or at < first then
                 first = at
@@ -398,8 +416,14 @@ local function orderChapters(story, records)
         end
         return first
     end
-    table.sort(lineOrder, function(left, right)
-        local leftAt, rightAt = lineStart(left), lineStart(right)
+    local function groupRank(groupKey)
+        return groupKey:sub(1, 3) == "sl:" and 0 or 1
+    end
+    table.sort(groupOrder, function(left, right)
+        if groupRank(left) ~= groupRank(right) then
+            return groupRank(left) < groupRank(right)
+        end
+        local leftAt, rightAt = groupStart(left), groupStart(right)
         if leftAt ~= rightAt then
             return leftAt < rightAt
         end
@@ -407,10 +431,13 @@ local function orderChapters(story, records)
     end)
 
     local ordered = {}
-    for _, lineID in ipairs(lineOrder) do
-        local list = lines[lineID]
+    for _, groupKey in ipairs(groupOrder) do
+        local list = groups[groupKey]
         table.sort(list, function(left, right)
-            return (position[left] or 0) < (position[right] or 0)
+            if position[left] ~= position[right] then
+                return position[left] < position[right]
+            end
+            return left < right
         end)
         for _, questID in ipairs(list) do
             ordered[#ordered + 1] = questID
@@ -476,9 +503,29 @@ local function storyTerms(story, mentions, weights)
     return list
 end
 
--- The key of a story found by the rules: its quest line, else its strongest
--- shared term, else its first quest.
+-- The key of a story found by the rules: its storyline, else its quest line,
+-- else its strongest shared term, else its first quest.
 local function autoKey(members, records, mentions, weights)
+    local storylineCounts = {}
+    local bestStoryline, bestStorylineCount
+    for _, questID in ipairs(members) do
+        local storylineID = StoryData.Storyline(questID)
+        if storylineID then
+            storylineCounts[storylineID] = (storylineCounts[storylineID] or 0) + 1
+            local count = storylineCounts[storylineID]
+            if
+                not bestStoryline
+                or count > bestStorylineCount
+                or (count == bestStorylineCount and storylineID < bestStoryline)
+            then
+                bestStoryline, bestStorylineCount = storylineID, count
+            end
+        end
+    end
+    if bestStoryline then
+        return "sl:" .. bestStoryline
+    end
+
     local lineCounts = {}
     local bestLine, bestLineCount
     for _, questID in ipairs(members) do
@@ -511,7 +558,9 @@ end
 
 local function defaultName(key, dictionary, records)
     local kind, rest = key:match("^(%a+):(.+)$")
-    if kind == "ql" then
+    if kind == "sl" then
+        return StoryData.StorylineName(tonumber(rest), records)
+    elseif kind == "ql" then
         return ns.Services.QuestLines.Name(tonumber(rest))
     elseif kind == "t" then
         local term = dictionary.terms[rest]
@@ -530,8 +579,10 @@ local function build()
     local fixes = corrections() or {}
     local ignored = fixes.ignore or {}
 
-    -- Quests that can be bundled: those with a text, a quest line or a chain.
+    -- Quests that can be bundled: those with a text, a storyline, a quest line
+    -- or a chain. QuestieDB names the quest before one without `pv`.
     local parents = {}
+    local previousOf = {}
     local mentions = {}
     local documentCount = {}
     local textCount = 0
@@ -544,12 +595,17 @@ local function build()
                 documentCount[termKey] = (documentCount[termKey] or 0) + 1
             end
         end
-        if terms or quest.ql or quest.pv then
+        local previous = quest.pv
+        if not (previous and records[previous]) then
+            previous = StoryData.Previous(questID, records)
+        end
+        previousOf[questID] = previous
+        if terms or quest.ql or previous or StoryData.Storyline(questID) then
             parents[questID] = questID
         end
         -- The quest before one in a chain belongs to it, also without a text.
-        if quest.pv and records[quest.pv] then
-            parents[quest.pv] = quest.pv
+        if previous and records[previous] then
+            parents[previous] = previous
         end
     end
 
@@ -563,7 +619,7 @@ local function build()
 
     -- Scores of pairs of quests.
     local scores = {}
-    local byTerm, byPartner, byObjective, byLine = {}, {}, {}, {}
+    local byTerm, byPartner, byObjective, byLine, byStoryline = {}, {}, {}, {}, {}
     for questID, terms in pairs(mentions) do
         for _, termKey in ipairs(terms) do
             if weights[termKey] then
@@ -592,6 +648,10 @@ local function build()
         if quest.ql then
             append(byLine, quest.ql, questID)
         end
+        local storylineID = StoryData.Storyline(questID)
+        if storylineID then
+            append(byStoryline, storylineID, questID)
+        end
     end
     scoreGroups(scores, byPartner, SAME_PARTNER_BONUS)
     scoreGroups(scores, byObjective, SAME_OBJECTIVE_BONUS)
@@ -601,13 +661,15 @@ local function build()
             union(parents, math.floor(key / PAIR_BASE), key % PAIR_BASE)
         end
     end
-    for _, members in pairs(byLine) do
-        for position = 2, #members do
-            union(parents, members[1], members[position])
+    for _, groups in ipairs({ byLine, byStoryline }) do
+        for _, members in pairs(groups) do
+            for position = 2, #members do
+                union(parents, members[1], members[position])
+            end
         end
     end
     for questID in pairs(parents) do
-        local previous = records[questID].pv
+        local previous = previousOf[questID]
         if previous and parents[previous] then
             union(parents, questID, previous)
         end
@@ -650,7 +712,10 @@ local function build()
         if #list >= 2 or pinned then
             local story = { key = key, quests = list }
             orderChapters(story, records)
-            story.name = names[key] or defaultName(key, dictionary, records) or Lore.UnnamedStory()
+            story.name = names[key]
+                or defaultName(key, dictionary, records)
+                or (story.quests[1] and ns.Services.Quests.Title(story.quests[1]))
+                or Lore.UnnamedStory()
             story.zone = mainZone(story, records)
             story.terms = storyTerms(story, mentions, weights)
             local first, last = nil, 0

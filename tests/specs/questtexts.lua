@@ -15,6 +15,7 @@ helpers.loadFile("Services/Locations.lua", ns)
 helpers.loadFile("Services/Items.lua", ns)
 helpers.loadFile("Services/Quests.lua", ns)
 helpers.loadFile("Services/QuestTexts.lua", ns)
+helpers.loadFile("Services/StoryData.lua", ns)
 helpers.loadFile("Services/QuestLines.lua", ns)
 
 local QuestTexts = ns.Services.QuestTexts
@@ -154,6 +155,28 @@ helpers.test("Texts of quests the active mode does not know stay hidden", functi
     helpers.assertEqual(QuestTexts.Get(106), nil)
     ns.charDB = ns.characterDB
     helpers.assertTrue(QuestTexts.Get(106) ~= nil)
+end)
+
+helpers.test("A recorded quest without a stored objective shows the one of QuestieDB", function()
+    reset()
+    local StoryData = ns.Services.StoryData
+    local objective = StoryData.Objective
+    StoryData.Objective = function()
+        return "Bringt $N 10 Knochen."
+    end
+
+    offer(107, { text = "Ohne Ziel." })
+    local text, source = QuestTexts.Part(107, "o")
+    helpers.assertEqual(text, "Bringt Anna 10 Knochen.", "read like a stored text")
+    helpers.assertEqual(source, "questie")
+    helpers.assertEqual(ns.sharedDB.questTexts[107].o, nil, "never stored")
+    helpers.assertEqual(QuestTexts.Part(107, "r"), nil, "only the objective")
+    helpers.assertEqual(QuestTexts.Part(108, "o"), nil, "not for a quest never recorded")
+
+    offer(109, { text = "Mit Ziel.", objective = "Eigenes Ziel." })
+    helpers.assertEqual(select(2, QuestTexts.Part(109, "o")), nil, "a stored objective wins")
+    helpers.assertEqual(QuestTexts.Part(109, "o"), "Eigenes Ziel.")
+    StoryData.Objective = objective
 end)
 
 helpers.test("Quest lines name their quests and their order", function()

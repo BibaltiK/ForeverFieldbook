@@ -198,7 +198,8 @@ local function storyFacts(story)
     return facts
 end
 
--- One page per chapter: its title, the description and the completion.
+-- One page per chapter: its title, the description and the completion; a
+-- quest without them shows its objective, else that its text is missing.
 local function chapterTexts(story)
     local texts = {}
     for index, questID in ipairs(story.quests) do
@@ -212,7 +213,9 @@ local function chapterTexts(story)
             parts[#parts + 1] = FADED_COLOR:format(L["Completion"] .. ":\n" .. completion)
         end
         if not description and not completion then
-            parts[#parts + 1] = FADED_COLOR:format(L["Quest text not recorded."])
+            local objective = QuestTexts.Part(questID, "o")
+            parts[#parts + 1] = objective and FADED_COLOR:format(L["Objective"] .. ":\n" .. objective)
+                or FADED_COLOR:format(L["Quest text not recorded."])
         end
         texts[index] = table.concat(parts, "\n\n")
     end

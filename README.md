@@ -73,3 +73,22 @@ Addon-Liste aktivieren und mit `/ff` oder über das Addon-Symbol öffnen.
 | ![Ziele](Artwork/Screen/02_Goals.png) | ![Chronik](Artwork/Screen/14_Chronicle.png) |
 
 **Vollständige Dokumentation:** [English](docs/en/index.md) · [Deutsch](docs/de/index.md)
+
+## Third-party data · Daten Dritter
+
+`Data/Storylines.lua` lists the storylines of the
+[Warcraft Wiki](https://warcraft.wiki.gg/wiki/Category:Zone_storylines) as compiled by
+[LoreForever](https://github.com/mliudev/LoreForever): quest ids, English names and
+factions. It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/);
+the rest of the addon stays under the BSD 3-Clause License. With the optional addon
+QuestieDB installed, the quests before a quest, missing titles and missing objectives are
+read from it while the game runs; nothing of it is shipped or stored.
+
+`Data/Storylines.lua` enthält die Handlungsstränge des
+[Warcraft Wiki](https://warcraft.wiki.gg/wiki/Category:Zone_storylines), wie
+[LoreForever](https://github.com/mliudev/LoreForever) sie zusammengestellt hat: Quest-IDs,
+englische Namen und Fraktionen. Sie steht unter
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); der Rest des Addons bleibt
+unter der BSD-3-Clause-Lizenz. Ist das optionale Addon QuestieDB installiert, liest das
+Feldbuch die vorherigen Quests einer Quest, fehlende Titel und fehlende Ziele während des
+Spiels daraus; nichts davon wird mitgeliefert oder gespeichert.
