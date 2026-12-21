@@ -6,7 +6,7 @@ was das Addon bei welchem Ereignis tun **soll**: welche Daten es schreibt, unter
 Bedingungen, mit welcher Verzögerung, mit welchen Grenzen und welche Chat-Ausgabe dabei
 entsteht. Weicht das Spiel davon ab, ist das ein Fund – oder diese Datei ist veraltet.
 
-Stand: Release `v1.60.1-0.8.1`.
+Stand: Release `v1.60.1-0.8.2`.
 
 > **Pflege:** Diese Datei wird bei jeder Verhaltensänderung im selben Commit mitgeändert
 > (Regel in `AGENTS.md`, Abschnitt *DEBUG.md*). Die Quelle der Wahrheit bleibt der Code;
@@ -720,7 +720,12 @@ Ungefährer Ort bei trade, duel, emote, buff.
 - **Paarpunkte:** Summe gemeinsamer Gewichte + 1,0 bei gemeinsamem `g`/`e` (nur Kreaturen-ID)
   + 0,5 je gemeinsamem normalisierten Zieltext. Kante ab **2,5** (`LINK_THRESHOLD`). Immer
   verbunden: gleiche `ql`, `pv`-Kette (Vorgänger wird Knoten, auch ohne Text). Knoten sind nur
-  Quests mit Text, `ql` oder `pv`.
+  Quests mit Text, `ql`, `pv`/QuestieDB-Vorgänger oder Storyline-Eintrag.
+- **Storylines bleiben getrennt:** Die Union-Find-Gruppe merkt sich ihren Storyline-Eintrag;
+  zwei Gruppen mit **verschiedenen** Einträgen werden nie verbunden – weder über `ql`, Paarpunkte
+  noch `pv`/QuestieDB. Nur Korrekturen (`merged`, `pins`) führen sie zusammen. Reihenfolge der
+  Verbindungen: Storylines, `ql`, Paare nach Punkten absteigend (dann Schlüssel), Ketten nach
+  questID; eine Quest ohne Eintrag zwischen zwei Storylines landet so deterministisch in einer.
 - **Schlüssel:** `sl:<id>` (häufigster Storyline-Eintrag) > `ql:<id>` (häufigste Questreihe) >
   `t:<stärkster Begriff mit count ≥ 2>` > `q:<kleinste questID>`; eigene Stränge `u:<n>`.
   Name: `lore.names[key]` > für `sl` Titel der ersten erfassten Quest des Eintrags (Hauptpfad,

@@ -315,7 +315,8 @@ and parts of a story you have not met yet do not show.
 - Quests of one storyline of the Warcraft Wiki, shipped with the addon (see
   [shipped story data](data.md#shipped-story-data)), always form one story. It is named
   after the first quest of it you recorded, and its chapters follow the story's order,
-  side quests last. Only quests you recorded appear.
+  side quests last. Only quests you recorded appear. Chains, quest lines or shared terms
+  never join two different storylines; only your corrections can.
 - Quests of one quest line, or of a chain you accepted one after another, always form
   one story, named after the quest line. With the optional addon QuestieDB, a quest also
   follows the quest QuestieDB names before it.

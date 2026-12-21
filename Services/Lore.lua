@@ -311,10 +311,23 @@ local function find(parents, id)
     return root
 end
 
-local function union(parents, left, right)
-    if parents[left] and parents[right] then
-        parents[find(parents, left)] = find(parents, right)
+-- Joins the groups of two quests. `storylines` maps a group's root to the
+-- shipped storyline in it; groups of two different storylines stay apart, only
+-- a correction joins them.
+local function union(parents, storylines, left, right)
+    if not (parents[left] and parents[right]) then
+        return
     end
+    local leftRoot, rightRoot = find(parents, left), find(parents, right)
+    if leftRoot == rightRoot then
+        return
+    end
+    local leftStoryline, rightStoryline = storylines[leftRoot], storylines[rightRoot]
+    if leftStoryline and rightStoryline and leftStoryline ~= rightStoryline then
+        return
+    end
+    parents[leftRoot] = rightRoot
+    storylines[rightRoot] = rightStoryline or leftStoryline
 end
 
 local function addPairScore(pairs_, left, right, score)
@@ -656,22 +669,40 @@ local function build()
     scoreGroups(scores, byPartner, SAME_PARTNER_BONUS)
     scoreGroups(scores, byObjective, SAME_OBJECTIVE_BONUS)
 
-    for key, score in pairs(scores) do
-        if score >= LINK_THRESHOLD then
-            union(parents, math.floor(key / PAIR_BASE), key % PAIR_BASE)
+    -- Storylines first, so a quest between two of them joins only one: then
+    -- quest lines, the strongest pairs and chains, each in a fixed order.
+    local storylines = {}
+    for storylineID, members in pairs(byStoryline) do
+        for _, questID in ipairs(members) do
+            storylines[questID] = storylineID
         end
     end
-    for _, groups in ipairs({ byLine, byStoryline }) do
+    for _, groups in ipairs({ byStoryline, byLine }) do
         for _, members in pairs(groups) do
             for position = 2, #members do
-                union(parents, members[1], members[position])
+                union(parents, storylines, members[1], members[position])
             end
         end
     end
-    for questID in pairs(parents) do
+    local linked = {}
+    for key, score in pairs(scores) do
+        if score >= LINK_THRESHOLD then
+            linked[#linked + 1] = key
+        end
+    end
+    table.sort(linked, function(left, right)
+        if scores[left] ~= scores[right] then
+            return scores[left] > scores[right]
+        end
+        return left < right
+    end)
+    for _, key in ipairs(linked) do
+        union(parents, storylines, math.floor(key / PAIR_BASE), key % PAIR_BASE)
+    end
+    for _, questID in ipairs(sortedIDs(parents)) do
         local previous = previousOf[questID]
         if previous and parents[previous] then
-            union(parents, questID, previous)
+            union(parents, storylines, questID, previous)
         end
     end
 

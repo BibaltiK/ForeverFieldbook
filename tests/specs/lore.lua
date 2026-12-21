@@ -21,8 +21,13 @@ helpers.loadFile("Services/Lore.lua", ns)
 
 local Lore = ns.Services.Lore
 
--- Shipped storylines; only quests 50 to 53 of the last tests are in them.
-ns.StoryData = { storylines = { [7] = { n = "The Defias Brotherhood", c = { 50, 51, 52 }, s = { 53 } } } }
+-- Shipped storylines; only quests 50 to 53 and 60 to 61 of the last tests are in them.
+ns.StoryData = {
+    storylines = {
+        [7] = { n = "The Defias Brotherhood", c = { 50, 51, 52 }, s = { 53 } },
+        [8] = { n = "Testing the Wells", c = { 60, 61 } },
+    },
+}
 
 ns.L["Untitled story"] = "Untitled story"
 ns.db = {
@@ -287,4 +292,21 @@ helpers.test("Quests of one storyline form a story, also without texts", functio
     Lore.Move(52, "t:defias")
     helpers.assertEqual(Lore.StoryOf(52).key, "t:defias", "a correction wins over the storyline")
     helpers.assertEqual(storyQuests(Lore.StoryOf(50)), "50,53")
+end)
+
+helpers.test("Two storylines stay apart; only a correction joins them", function()
+    world()
+    quest(50, nil, { t = 1 })
+    quest(51, nil, { t = 1 })
+    quest(60, nil, { t = 2, pv = 51 })
+    quest(61, nil, { t = 3 })
+    quest(70, nil, { t = 4, pv = 61 })
+    ns.DataChanged()
+
+    helpers.assertEqual(storyQuests(Lore.StoryOf(50)), "50,51", "a chain does not join another storyline")
+    helpers.assertEqual(Lore.StoryOf(60).key, "sl:8")
+    helpers.assertEqual(storyQuests(Lore.StoryOf(60)), "60,61,70", "a quest without a storyline joins one")
+
+    Lore.Merge("sl:8", "sl:7")
+    helpers.assertEqual(Lore.StoryOf(60).key, "sl:7", "a correction joins them")
 end)

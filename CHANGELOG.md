@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.60.1-0.8.2
+
+- Lore: two different storylines are no longer joined by a chain, a quest line, shared
+  terms or a quest QuestieDB names before another; only a correction joins them. Before,
+  a QuestieDB link could put "The Defias Brotherhood" into the story "Testing the Wells".
+- Guides, tests and DEBUG.md updated.
+
 ## v1.60.1-0.8.1
 
 - Lore: the addon ships the **storylines of the Warcraft Wiki** for WoW Forever (as

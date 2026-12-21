@@ -344,7 +344,8 @@ nicht erlebt hast, erscheinen nicht.
   [mitgelieferte Daten](data.md#mitgelieferte-daten-zu-geschichten)), bilden immer einen
   Strang. Er heißt wie die erste Quest daraus, die du erfasst hast, und seine Kapitel folgen
   der Reihenfolge der Geschichte, Nebenquests zuletzt. Es erscheinen nur Quests, die du
-  erfasst hast.
+  erfasst hast. Zwei verschiedene Handlungsstränge verbinden Ketten, Questreihen oder
+  gemeinsame Begriffe nie; das kannst nur du mit einer Korrektur.
 - Quests einer Questreihe oder einer Kette, die du nacheinander angenommen hast, bilden
   immer einen Strang, benannt nach der Questreihe. Mit dem optionalen Addon QuestieDB folgt
   eine Quest auch der Quest, die QuestieDB als vorherige nennt.
