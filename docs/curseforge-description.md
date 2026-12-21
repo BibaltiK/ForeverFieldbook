@@ -39,6 +39,8 @@ Open it with **`/ff`**, the minimap button or the addon compartment.
 **Items and quests**
 - Every item you loot, buy or receive, with its drop chances and sources.
 - Quests with their rewards and the items they ask for.
+- Quest texts kept after the quest left your log, with quest lines and the quests
+  before and after.
 
 **Library**
 - Books, letters and plaques, read page by page and kept in full.
@@ -46,6 +48,13 @@ Open it with **`/ff`**, the minimap button or the addon compartment.
   out, its quests and to whom it goes back.
 - Copy the text with Ctrl+C and mark passages with a highlighter in four inks.
 - Item tooltips tell whether a writing is already in your library.
+
+**Lore**
+- Stories made of your quests: quest lines and chains, plus quests whose texts name
+  the same rare persons, places, groups or items. Each story reads as chapters on
+  parchment, with its participants and the books of your library as background.
+- Correct the bundling by hand: rename, merge, move or take out quests.
+- A register of every person, place, group and item your quest texts and books name.
 
 **Recipes and collection**
 - Known and learned recipes, mounts and pets, each with the date you got them.
@@ -133,7 +142,7 @@ Open it with **`/ff`**, the minimap button or the addon compartment.
 | `/ff pause` | Pause or resume recording |
 | `/ff settings` | Open the options |
 
-Every tab has its own command, such as `/ff bestiary`, `/ff items` or `/ff chronicle`.
+Every tab has its own command, such as `/ff bestiary`, `/ff lore` or `/ff chronicle`.
 
 ---
 
@@ -143,6 +152,8 @@ Every tab has its own command, such as `/ff bestiary`, `/ff items` or `/ff chron
   and auras. Forever Fieldbook respects these limits: it reads auras when the fight
   ends and takes damaging and healing spells from the game's own damage meter, which
   has to be enabled.
+- With the optional addon **Spoken**, quests, stories, instances and bosses can be read
+  aloud wherever one of its voice packs has them.
 - Full documentation in English and German:
   [GitHub](https://github.com/BibaltiK/ForeverFieldbook)
 - Bugs and ideas are welcome on the
@@ -188,6 +199,8 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 - Jeder Gegenstand, den du lootest, kaufst oder erhältst, mit Dropchancen und
   Quellen.
 - Quests mit ihren Belohnungen und den Gegenständen, die sie verlangen.
+- Questtexte, die bleiben, wenn die Quest das Log verlassen hat, mit Questreihen und den
+  Quests davor und danach.
 
 **Bibliothek**
 - Bücher, Briefe und Tafeln, Seite für Seite gelesen und vollständig aufbewahrt.
@@ -196,6 +209,16 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 - Den Text mit Strg+C kopieren und Stellen mit einem Textmarker in vier Tinten
   markieren.
 - Gegenstands-Tooltips zeigen, ob ein Schriftstück schon in deiner Bibliothek steht.
+
+**Überlieferung**
+- Handlungsstränge aus deinen Quests: Questreihen und Ketten, dazu Quests, deren Texte
+  dieselben seltenen Personen, Orte, Gruppen oder Gegenstände nennen. Jeder Strang liest
+  sich als Kapitel auf Pergament, mit seinen Beteiligten und den Büchern deiner
+  Bibliothek als Hintergrund.
+- Die Bündelung von Hand korrigieren: umbenennen, zusammenlegen, Quests verschieben oder
+  herausnehmen.
+- Ein Register jeder Person, jedes Orts, jeder Gruppe und jedes Gegenstands, die deine
+  Questtexte und Bücher nennen.
 
 **Rezepte und Sammlung**
 - Bekannte und erlernte Rezepte, Reittiere und Haustiere, jeweils mit dem Datum, an
@@ -289,7 +312,7 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 | `/ff pause` | Erfassung anhalten oder fortsetzen |
 | `/ff settings` | Optionen öffnen |
 
-Jeder Tab hat einen eigenen Befehl, etwa `/ff bestiary`, `/ff items` oder
+Jeder Tab hat einen eigenen Befehl, etwa `/ff bestiary`, `/ff lore` oder
 `/ff chronicle`.
 
 ---
@@ -300,6 +323,8 @@ Jeder Tab hat einen eigenen Befehl, etwa `/ff bestiary`, `/ff items` oder
   von Kreaturen. Forever Fieldbook hält sich an diese Grenzen: Auren liest es nach dem
   Kampf, Schadens- und Heilzauber übernimmt es aus dem Schadensmesser des Spiels, der
   dafür eingeschaltet sein muss.
+- Mit dem optionalen Addon **Spoken** lassen sich Quests, Handlungsstränge, Instanzen und
+  Bosse vorlesen, wo eines seiner Sprachpakete sie hat.
 - Vollständige Dokumentation auf Deutsch und Englisch:
   [GitHub](https://github.com/BibaltiK/ForeverFieldbook)
 - Fehler und Ideen gerne im

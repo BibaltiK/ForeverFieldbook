@@ -111,6 +111,10 @@ Sortiments — sowie ihr Sortiment mit Verkaufspreisen. Begrenzte Gegenstände w
 der verbleibenden Menge hervorgehoben, der Filter **Händler** gruppiert Händler nach
 Typ.
 
+Nennen Questtexte oder Schriften eine Kreatur, listet ihre Detailansicht das unter
+**Erwähnt in**: ihren Eintrag im Register der [Überlieferung](#überlieferung) und die
+Handlungsstränge, deren Quests sie nennen.
+
 ![Bestiarium](../../Artwork/Screen/04_Bestiary.png)
 
 ### Dienste und seltene Kreaturen
@@ -259,6 +263,11 @@ Mit dem optionalen Addon **Spoken** und seinen Questsprachpaketen spielt **Vorle
 unten links in der Detailansicht die Quest so ab wie Spokens Kompendium; **Stopp** beendet
 es.
 
+Die Gruppe **Handlungsstrang** verlinkt den Strang der [Überlieferung](#überlieferung), zu
+dem die Quest gehört. Eine Quest in keinem Strang zeigt dort **In keinem Strang**; ein
+Rechtsklick auf diese Zeile oder auf die Quest in der Liste verschiebt sie in einen Strang
+oder einen neuen.
+
 ![Quests](../../Artwork/Screen/05_Quests.png)
 
 ## Bibliothek
@@ -298,6 +307,9 @@ du gescrollt hast.
   oder abgegeben werden.
 - **Abgabe bei:** an wen der Gegenstand zurückgeht, sobald das Ende seiner Quest
   bekannt ist.
+- **Handlungsstränge:** die Stränge der [Überlieferung](#überlieferung), die das
+  Schriftstück als Hintergrund zeigen, weil es ihre seltenen Personen, Orte, Gruppen oder
+  Gegenstände nennt.
 
 Ein Klick öffnet den Eintrag in seinem Tab oder zeigt den Ort auf der Karte; ein
 Rechtsklick auf einen Ort setzt einen Wegpunkt. **Auf Karte zeigen** unter der Liste

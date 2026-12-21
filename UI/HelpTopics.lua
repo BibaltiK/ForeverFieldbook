@@ -485,6 +485,10 @@ ns.UI.Help.topics = {
                 "Shows level, type, kills, money, loot with drop chances, the stock of a merchant, services, abilities, quests, places and a 3D model.",
                 { "Click loot, stock or a quest", "Opens that record." },
                 { "Hover an ability", "Shows the spell tooltip. Abilities list their effects and how they were seen." },
+                {
+                    "Named in",
+                    "When quest texts or writings name the creature: its register entry in the lore tab and the stories that name it.",
+                },
                 { "Forget", "Deletes the creature at once, without asking." },
                 "Rare creatures show when they were last seen and about how often they appear. When you see one, it is reported in the chat with a sound.",
             },
@@ -529,6 +533,10 @@ ns.UI.Help.topics = {
                 {
                     "Origin above the pages",
                     "The item the writing was read from, or where and in which dungeon it was found; who handed out, sold or dropped the item; its quests and to whom it goes back. A click opens the entry or shows the place on the map; Show on map shows the places of finding and handing in together.",
+                },
+                {
+                    "Stories in the origin list",
+                    "The stories of the lore tab that show the writing as their background.",
                 },
                 {
                     "Read aloud",
@@ -592,7 +600,7 @@ ns.UI.Help.topics = {
                 { "Sort and Group by", "A-Z, newest or level; grouped by zone or status." },
                 {
                     "Detail view",
-                    "Shows status, level, quest line, the quest text, who starts and ends the quest, objectives, items handed over on accepting, needed items, rewards and places.",
+                    "Shows status, level, quest line, the quest text, its story, who starts and ends the quest, objectives, items handed over on accepting, needed items, rewards and places.",
                 },
                 { "Click an item or creature", "Opens its record." },
                 {
@@ -602,6 +610,10 @@ ns.UI.Help.topics = {
                 {
                     "Before and After",
                     "The recorded quests before and after this one in its quest line, or in the chain of quests you accepted one after another.",
+                },
+                {
+                    "Story",
+                    "Opens the story of the lore tab the quest belongs to. Right-click it, In no story, or the quest in the list to move the quest into a story.",
                 },
                 {
                     "Read aloud",

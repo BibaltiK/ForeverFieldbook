@@ -21,6 +21,9 @@ and open it with `/ff` or from the addon compartment.
 - **A living world** – creatures with kills, loot, abilities and last sightings, rare
   creatures with a chat warning, NPC services, merchants, items with drop chances and
   sources, quests, recipes and writings.
+- **The stories behind your quests** – quest texts kept after the log, quest lines,
+  stories bundled from quests that name the same rare persons, places and groups, a
+  register of names, and read-aloud with the optional Spoken addon.
 - **Your own places** – notes with item links, stored positions and a choice of account
   or character scope, map pins, waypoints, fishing spots and gathering finds.
 - **Goals and a chronicle** – star any record as a goal, follow its progress, and read a
@@ -53,6 +56,9 @@ Addon-Liste aktivieren und mit `/ff` oder über das Addon-Symbol öffnen.
 - **Eine lebendige Welt** – Kreaturen mit Kills, Beute, Fähigkeiten und letzter
   Sichtung, seltene Gegner mit Chat-Warnung, NPC-Dienste, Händler, Gegenstände mit
   Dropchancen und Quellen, Quests, Rezepte und Schriftstücke.
+- **Die Geschichten hinter deinen Quests** – Questtexte, die über das Log hinaus bleiben,
+  Questreihen, Handlungsstränge aus Quests, die dieselben seltenen Personen, Orte und
+  Gruppen nennen, ein Namensregister und Vorlesen mit dem optionalen Addon Spoken.
 - **Deine eigenen Orte** – Notizen mit Gegenstandslinks, gespeicherter Position und
   wählbarer Account- oder Charakterzuordnung, Kartenmarkierungen, Waypoints, Angelplätze
   und Funde.

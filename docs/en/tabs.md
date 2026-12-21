@@ -103,6 +103,10 @@ Merchant NPCs record their merchant type — the dominant item class of their st
 and their stock with sell prices. Limited items are highlighted with the remaining
 amount, and the **Merchants** filter groups merchants by type.
 
+When quest texts or writings name a creature, its detail view lists it under **Named
+in**: its entry in the register of the [lore tab](#lore) and the stories whose quests
+name it.
+
 ![Bestiary](../../Artwork/Screen/04_Bestiary.png)
 
 ### Services and rare creatures
@@ -241,6 +245,10 @@ chronicle. Their texts cannot be added afterwards.
 With the optional addon **Spoken** and its quest voices, **Read aloud** at the bottom
 left of the detail view plays the quest as Spoken's compendium does; **Stop** ends it.
 
+The group **Story** links the story of the [lore tab](#lore) the quest belongs to. A
+quest in no story shows **In no story** there; a right-click on that row, or on the quest
+in the list, moves it into a story or a new one.
+
 ![Quests](../../Artwork/Screen/05_Quests.png)
 
 ## Library
@@ -275,6 +283,8 @@ Above the pages the detail view shows where a writing comes from:
 - **Quests:** the quests the item starts, came with, is needed for or was rewarded by;
   for an object, the quests that start or are handed in there.
 - **Handed in to:** whom the item goes back to, once the end of its quest is known.
+- **Stories:** the stories of the [lore tab](#lore) that show the writing as their
+  background, because it names their rare persons, places, groups or items.
 
 A click opens the entry in its tab or shows the place on the map; a right-click on a
 place sets a waypoint. **Show on map** below the list shows the places where the
