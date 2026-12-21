@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.8.0
 
 - Quests: the Fieldbook keeps the **texts of quests**: the description and objective of
   the offer, the progress text and the completion text, also for quests already in your
