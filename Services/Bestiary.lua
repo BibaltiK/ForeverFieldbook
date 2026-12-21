@@ -145,7 +145,31 @@ local function reportRare(creatureID, entry, displayName, previousSeen, isNew, n
     PlaySound(SOUNDKIT.RAID_WARNING)
 end
 
-local function applySighting(entry, name, mapID, level, classification, creatureType, counted, now, who)
+-- Some client languages name male and female creatures of one id apart, such as
+-- "Schleicher" and "Schleicherin der Defias". `name` keeps the male or neutral
+-- form and `nameFemale` the female one where it differs; a creature only seen
+-- as female shows that form as `name`. `female` is nil when the sex is unknown.
+-- Names come from the client, whatever language the addon shows; another
+-- client language starts both over.
+local function applyName(entry, name, female)
+    local locale = GetLocale()
+    if entry.nameLocale ~= locale then
+        entry.name, entry.nameFemale, entry.nameLocale = nil, nil, locale
+    end
+
+    if not female then
+        if name ~= entry.nameFemale then
+            entry.name = name
+        end
+    elseif not entry.name or entry.name == name then
+        entry.name = name
+        entry.nameFemale = nil
+    else
+        entry.nameFemale = name
+    end
+end
+
+local function applySighting(entry, name, female, mapID, level, classification, creatureType, counted, now, who)
     entry.lastSeen = now
     entry.lastSeenBy = who
     if counted then
@@ -156,9 +180,7 @@ local function applySighting(entry, name, mapID, level, classification, creature
     end
 
     if name then
-        entry.name = name
-        -- Names come from the client, whatever language the addon shows.
-        entry.nameLocale = GetLocale()
+        applyName(entry, name, female)
     end
 
     if mapID then
@@ -210,6 +232,7 @@ function Bestiary.Record(unit)
     local level = ns.Compat.UnitLevel(unit)
     local classification = ns.Compat.UnitClassification(unit)
     local creatureType = ns.Compat.UnitCreatureType(unit)
+    local female = ns.Compat.UnitIsFemale(unit)
     local counted = countSighting(guid)
     local now = time()
     local who = ns.Compat.PlayerFullName()
@@ -218,7 +241,7 @@ function Bestiary.Record(unit)
         local entry = ensure(scope.bestiary, creatureID, attackable)
         local isNew = entry.sightings == 0
         local previousSeen = entry.lastSeen
-        applySighting(entry, name, mapID, level, classification, creatureType, counted, now, who)
+        applySighting(entry, name, female, mapID, level, classification, creatureType, counted, now, who)
 
         if scope.character then
             local displayName = entry.name or ns.L["Unknown creature #%d"]:format(creatureID)
@@ -258,7 +281,7 @@ end
 function Bestiary.FindMob(name)
     local best, bestScore
     for creatureID, entry in pairs(storeFor("mob") or {}) do
-        if entry.name == name or entry.boss == name then
+        if entry.name == name or entry.nameFemale == name or entry.boss == name then
             local score = (entry.boss == name and 1000000 or 0) + (entry.kills or 0)
             if not best or score > bestScore or (score == bestScore and creatureID < best) then
                 best, bestScore = creatureID, score
@@ -414,9 +437,9 @@ function Bestiary.Learn(creatureID, name, mapID)
         local bestiary = scope.bestiary
         local isNew = not bestiary.mobs[creatureID] and not bestiary.npcs[creatureID]
         local entry = ensure(bestiary, creatureID, true)
-        if name and entry.name ~= name then
-            entry.name = name
-            entry.nameLocale = GetLocale()
+        -- The sex of a learned mob is unknown, so its female form is kept.
+        if name then
+            applyName(entry, name, nil)
         end
         noteMap(entry, mapID)
         if isNew and scope.character then

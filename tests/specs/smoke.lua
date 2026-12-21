@@ -240,6 +240,41 @@ helpers.test("Object loot counts for the compendium without creating a mob", fun
     mock.SetLoot({})
 end)
 
+helpers.test("Loot is read at LOOT_READY once per window, even without LOOT_OPENED", function()
+    mock.items[8711] = { name = "Test Ore", link = "|Hitem:8711|h[Test Ore]|h", quality = 1, sellPrice = 5 }
+    local function open(corpse, quantity)
+        mock.SetLoot({
+            {
+                link = mock.items[8711].link,
+                name = "Test Ore",
+                quality = 1,
+                sources = { "Creature-0-1-0-0-8710-000000871" .. corpse, quantity },
+            },
+        })
+        mock.Fire("LOOT_READY")
+    end
+
+    -- Fast auto loot: the window closes before LOOT_OPENED arrives.
+    open(1, 3)
+    mock.SetLoot({})
+    mock.Fire("LOOT_CLOSED")
+    -- A regular window sends both events for the same window.
+    open(2, 2)
+    mock.Fire("LOOT_OPENED")
+    mock.SetLoot({})
+    mock.Fire("LOOT_CLOSED")
+    mock.RunTimers()
+
+    for _, scope in ipairs(ns.recordScopes) do
+        local label = scope.character and "character" or "account"
+        helpers.assertEqual(scope.items.items[8711].f, 5, "finds counted once per window in " .. label)
+        local mob = scope.bestiary.mobs[8710]
+        helpers.assertEqual(mob.kills, 2, "two corpses in " .. label)
+        helpers.assertEqual(mob.loot, "8711:2", "drop noted per corpse in " .. label)
+        helpers.assertEqual(mob.lootValue, 25, "five items of 5 copper in " .. label)
+    end
+end)
+
 local noteID
 
 helpers.test("Notes can be created, edited and deleted through the UI", function()
@@ -1060,6 +1095,22 @@ helpers.test("Tooltips of read writings show their state in the library", functi
     GameTooltip.lines = {}
     mock.tooltipCallbacks[4](GameTooltip, { lines = { { leftText = "Unbekannte Truhe" } } })
     helpers.assertEqual(#GameTooltip.lines, 0, "unread objects stay unchanged")
+
+    _G.ITEM_READABLE = "<Zum Lesen rechtsklicken>"
+    GameTooltip.hooks.OnTooltipCleared(GameTooltip)
+    GameTooltip.lines = {}
+    mock.tooltipCallbacks[0](GameTooltip, {
+        id = 4343,
+        lines = { { leftText = "Neues Buch" }, { leftText = "<Zum Lesen rechtsklicken>" } },
+    })
+    helpers.assertEqual(GameTooltip.lines[1], "Fieldbook", "unread heading")
+    helpers.assertTrue(GameTooltip.lines[2]:find("Noch nicht gelesen", 1, true) ~= nil, "unread line")
+
+    GameTooltip.hooks.OnTooltipCleared(GameTooltip)
+    GameTooltip.lines = {}
+    mock.tooltipCallbacks[0](GameTooltip, { id = 4444, lines = { { leftText = "Schwert" } } })
+    helpers.assertEqual(#GameTooltip.lines, 0, "items that cannot be read stay unchanged")
+    _G.ITEM_READABLE = nil
 
     books["tooltipbuch|1"] = nil
     books["halbes buch|1"] = nil
@@ -3742,6 +3793,59 @@ helpers.test("A sighting takes the name of the unit and skips pets of players", 
     helpers.assertEqual(mob.sightings, sightings, "a pet is no sighting")
     helpers.assertEqual(mob.lastSeen, 0, "a pet leaves the entry alone")
     mob.lastSeen = lastSeen
+end)
+
+helpers.test("Gendered creature names keep the male and the female form apart", function()
+    local Bestiary = ns.Services.Bestiary
+    local function sight(name, sex)
+        mock.players.target = { guid = "Creature-0-1-0-0-4810-000000481" .. sex, name = name, sex = sex }
+        Bestiary.Record("target")
+        mock.players.target = nil
+    end
+    local function each(check)
+        for _, scope in ipairs(ns.recordScopes) do
+            local entry = scope.bestiary.mobs[4810] or scope.bestiary.npcs[4810]
+            check(entry, scope.character and "character" or "account")
+        end
+    end
+
+    sight("Schleicherin der Defias", 3)
+    each(function(entry, label)
+        helpers.assertEqual(entry.name, "Schleicherin der Defias", "only seen as female in " .. label)
+        helpers.assertEqual(entry.nameFemale, nil, "no second form yet in " .. label)
+    end)
+
+    sight("Schleicher der Defias", 2)
+    sight("Schleicherin der Defias", 3)
+    sight("Schleicher der Defias", 1)
+    each(function(entry, label)
+        helpers.assertEqual(entry.name, "Schleicher der Defias", "male form stays the name in " .. label)
+        helpers.assertEqual(entry.nameFemale, "Schleicherin der Defias", "female form in " .. label)
+    end)
+
+    -- A learned name has no sex, so the female form does not replace the name.
+    Bestiary.Learn(4810, "Schleicherin der Defias")
+    each(function(entry, label)
+        helpers.assertEqual(entry.name, "Schleicher der Defias", "learned female form kept apart in " .. label)
+    end)
+
+    helpers.assertEqual(Bestiary.FindMob("Schleicherin der Defias"), 4810, "found by the female form")
+    local found = ns.Services.Search.FilterBestiary({}, "schleicherin", "mob")
+    helpers.assertEqual(found[1], 4810, "search finds the female form")
+
+    -- Another client language starts the names over.
+    for _, scope in ipairs(ns.recordScopes) do
+        (scope.bestiary.mobs[4810] or scope.bestiary.npcs[4810]).nameLocale = "enUS"
+    end
+    sight("Schleicherin der Defias", 3)
+    each(function(entry, label)
+        helpers.assertEqual(entry.name, "Schleicherin der Defias", "names restart in " .. label)
+        helpers.assertEqual(entry.nameFemale, nil, "old female form dropped in " .. label)
+    end)
+
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bestiary.mobs[4810], scope.bestiary.npcs[4810] = nil, nil
+    end
 end)
 
 helpers.test("Spell texts name their effects in the client language only", function()

@@ -6,7 +6,7 @@ was das Addon bei welchem Ereignis tun **soll**: welche Daten es schreibt, unter
 Bedingungen, mit welcher Verzögerung, mit welchen Grenzen und welche Chat-Ausgabe dabei
 entsteht. Weicht das Spiel davon ab, ist das ein Fund – oder diese Datei ist veraltet.
 
-Stand: Release `v1.60.1-0.7.2`.
+Stand: Release `v1.60.1-0.7.3`.
 
 > **Pflege:** Diese Datei wird bei jeder Verhaltensänderung im selben Commit mitgeändert
 > (Regel in `AGENTS.md`, Abschnitt *DEBUG.md*). Die Quelle der Wahrheit bleibt der Code;
@@ -123,6 +123,10 @@ Farben: `item` 1eff00, `creature` 4fc3f7, `kill` ff5555, `loot` ff9d00, `merchan
   `Core/Database.lua` registriert. Zum Zeitpunkt des Attach existieren `ns.db` und alle Scopes
   (aus `ADDON_LOADED`), aber `ns.ResolveDataMode()` und `ns.FillAuthors()` für diesen Login
   laufen **danach**. Wer den Datenmodus prüft, liest ihn erst nach dem Login-Frame.
+- **Handler-Reihenfolge:** ForeverFieldbookDebug hängt von Forever Fieldbook ab und registriert
+  seine Events später. Beim selben Event (z. B. `LOOT_READY`) hat Forever Fieldbook also schon
+  geschrieben, wenn der Handler des Debug-Addons läuft. Vorher-Werte liest ein Check daher über die
+  Brücke direkt vor der Service-Funktion (z. B. vor `Loot.Capture`), nicht im eigenen Event-Handler.
 
 ### 2.4 Debug-Meldungen (`ns.Debug`) nach Quelle
 
@@ -194,8 +198,21 @@ vergeben, Ort = Ort des Besitzers); keine Kreatur-ID.
 - Angreifbar → Eintrag in `bestiary.mobs` (ein vorhandener NPC wird dorthin **befördert**),
   sonst `bestiary.npcs`. Ein Mob wird nie zurückgestuft. Eine Kreatur-ID steht nur in einer
   der beiden Tabellen.
-- Immer: `lastSeen`, `lastSeenBy`, `name` + `nameLocale` (Client-Sprache), `maps[mapID] = true`,
+- Immer: `lastSeen`, `lastSeenBy`, Name (siehe unten), `maps[mapID] = true`,
   `levelMin/levelMax`, `classification`, `creatureType`.
+- **Name nach Geschlecht** (`applyName`, Geschlecht per `Compat.UnitIsFemale` = `UnitSex`:
+  3 → weiblich, 2 → männlich, 1/geheim → unbekannt). In Sprachen mit Genusformen tragen
+  Exemplare einer Kreatur-ID verschiedene Namen („Schleicher“ / „Schleicherin der Defias“).
+  - Weicht `nameLocale` von `GetLocale()` ab (auch `nil`), werden `name` und `nameFemale`
+    verworfen und `nameLocale` gesetzt.
+  - Männlich oder unbekannt: `name` = Einheitenname, außer er ist gleich `nameFemale`.
+  - Weiblich: ist `name` leer oder gleich dem Einheitennamen → `name` = Einheitenname,
+    `nameFemale = nil`; sonst `nameFemale` = Einheitenname.
+  - Prüfregel nach einer Sichtung: weiblich → `(nameFemale or name)` = Einheitenname, sonst
+    `name` = Einheitenname. Eine nur weiblich gesehene Kreatur zeigt die weibliche Form als
+    `name`, bis ein männliches Exemplar gesichtet wird.
+  - `Bestiary.Learn` (Schadensmesser, Bosse) setzt den Namen wie „unbekannt“.
+  - `Bestiary.FindMob` und die Bestiariumssuche (auch `mob:`) finden beide Formen.
 - Nur bei **neuer GUID in dieser Sitzung** (`countSighting`, max. 5000 GUIDs, dann geleert):
   `sightings + 1` (beim ersten Mal auch `firstSeenBy`), bei seltenen Kreaturen Zeitstempel in
   `seen` (max. 5, Komma-Liste), ungefährer Ort per `Locations.MarkCreature(id, false)`.
@@ -223,9 +240,12 @@ auseinander zählen bei der Intervallschätzung (`SightingGap`) als dieselbe Ers
   `moneyKills`, `valueKills` je + 1; `lastKill`, `lastKillBy`. „First kill“, wenn `kills`
   vorher `nil` war. `DataChanged` sofort.
 
-### 4.3 Lootfenster (`Loot.Capture` bei `LOOT_OPENED`)
+### 4.3 Lootfenster (`Loot.Capture` bei `LOOT_READY`, sonst `LOOT_OPENED`)
 
-Läuft, solange nicht pausiert. Je Slot mit Gegenstand und je Quelle (`GetLootSourceInfo`):
+Einmal pro Fenster: bei `LOOT_READY`, weil schnelles Autoloot das Fenster leeren und
+schließen kann, bevor `LOOT_OPENED` kommt. Das folgende `LOOT_OPENED` desselben Fensters
+wird dann übersprungen; ohne vorheriges `LOOT_READY` (seit dem letzten `LOOT_OPENED` bzw.
+`LOOT_CLOSED`) liest `LOOT_OPENED` das Fenster. Läuft, solange nicht pausiert. Je Slot mit Gegenstand und je Quelle (`GetLootSourceInfo`):
 
 - Geheime GUID → übersprungen. Schlüssel `guid:itemID` nur einmal pro Sitzung (beim Angeln
   nur bis `LOOT_CLOSED`); Wiederholung → Debug „Duplicate“.
@@ -510,6 +530,12 @@ Ungefährer Ort bei trade, duel, emote, buff.
 - Herkunft: Gegenstand, der ≤ 3 s vorher benutzt wurde und dessen Name zum Titel passt (`itemID`,
   `startsQuest`), sonst präziser Fundort und Instanzname.
 - Markierungen (`marks[page]`) behalten Bytebereich und Text; Farben red/green/blue/violet.
+- Tooltip (`UI/BookTooltip.lua`, nur bei `showKillTooltip`, nur im `GameTooltip`, höchstens
+  einmal pro Neuaufbau): Objekt- und Item-Tooltips werden über den Namen der ersten Zeile mit
+  `Books.TitleStatus` abgeglichen → „In deiner Bibliothek“ (vollständig) bzw. „Gelesen,
+  teilweise erfasst“. Ohne Eintrag zeigt nur ein Tooltip mit einer Zeile gleich
+  `ITEM_READABLE` oder `ITEM_CAN_BE_READ` (ab Zeile 2, `Compat.TooltipMarksReadable`)
+  „Noch nicht gelesen“; Objekte ohne Eintrag bleiben unverändert.
 
 ### 4.16 Chronik (`Services/Chronicle.lua`)
 

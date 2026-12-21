@@ -54,7 +54,9 @@ function Search.FilterBestiary(out, query, kind)
     local store = kind == "mob" and bestiary.mobs or bestiary.npcs
     local needle = ns.Util.Normalize(query or "")
     for creatureID, entry in pairs(store) do
-        local matches = Search.Matches(entry.name, needle) or Search.Matches(tostring(creatureID), needle)
+        local matches = Search.Matches(entry.name, needle)
+            or Search.Matches(entry.nameFemale, needle)
+            or Search.Matches(tostring(creatureID), needle)
         if matches then
             out[#out + 1] = creatureID
         end
@@ -123,7 +125,7 @@ local function creatureIDs(query)
         query.creatureIDs = {}
         for _, store in ipairs({ ns.bestiaryDB and ns.bestiaryDB.mobs, ns.bestiaryDB and ns.bestiaryDB.npcs }) do
             for creatureID, entry in pairs(store or EMPTY) do
-                if Search.Matches(entry.name, query.mob) then
+                if Search.Matches(entry.name, query.mob) or Search.Matches(entry.nameFemale, query.mob) then
                     query.creatureIDs[creatureID] = true
                 end
             end

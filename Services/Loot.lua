@@ -318,11 +318,29 @@ function Loot.OnPartyKill(attackerGUID, targetGUID)
     end
 end
 
-ns.On("LOOT_OPENED", Loot, function()
+-- The window is read at LOOT_READY, because fast auto loot can empty and close
+-- it before LOOT_OPENED arrives. The LOOT_OPENED that follows is the same
+-- window; a client that sends no LOOT_READY is still read at LOOT_OPENED.
+local readyCaptured = false
+
+ns.On("LOOT_READY", Loot, function()
+    readyCaptured = true
     Loot.Capture()
 end)
 
-ns.On("LOOT_CLOSED", Loot, Loot.OnClosed)
+ns.On("LOOT_OPENED", Loot, function()
+    if readyCaptured then
+        readyCaptured = false
+        return
+    end
+
+    Loot.Capture()
+end)
+
+ns.On("LOOT_CLOSED", Loot, function()
+    readyCaptured = false
+    Loot.OnClosed()
+end)
 ns.On("PLAYER_MONEY", Loot, Loot.OnMoneyChanged)
 
 ns.On("PARTY_KILL", Loot, function(_, attackerGUID, targetGUID)

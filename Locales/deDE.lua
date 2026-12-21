@@ -355,6 +355,7 @@ ns.Locales.deDE = {
     ["In your library"] = "In deiner Bibliothek",
     ["Read %d times"] = "%d-mal gelesen",
     ["Read, partially recorded"] = "Gelesen, teilweise erfasst",
+    ["Not read yet"] = "Noch nicht gelesen",
     ["Read aloud"] = "Vorlesen",
     ["Copy and mark"] = "Kopieren & markieren",
     ["Marked passages"] = "Markierte Stellen",

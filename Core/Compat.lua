@@ -84,6 +84,26 @@ function Compat.ItemTooltipTexts(itemID)
     return texts
 end
 
+-- Whether the tooltip data carries the hint that its item can be read. Clients
+-- word it as ITEM_READABLE ("<Right Click to Read>") or ITEM_CAN_BE_READ; a
+-- client may lack either string.
+function Compat.TooltipMarksReadable(data)
+    local lines = data and data.lines
+    if type(lines) ~= "table" then
+        return false
+    end
+
+    local readable, canBeRead = _G.ITEM_READABLE, _G.ITEM_CAN_BE_READ
+    for index = 2, #lines do
+        local text = lines[index].leftText
+        if type(text) == "string" and not Compat.IsSecret(text) and (text == readable or text == canBeRead) then
+            return true
+        end
+    end
+
+    return false
+end
+
 -- The price a merchant pays for the item in copper, or nil while it is not loaded.
 function Compat.SellPrice(itemID)
     local price = select(11, C_Item.GetItemInfo(itemID))
@@ -639,6 +659,18 @@ function Compat.UnitLevel(unit)
     end
 
     return level
+end
+
+-- Whether the unit is female, which picks the female form of a creature name in
+-- some client languages. UnitSex returns 1 (unknown), 2 (male) or 3 (female);
+-- nil when it is secret or unknown.
+function Compat.UnitIsFemale(unit)
+    local sex = readable(UnitSex(unit))
+    if type(sex) ~= "number" or sex == 1 then
+        return nil
+    end
+
+    return sex == 3
 end
 
 -- Classification names the rarity: normal, elite, rare, rareelite, worldboss, ...

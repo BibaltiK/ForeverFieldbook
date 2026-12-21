@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.60.1-0.7.3
+
+- Loot: a loot window is now read as soon as it is ready. With fast auto loot the
+  window could close before Forever Fieldbook read it, so finds, mob loot, merchant
+  value and kills of that corpse were lost. Each window still counts once. Tests added.
+- Library: tooltips of **readable items** that are not in your library yet show "Not
+  read yet". The item is recognized by the "<Right Click to Read>" line of its
+  tooltip; books and scrolls in the world carry no such line and stay unmarked until
+  read. Tests updated.
+- Bestiary: creatures with **gendered names** in some languages, such as "Schleicher" and
+  "Schleicherin der Defias" in German, keep both forms instead of switching names with
+  every sighting. The male form is shown; a creature only seen as female shows its female
+  form. Searching the bestiary and looking up bosses by name find both forms. Tests added.
+- DEBUG.md: notes that the debug addon's event handlers run after Forever Fieldbook's,
+  so checks read values before a service call through the debug bridge.
+
 ## v1.60.1-0.7.2
 
 - Bestiary: **pets of players**, such as a hunter's pet, no longer count as sightings.

@@ -1016,6 +1016,12 @@ function mock.Install()
         return "Creature-0-1-0-0-1234-0000000001"
     end
 
+    -- 1 unknown, 2 male, 3 female; `sex` of mock.players, otherwise male.
+    _G.UnitSex = function(unit)
+        local player = mock.players[unit]
+        return player and player.sex or 2
+    end
+
     _G.UNKNOWNOBJECT = "Unbekannt"
     _G.LOCALIZED_CLASS_NAMES_MALE = { MAGE = "Magier", PRIEST = "Priester" }
     _G.SetPortraitTexture = function() end
