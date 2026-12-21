@@ -6,7 +6,7 @@ was das Addon bei welchem Ereignis tun **soll**: welche Daten es schreibt, unter
 Bedingungen, mit welcher Verzögerung, mit welchen Grenzen und welche Chat-Ausgabe dabei
 entsteht. Weicht das Spiel davon ab, ist das ein Fund – oder diese Datei ist veraltet.
 
-Stand: Release `v1.60.1-0.8.0`.
+Stand: Release `v1.60.1-0.8.1`.
 
 > **Pflege:** Diese Datei wird bei jeder Verhaltensänderung im selben Commit mitgeändert
 > (Regel in `AGENTS.md`, Abschnitt *DEBUG.md*). Die Quelle der Wahrheit bleibt der Code;

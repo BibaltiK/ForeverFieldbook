@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.8.1
 
 - Lore: the addon ships the **storylines of the Warcraft Wiki** for WoW Forever (as
   compiled by LoreForever, CC BY-SA 4.0). Quests of one storyline always form one story,

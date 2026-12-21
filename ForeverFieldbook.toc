@@ -2,7 +2,7 @@
 ## Title: Forever Fieldbook
 ## Notes: Field journal for your adventures: notes, collection, bestiary, library, items, recipes, fishing, resources.
 ## Author: bibaltik
-## Version: 0.8.0
+## Version: 0.8.1
 ## SavedVariables: ForeverFieldbookDB, ForeverFieldbookItemsDB, ForeverFieldbookSharedDB, ForeverFieldbookRecipesDB
 ## SavedVariablesPerCharacter: ForeverFieldbookCharDB, ForeverFieldbookBestiaryDB, ForeverFieldbookCharItemsDB, ForeverFieldbookCharRecipesDB
 ## IconTexture: Interface\AddOns\ForeverFieldbook\Artwork\Icon
