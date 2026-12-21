@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Quests (Retail): completed quests added afterwards no longer include account quests of
+  the warband (for example trading post, pet battle or warband quests), which made a new
+  character start with dozens of quests, nor hidden markers titled "Tracking Quest". Such
+  entries added before are removed at login.
+- Tests and DEBUG.md updated.
+
 ## v1.60.1-0.8.2
 
 - Lore: two different storylines are no longer joined by a chain, a quest line, shared

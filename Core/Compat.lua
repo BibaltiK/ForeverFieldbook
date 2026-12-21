@@ -385,13 +385,29 @@ function Compat.QuestLineQuests(lineID)
     return #out > 0 and out or nil
 end
 
--- Ids of every quest the character completed, as a list.
+-- Whether a quest is an account quest (Retail's warband quests): it counts as
+-- completed for every character of the account, so it says nothing about one.
+function Compat.IsAccountQuest(questID)
+    if not (C_QuestLog and C_QuestLog.IsAccountQuest) then
+        return false
+    end
+
+    return Compat.Boolean(C_QuestLog.IsAccountQuest(questID)) == true
+end
+
+-- Ids of every quest the character completed, as a list, without account quests.
 function Compat.CompletedQuestIDs()
     if not (C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs) then
         return {}
     end
 
-    return C_QuestLog.GetAllCompletedQuestIDs() or {}
+    local out = {}
+    for _, questID in ipairs(C_QuestLog.GetAllCompletedQuestIDs() or {}) do
+        if not Compat.IsAccountQuest(questID) then
+            out[#out + 1] = questID
+        end
+    end
+    return out
 end
 
 -- The title of any quest, or nil until the client has loaded it. `request`

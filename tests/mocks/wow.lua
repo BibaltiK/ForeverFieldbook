@@ -1624,6 +1624,8 @@ function mock.Install()
     mock.watchedQuests = {}
     mock.activeQuests = {}
     mock.completedQuests = {}
+    -- Account quests: completed for every character of the account.
+    mock.accountQuests = {}
     _G.GetTitleText = function()
         return mock.quest.title or ""
     end
@@ -1661,6 +1663,9 @@ function mock.Install()
         end,
         IsQuestFlaggedCompleted = function(questID)
             return mock.completedQuests[questID] == true
+        end,
+        IsAccountQuest = function(questID)
+            return mock.accountQuests[questID] == true
         end,
         GetTitleForQuestID = function(questID)
             return mock.questTitles[questID]

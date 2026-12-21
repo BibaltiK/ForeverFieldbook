@@ -12,7 +12,9 @@ local _, ns = ...
 -- a reward, or when that quest handed over an item it needs or starts from.
 --
 -- Quests completed before they were recorded are added once, with their title
--- and line but without a date (`h` marks them), see ImportCompleted.
+-- and line but without a date (`h` marks them), see ImportCompleted. Account
+-- quests are left out: they are completed for every character of the account;
+-- so are hidden markers, quests without a title or titled "Tracking Quest".
 --
 -- When the client names no line, the shipped quest lines of StoryData are used
 -- (without a name), and QuestieDB names the quest before one without `pv`.
@@ -27,6 +29,8 @@ local IMPORT_BATCH = 20
 local IMPORT_INTERVAL = 1
 local COMBAT_RETRY = 10
 local IMPORT_DEBOUNCE = 2
+-- Retail names some hidden markers so, untranslated in every language.
+local MARKER_TITLE = "Tracking Quest"
 
 QuestLines.CHAIN_WINDOW = CHAIN_WINDOW
 QuestLines.IMPORT_DELAY = IMPORT_DELAY
@@ -266,8 +270,8 @@ local function storeCompleted(questID, title)
     ns.Debounce("questLinesImport", IMPORT_DEBOUNCE, ns.DataChanged)
 end
 
--- Quests without a title are the client's hidden markers. They are remembered,
--- so they are not asked for again at the next login.
+-- Quests without a title, or titled MARKER_TITLE, are the client's hidden
+-- markers. They are remembered, so they are not asked for again at the next login.
 local function markUntitled(questID)
     ns.characterDB.meta.questsUntitled[questID] = true
 end
@@ -292,7 +296,9 @@ local function step()
         end
 
         local title = Compat.QuestTitle(questID, true)
-        if title then
+        if title == MARKER_TITLE then
+            markUntitled(questID)
+        elseif title then
             storeCompleted(questID, title)
         else
             waiting[questID] = true
@@ -306,12 +312,41 @@ local function step()
     end
 end
 
+-- Account quests and hidden markers were added as completed by earlier
+-- versions; their records that were never seen by the character are dropped
+-- again. A dropped marker is marked untitled by the next import.
+local function isStrayImport(questID, quest)
+    if not quest.h or quest.s or quest.t or quest.d then
+        return false
+    end
+
+    return quest.n == MARKER_TITLE or Compat.IsAccountQuest(questID)
+end
+
+local function dropStrayImports()
+    local dropped = false
+    for _, scope in ipairs(ns.recordScopes) do
+        local quests = scope.bundle.quests
+        for questID, quest in pairs(quests) do
+            if isStrayImport(questID, quest) then
+                quests[questID] = nil
+                dropped = true
+            end
+        end
+    end
+    if dropped then
+        ns.DataChanged()
+    end
+end
+
 -- Adds the completed quests of the character that have no record yet, a batch
 -- every second and never in combat.
 function QuestLines.ImportCompleted()
     if queue or not ns.characterDB or not ns.IsRecording("quests") then
         return
     end
+
+    dropStrayImports()
 
     local known = ns.characterDB.quests
     local untitled = ns.characterDB.meta.questsUntitled
@@ -335,7 +370,7 @@ ns.On("QUEST_DATA_LOAD_RESULT", QuestLines, function(_, questID, success)
 
     waiting[questID] = nil
     local title = success and Compat.QuestTitle(questID)
-    if title then
+    if title and title ~= MARKER_TITLE then
         storeCompleted(questID, title)
     else
         markUntitled(questID)

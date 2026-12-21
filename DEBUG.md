@@ -434,10 +434,14 @@ Client als abgeschlossen markiert), sonst `open`.
 - **Nachbarn** (`Neighbours`): erfasste Quest davor/danach in `q` der Reihe, sonst `pv` bzw. die
   Quest mit `pv` = diese (kleinste ID). Nie erfasste IDs der Reihe werden übersprungen.
 - **Nachtrag erledigter Quests:** 15 s nach `PLAYER_LOGIN` → `ImportCompleted`: alle IDs aus
-  `C_QuestLog.GetAllCompletedQuestIDs()`, die weder in `characterDB.quests` noch in
-  `meta.questsUntitled` stehen. Je Sekunde 20 IDs; im Kampf 10 s Pause. Titel aus
+  `C_QuestLog.GetAllCompletedQuestIDs()` außer Account-Quests (`C_QuestLog.IsAccountQuest`,
+  Retail-Kriegsmeute; über `Compat.CompletedQuestIDs`), die weder in `characterDB.quests` noch
+  in `meta.questsUntitled` stehen. Vorher löscht `ImportCompleted` in allen Scopes Einträge mit
+  `h` ohne `s`/`t`/`d`, die Account-Quests sind oder `n = "Tracking Quest"` haben (Altimporte),
+  dann sofort `DataChanged`. Je Sekunde 20 IDs; im Kampf 10 s Pause. Titel aus
   `GetTitleForQuestID`, sonst `RequestLoadQuestByID` und Warten auf `QUEST_DATA_LOAD_RESULT`
-  (ohne Titel oder `success = false` → `meta.questsUntitled[id] = true`, nie wieder gefragt).
+  (ohne Titel, Titel `"Tracking Quest"` oder `success = false` → `meta.questsUntitled[id] = true`,
+  nie wieder gefragt).
   Anlage je Scope nur, wenn dort noch kein Eintrag steht: `{ turnins = 0, n, h = true }`
   **ohne `s`/`t`/`d`**, danach Questreihe. `DataChanged` 2 s entprellt. Gate `quests` bei jedem
   Schritt; Pause bricht die Warteschlange ab (nächster Login macht weiter).

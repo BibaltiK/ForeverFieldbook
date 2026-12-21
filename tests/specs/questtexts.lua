@@ -44,6 +44,7 @@ local function reset()
     wipe(mock.questTitles)
     wipe(mock.questRequests)
     wipe(mock.completedQuests)
+    wipe(mock.accountQuests)
     ns.db.options.recording.quests = true
     ns.db.options.recording.paused = false
     ns.charDB = ns.characterDB
@@ -284,6 +285,52 @@ helpers.test("Completed quests are added without dates", function()
     QuestLines.ImportCompleted()
     mock.RunTimers()
     helpers.assertEqual(#mock.questRequests, 0, "nothing is asked again")
+end)
+
+helpers.test("Account quests are not added and earlier imports are dropped", function()
+    reset()
+    mock.completedQuests[700] = true
+    mock.accountQuests[700] = true
+    mock.questTitles[700] = "Kriegsmeute"
+    mock.completedQuests[701] = true
+    mock.questTitles[701] = "Eigene Quest"
+    -- Added by an earlier version; 703 was accepted later and is kept.
+    mock.accountQuests[702] = true
+    mock.accountQuests[703] = true
+    ns.characterDB.quests[702] = { turnins = 0, n = "Alt", h = true }
+    account.quests[702] = { turnins = 0, n = "Alt", h = true }
+    ns.characterDB.quests[703] = { turnins = 0, n = "Angenommen", h = true, t = 1 }
+
+    QuestLines.ImportCompleted()
+    mock.RunTimers()
+    helpers.assertEqual(ns.characterDB.quests[700], nil, "account quest skipped")
+    helpers.assertEqual(ns.characterDB.quests[701].n, "Eigene Quest")
+    helpers.assertEqual(ns.characterDB.quests[702], nil, "earlier import dropped")
+    helpers.assertEqual(account.quests[702], nil, "dropped for the account")
+    helpers.assertEqual(ns.characterDB.quests[703].n, "Angenommen", "seen quest stays")
+end)
+
+helpers.test("Quests titled Tracking Quest are hidden markers", function()
+    reset()
+    mock.completedQuests[710] = true
+    mock.questTitles[710] = "Tracking Quest"
+    mock.completedQuests[711] = true
+    -- Added by an earlier version.
+    mock.completedQuests[712] = true
+    mock.questTitles[712] = "Tracking Quest"
+    ns.characterDB.quests[712] = { turnins = 0, n = "Tracking Quest", h = true }
+    account.quests[712] = { turnins = 0, n = "Tracking Quest", h = true }
+
+    QuestLines.ImportCompleted()
+    mock.RunTimers()
+    mock.questTitles[711] = "Tracking Quest"
+    mock.Fire("QUEST_DATA_LOAD_RESULT", 711, true)
+    mock.RunTimers()
+    for _, questID in ipairs({ 710, 711, 712 }) do
+        helpers.assertEqual(ns.characterDB.quests[questID], nil, "not stored " .. questID)
+        helpers.assertTrue(ns.characterDB.meta.questsUntitled[questID], "remembered " .. questID)
+    end
+    helpers.assertEqual(account.quests[712], nil, "dropped for the account")
 end)
 
 helpers.test("Completed quests wait for the end of combat and stop without recording", function()
