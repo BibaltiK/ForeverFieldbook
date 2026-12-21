@@ -264,8 +264,9 @@ function LoreDetail.NamedRows(entry)
     return rows
 end
 
--- The story of a quest, or the row that gives a quest taken out back to the
--- bundling, for the quest details.
+-- The story of a quest for the quest details. A quest in no story gets a row
+-- of its own: its right-click moves the quest into a story, and for a quest
+-- taken out of every story a click gives it back to the bundling.
 function LoreDetail.QuestStoryRows(questID)
     local story = Lore.StoryOf(questID)
     if story then
@@ -276,21 +277,24 @@ function LoreDetail.QuestStoryRows(questID)
         row.noteColor = Theme.colors.muted
         return { row }
     end
+    local row = {
+        key = "lore:none",
+        questID = questID,
+        text = L["In no story"],
+        icon = ns.Constants.icons.story,
+        note = L["Right-click: move into a story"],
+        noteColor = Theme.colors.muted,
+        onRightClick = chapterRightClick,
+    }
     if Lore.IsOut(questID) then
-        return {
-            {
-                key = "lore:out",
-                text = L["Taken out of every story"],
-                icon = ns.Constants.icons.story,
-                note = L["Click: bundle automatically again"],
-                noteColor = Theme.colors.muted,
-                onClick = function()
-                    apply(Lore.Restore, questID)
-                end,
-            },
-        }
+        row.key = "lore:out"
+        row.text = L["Taken out of every story"]
+        row.note = L["Click: bundle automatically again. Right-click: move into a story"]
+        row.onClick = function()
+            apply(Lore.Restore, questID)
+        end
     end
-    return {}
+    return { row }
 end
 
 local function bookRows(keys)

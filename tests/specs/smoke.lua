@@ -6981,6 +6981,17 @@ helpers.test("The lore tab shows stories, the register and their corrections", f
     rowIn(questView.detail.links, "lore:out").onClick()
     helpers.assertTrue(not Lore.IsOut(9503), "bundled again")
 
+    -- A quest in no story moves into one from its detail or from the quest list.
+    questView:Reveal(9510)
+    local loose = rowIn(questView.detail.links, "lore:none")
+    helpers.assertEqual(loose.text, "In keinem Strang")
+    loose.onRightClick(loose, owner)
+    mock.ContextMenu()["In Strang verschieben>Die Bruderschaft"].run()
+    helpers.assertEqual(Lore.StoryOf(9510).key, "t:defias", "moved from the quest detail")
+    questView.scroll.onRightClick({ questID = 9511 }, owner)
+    mock.ContextMenu()["In Strang verschieben>Die Bruderschaft"].run()
+    helpers.assertEqual(Lore.StoryOf(9511).key, "t:defias", "moved from the quest list")
+
     -- The register opens a term with its quests.
     view:Reveal("term:defias")
     helpers.assertTrue(rowIn(view.scroll, "term:defias") ~= nil, "the register is shown")

@@ -348,6 +348,9 @@ immer Vorrang und gelten für den ganzen Account:
 
 - Ein Rechtsklick auf ein Kapitel verschiebt es in einen anderen oder neuen Strang, nimmt
   es aus allen Strängen, gibt es der automatischen Bündelung zurück oder liest es vor.
+- Eine Quest in keinem Strang kommt von Hand in einen: Rechtsklick auf sie in der Liste des
+  Tabs Quests oder auf **In keinem Strang** in ihrer Detailansicht, dann **In Strang
+  verschieben**.
 - **Korrigieren …** benennt den Strang um, legt ihn mit einem anderen zusammen oder nimmt
   alle Korrekturen zurück.
 - Ein Rechtsklick auf einen Beteiligten hört auf, nach diesem Begriff zu bündeln, oder

@@ -704,6 +704,10 @@ Ungefährer Ort bei trade, duel, emote, buff.
   Schleifenschutz; keine Zusammenlegung in sich selbst), `ignore[termKey]=true`, `nextStory`.
   Vorrang vor den Regeln. „Alle Korrekturen zurücknehmen“ leert alles außer `nextStory`.
   Nach jeder Korrektur `DataChanged` und `Book:Refresh()`.
+- **Kapitelmenü** (`LoreDetail.OpenChapterMenu`): Rechtsklick auf ein Kapitel, auf eine Zeile
+  der Questliste (Tab Quests) und auf die Zeile der Gruppe „Handlungsstrang“ im Quest-Detail.
+  Diese Gruppe gibt es immer: Strang (`story:<key>`), sonst „In keinem Strang“ (`lore:none`)
+  oder „Aus allen Strängen genommen“ (`lore:out`, Klick = `Lore.Restore`).
 - **Hintergrund (Bücher):** Erwähnungen in den Seitentexten (`Books.PageText`) der Bibliothek
   des aktiven Modus; Punktzahl = Summe der Gewichte der Strang-Begriffe, die das Buch nennt.
   Ab **2,5** (`BOOK_THRESHOLD`), höchstens 5 pro Strang, stärkste zuerst.

@@ -321,6 +321,8 @@ kept for the account:
 
 - A right-click on a chapter moves it into another story or a new one, takes it out of
   every story, gives it back to the automatic bundling, or reads it aloud.
+- A quest in no story gets into one by hand: right-click it in the list of the quests
+  tab, or right-click **In no story** in its detail view, and choose **Move to story**.
 - **Correct...** renames the story, merges it into another, or undoes every correction.
 - A right-click on a participant stops bundling by that term, or allows it again.
 

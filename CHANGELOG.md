@@ -35,6 +35,8 @@
   takes back, and the quests and writings that name it.
 - Bestiary, library and quests: the detail views link back to the lore (**Named in**,
   **Stories**, **Story**). The search tab also finds stories.
+- Lore: a quest in no story can be moved into one by hand: right-click it in the quests
+  list, or right-click **In no story** in its detail view.
 - Window: the smallest size is now 980 × 630, so all tabs fit.
 - Help, guides, DEBUG.md and tests updated.
 

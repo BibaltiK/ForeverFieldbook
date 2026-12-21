@@ -152,6 +152,12 @@ function QuestsBrowser.Build(parent)
             scroll:SetSelected(entry.key)
             detail:SetQuest(entry.questID)
         end,
+        -- Moves the quest into a story of the lore tab.
+        onRightClick = function(entry, row)
+            if entry.questID then
+                ns.Modules.LoreDetail.OpenChapterMenu(row, entry.questID)
+            end
+        end,
     })
     scroll.scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -8)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)

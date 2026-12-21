@@ -569,6 +569,10 @@ ns.UI.Help.topics = {
                     "Moves the quest into another or a new story, takes it out, gives it back to the bundling, or reads it aloud.",
                 },
                 {
+                    "Right-click a quest in the Quests tab",
+                    "Opens the same menu for any quest, also one that is in no story yet. Its detail view shows In no story with the same right-click.",
+                },
+                {
                     "Correct...",
                     "Renames the story, merges it into another, or undoes every correction. Right-click a participant to stop bundling by it.",
                 },
