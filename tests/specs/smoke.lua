@@ -71,7 +71,7 @@ helpers.test("All TOC files load and initialize the databases", function()
     helpers.assertTrue(ns.charDB ~= nil, "character database")
     helpers.assertTrue(ns.bestiaryDB ~= nil, "bestiary database")
     helpers.assertTrue(ns.itemsDB ~= nil, "items database")
-    helpers.assertEqual(ns.db.version, 7)
+    helpers.assertEqual(ns.db.version, 8)
     helpers.assertEqual(ns.charDB.nextNoteID, 1)
     helpers.assertEqual(next(ns.db.filters.manualZones), nil, "no zone filter is chosen by hand")
     helpers.assertFalse(ns.db.options.zoneFiltersFollow, "zone filters show every zone")
@@ -920,6 +920,28 @@ helpers.test("Profession trainers list their recipes as seen", function()
         scope.recipes.recipes[9001] = nil
     end
     known[9001] = nil
+    wipe(ns.sharedDB.recipeCatalog)
+    ns.DataChanged()
+end)
+
+helpers.test("Open quests take catalog recipes only into their own scope", function()
+    local Recipes = ns.Services.Recipes
+    ns.sharedDB.recipeCatalog[9006] = { n = "Kupferaxt", p = "Schmiedekunst" }
+    -- Only another character has the quest: the account knows it, this character does not.
+    ns.accountScope.bundle.quests[9906] = { n = "Äxte für Thorvald", o = { { text = "Kupferaxt" } } }
+
+    helpers.assertTrue(Recipes.AdoptForQuests(), "the account scope takes it")
+    helpers.assertTrue(ns.accountRecipesDB.recipes[9006] ~= nil, "account recipe")
+    helpers.assertEqual(ns.characterRecipesDB.recipes[9006], nil, "not for this character")
+
+    ns.characterScope.bundle.quests[9906] = { n = "Äxte für Thorvald", o = { { text = "Kupferaxt" } } }
+    helpers.assertTrue(Recipes.AdoptForQuests(), "own quest")
+    helpers.assertTrue(ns.characterRecipesDB.recipes[9006] ~= nil, "character recipe")
+
+    for _, scope in ipairs(ns.recordScopes) do
+        scope.bundle.quests[9906] = nil
+        scope.recipes.recipes[9006] = nil
+    end
     wipe(ns.sharedDB.recipeCatalog)
     ns.DataChanged()
 end)

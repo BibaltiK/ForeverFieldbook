@@ -191,15 +191,13 @@ local function storeListed(scope, recipeID, read, now, itemID)
     return store(scope, recipeID, read, now)
 end
 
--- Objectives of the quests not handed in yet, by their text.
-local function openObjectives()
+-- Objectives of the quests in `quests` not handed in yet, by their text.
+local function openObjectives(quests)
     local names = {}
-    for _, scope in ipairs(ns.recordScopes) do
-        for _, quest in pairs(scope.bundle.quests) do
-            if (quest.turnins or 0) == 0 then
-                for _, objective in ipairs(quest.o or EMPTY) do
-                    names[objective.text] = true
-                end
+    for _, quest in pairs(quests) do
+        if (quest.turnins or 0) == 0 then
+            for _, objective in ipairs(quest.o or EMPTY) do
+                names[objective.text] = true
             end
         end
     end
@@ -207,27 +205,25 @@ local function openObjectives()
     return names
 end
 
--- Takes the catalog recipes that open quests name, by the recipe or the
--- recorded name of its result, into every scope, so their objectives link them
--- although they are neither learned nor have a recorded recipe item. Returns
--- whether one was new.
+-- Takes the catalog recipes that open quests of the scope name, by the recipe or
+-- the name of its result, into that scope, so their objectives link
+-- them although they are neither learned nor have a recorded recipe item. Each
+-- scope reads only its own quests: a quest of another character never lists a
+-- recipe in the character scope. Returns whether one was new.
 function Recipes.AdoptForQuests()
     if not ns.IsRecording() or not ns.sharedDB then
         return false
     end
 
-    local objectives = openObjectives()
-    if next(objectives) == nil then
-        return false
-    end
-
     local now = time()
     local adopted = false
-    for recipeID, entry in pairs(ns.sharedDB.recipeCatalog) do
-        local result = entry and entry.o and ns.Services.Items.Get(entry.o)
-        if entry and (objectives[entry.n] or (result and objectives[result.n])) then
-            for _, scope in ipairs(ns.recordScopes) do
-                if not scope.recipes.recipes[recipeID] then
+    for _, scope in ipairs(ns.recordScopes) do
+        local objectives = openObjectives(scope.bundle.quests)
+        local recipes = scope.recipes.recipes
+        if next(objectives) ~= nil then
+            for recipeID, entry in pairs(ns.sharedDB.recipeCatalog) do
+                local result = entry and entry.o and ns.Services.Items.Name(entry.o)
+                if entry and not recipes[recipeID] and (objectives[entry.n] or (result and objectives[result])) then
                     store(scope, recipeID, entry, now)
                     adopted = true
                 end

@@ -6,7 +6,31 @@
   the warband (for example trading post, pet battle or warband quests), which made a new
   character start with dozens of quests, nor hidden markers titled "Tracking Quest". Such
   entries added before are removed at login.
-- Tests and DEBUG.md updated.
+- Recipes: in character mode, a recipe no longer appears because an open quest of
+  **another character** names it or its result (for example the blacksmithing quests for
+  copper axes or heavy copper maces). Only the character's own quests list a recipe as
+  seen. Such recipes listed before are removed once after the update.
+- Lore and quests: **stored quest texts** in English and German fill the chapters of a
+  story and the quest text of a quest whose window you have not opened yet, for example
+  quests added from your completed quests. The texts come first from Spoken, recorded in
+  WoW Forever, in English and German, including WoW Forever's own quests (1682, without objective); then from
+  vmangos via wow-forever-kb and last from AzerothCore, for every quest QuestieDB lists for
+  WoW Forever. Parts still missing in
+  one language are translated for the Fieldbook from the other, in the names WoW Forever
+  uses. The README and the guides name the sources.
+  They come as two load-on-demand addons, `ForeverFieldbook_QuestTexts_deDE` for German
+  clients and `ForeverFieldbook_QuestTexts_enUS` for all others, loaded only when a story,
+  a quest's text or a lore search needs them and never in combat. They are never saved:
+  the game's text replaces a part as soon as the quest window gives it. The quest details
+  mark these parts as "(stored)", and a chapter that reads them says so. Lore still bundles
+  stories only by texts you recorded.
+- New build tool `tools/questtexts/build_questtexts.py` for the stored quest texts. It reads
+  vmangos' SQLite database, AzerothCore's SQL
+  and Spoken's English and German texts, with the translations in
+  `tools/questtexts/translations_deDE.json` and `translations_enUS.json`. It turns `<name>`,
+  `‹class›` and the names of recording characters into the game's tokens, repairs broken gender
+  tokens and drops placeholder texts and quests marked as unused.
+- Tests, guides, README and DEBUG.md updated.
 
 ## v1.60.1-0.8.2
 

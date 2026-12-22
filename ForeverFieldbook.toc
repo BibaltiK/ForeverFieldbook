@@ -51,6 +51,7 @@ Services\Mail.lua
 Services\Inventory.lua
 Services\Quests.lua
 Services\QuestTexts.lua
+Services\QuestTextFallback.lua
 Services\StoryData.lua
 Services\QuestLines.lua
 Services\Lore.lua

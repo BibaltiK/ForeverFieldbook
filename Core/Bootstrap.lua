@@ -55,6 +55,7 @@ ns.Services = {
     QuestItems = {},
     Quests = {},
     QuestTexts = {},
+    QuestTextFallback = {},
     QuestLines = {},
     StoryData = {},
     Lore = {},

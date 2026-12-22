@@ -5,6 +5,7 @@ local Theme = ns.UI.Theme
 local Lore = ns.Services.Lore
 local Quests = ns.Services.Quests
 local QuestTexts = ns.Services.QuestTexts
+local QuestTextFallback = ns.Services.QuestTextFallback
 local QuestLines = ns.Services.QuestLines
 local SpokenStories = ns.Services.SpokenStories
 local LinkRows = ns.Widgets.LinkRows
@@ -199,13 +200,16 @@ local function storyFacts(story)
 end
 
 -- One page per chapter: its title, the description and the completion; a
--- quest without them shows its objective, else that its text is missing.
+-- quest without them shows its objective, else that its text is missing. A
+-- chapter that reads a stored text says so below.
 local function chapterTexts(story)
+    QuestTextFallback.Ensure()
     local texts = {}
     for index, questID in ipairs(story.quests) do
         local parts = { HEADING_COLOR:format(Quests.Title(questID)) }
-        local description = QuestTexts.Part(questID, "d")
-        local completion = QuestTexts.Part(questID, "r")
+        local description, descriptionSource = QuestTexts.Part(questID, "d")
+        local completion, completionSource = QuestTexts.Part(questID, "r")
+        local stored = descriptionSource == "fallback" or completionSource == "fallback"
         if description then
             parts[#parts + 1] = description
         end
@@ -213,9 +217,14 @@ local function chapterTexts(story)
             parts[#parts + 1] = FADED_COLOR:format(L["Completion"] .. ":\n" .. completion)
         end
         if not description and not completion then
-            local objective = QuestTexts.Part(questID, "o")
+            local objective, source = QuestTexts.Part(questID, "o")
+            stored = source == "fallback"
             parts[#parts + 1] = objective and FADED_COLOR:format(L["Objective"] .. ":\n" .. objective)
                 or FADED_COLOR:format(L["Quest text not recorded."])
+        end
+        if stored then
+            parts[#parts + 1] =
+                FADED_COLOR:format(L["Stored text, replaced by the game's text when you meet the quest."])
         end
         texts[index] = table.concat(parts, "\n\n")
     end

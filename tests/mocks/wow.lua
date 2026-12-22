@@ -864,9 +864,43 @@ function mock.Install()
         end,
     }
 
+    -- EventRegistry calls a callback with its owner first, as CallbackRegistryMixin does.
+    mock.eventCallbacks = {}
+    _G.EventRegistry = {
+        RegisterCallback = function(_, event, func, owner)
+            mock.eventCallbacks[event] = mock.eventCallbacks[event] or {}
+            mock.eventCallbacks[event][owner] = func
+        end,
+        UnregisterCallback = function(_, event, owner)
+            if mock.eventCallbacks[event] then
+                mock.eventCallbacks[event][owner] = nil
+            end
+        end,
+        TriggerEvent = function(_, event, ...)
+            for owner, func in pairs(mock.eventCallbacks[event] or {}) do
+                func(owner, ...)
+            end
+        end,
+    }
+
+    -- Load-on-demand addons: `mock.addOnFiles[name]` runs when the addon loads.
+    mock.addOnFiles = {}
+    mock.loadedAddOns = {}
     _G.C_AddOns = {
         GetAddOnMetadata = function(_, field)
             return field == "Version" and "0.1.0" or nil
+        end,
+        IsAddOnLoaded = function(name)
+            return mock.loadedAddOns[name] == true
+        end,
+        LoadAddOn = function(name)
+            local file = mock.addOnFiles[name]
+            if not file then
+                return false, "MISSING"
+            end
+            mock.loadedAddOns[name] = true
+            file()
+            return true, nil
         end,
     }
 

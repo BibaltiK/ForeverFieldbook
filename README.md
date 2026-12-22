@@ -84,6 +84,15 @@ the rest of the addon stays under the BSD 3-Clause License. With the optional ad
 QuestieDB installed, the quests before a quest, missing titles and missing objectives are
 read from it while the game runs; nothing of it is shipped or stored.
 
+The load-on-demand addons `ForeverFieldbook_QuestTexts_enUS` and `ForeverFieldbook_QuestTexts_deDE`
+hold quest texts shown until the game gives a quest's own text. They come first from
+[Spoken](https://spoken.quest), recorded in WoW Forever in English and German, including
+WoW Forever's own quests; then from [vmangos](https://github.com/vmangos/core) (GPL-2.0), as
+[wow-forever-kb](https://github.com/gBlaku/wow-forever-kb) provides it; and last from
+[AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (GPL-2.0). Parts still missing
+in one language were translated for the Fieldbook from the other. The quest texts
+themselves are © Blizzard Entertainment.
+
 `Data/Storylines.lua` enthält die Handlungsstränge des
 [Warcraft Wiki](https://warcraft.wiki.gg/wiki/Category:Zone_storylines), wie
 [LoreForever](https://github.com/mliudev/LoreForever) sie zusammengestellt hat: Quest-IDs,
@@ -92,3 +101,13 @@ englische Namen und Fraktionen. Sie steht unter
 unter der BSD-3-Clause-Lizenz. Ist das optionale Addon QuestieDB installiert, liest das
 Feldbuch die vorherigen Quests einer Quest, fehlende Titel und fehlende Ziele während des
 Spiels daraus; nichts davon wird mitgeliefert oder gespeichert.
+
+Die bei Bedarf geladenen Addons `ForeverFieldbook_QuestTexts_enUS` und
+`ForeverFieldbook_QuestTexts_deDE` enthalten Questtexte, die angezeigt werden, bis das Spiel den
+eigenen Text einer Quest liefert. Sie stammen zuerst aus [Spoken](https://spoken.quest),
+aufgezeichnet in WoW Forever auf Englisch und Deutsch, einschließlich der eigenen Quests von
+WoW Forever; dann aus [vmangos](https://github.com/vmangos/core) (GPL-2.0), wie
+[wow-forever-kb](https://github.com/gBlaku/wow-forever-kb) es bereitstellt; zuletzt aus
+[AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (GPL-2.0). Teile, die in einer
+Sprache noch fehlten, wurden für das Feldbuch aus der anderen übersetzt.
+Die Questtexte selbst sind © Blizzard Entertainment.

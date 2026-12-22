@@ -61,3 +61,35 @@ helpers.test("Older records get the character that made them", function()
     helpers.assertEqual(shared.bundle.books.a.firstRead, nil, "date stays unknown")
     helpers.assertEqual(shared.bundle.books.a.firstReadBy, "Anna", "every read is by this character")
 end)
+
+helpers.test("Character recipes only another character's quest named are dropped", function()
+    local character = {
+        meta = { recipesKnown = { [1] = true, [2] = false } },
+        quests = { [10] = { o = { { text = "Kupferaxt" } } } },
+    }
+    local items = { items = { [500] = { n = "Pläne: Kupferner Kettengürtel" } } }
+    local recipes = {
+        recipes = {
+            [1] = { n = "Gelernt" },
+            [2] = { n = "Verlernt" },
+            [3] = { n = "Lehrer", t = true },
+            [4] = { n = "Kupferner Kettengürtel" },
+            [5] = { n = "Axt", o = 900 },
+            [6] = { n = "Schwerer Kupferschlägel", o = 901 },
+            [-7] = { n = "Rezeptgegenstand", i = 7 },
+        },
+    }
+    local names = { [900] = "Kupferaxt", [901] = "Schwerer Kupferschlägel" }
+
+    ns.DropForeignQuestRecipes(character, items, recipes, function(itemID)
+        return names[itemID]
+    end)
+
+    helpers.assertTrue(recipes.recipes[1], "learned")
+    helpers.assertTrue(recipes.recipes[2], "unlearned")
+    helpers.assertTrue(recipes.recipes[3], "trainer")
+    helpers.assertTrue(recipes.recipes[4], "recipe item")
+    helpers.assertTrue(recipes.recipes[5], "own quest names the result")
+    helpers.assertEqual(recipes.recipes[6], nil, "named only by a foreign quest")
+    helpers.assertTrue(recipes.recipes[-7], "entry of a recipe item")
+end)

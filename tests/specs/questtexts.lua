@@ -4,6 +4,9 @@ local mock = assert(loadfile(helpers.root .. "/tests/mocks/wow.lua"))()
 mock.Install()
 
 local ns = helpers.newNamespace()
+helpers.loadFile("Locales/enUS.lua", ns)
+helpers.loadFile("Locales/deDE.lua", ns)
+helpers.loadFile("Core/Localization.lua", ns)
 helpers.loadFile("Core/Util.lua", ns)
 helpers.loadFile("Core/Compat.lua", ns)
 helpers.loadFile("Core/Events.lua", ns)
@@ -15,6 +18,7 @@ helpers.loadFile("Services/Locations.lua", ns)
 helpers.loadFile("Services/Items.lua", ns)
 helpers.loadFile("Services/Quests.lua", ns)
 helpers.loadFile("Services/QuestTexts.lua", ns)
+helpers.loadFile("Services/QuestTextFallback.lua", ns)
 helpers.loadFile("Services/StoryData.lua", ns)
 helpers.loadFile("Services/QuestLines.lua", ns)
 
@@ -178,6 +182,95 @@ helpers.test("A recorded quest without a stored objective shows the one of Quest
     helpers.assertEqual(select(2, QuestTexts.Part(109, "o")), nil, "a stored objective wins")
     helpers.assertEqual(QuestTexts.Part(109, "o"), "Eigenes Ziel.")
     StoryData.Objective = objective
+end)
+
+-- A fresh fallback service whose data addons hand over `data` by locale.
+local function fallback(data)
+    helpers.loadFile("Services/QuestTextFallback.lua", ns)
+    wipe(mock.addOnFiles)
+    wipe(mock.loadedAddOns)
+    for locale, texts in pairs(data) do
+        mock.addOnFiles["ForeverFieldbook_QuestTexts_" .. locale] = function()
+            EventRegistry:TriggerEvent("ForeverFieldbook.QuestTextFallback", locale, texts)
+        end
+    end
+    return ns.Services.QuestTextFallback
+end
+
+helpers.test("Stored quest texts load once, never in combat, in the client's language", function()
+    reset()
+    local Fallback = fallback({ deDE = { [110] = { d = "Hinterlegt." } }, enUS = { [110] = { d = "Stored." } } })
+    mock.inCombat = true
+    helpers.assertEqual(Fallback.Ensure(), false, "not in combat")
+    helpers.assertEqual(mock.loadedAddOns.ForeverFieldbook_QuestTexts_deDE, nil, "nothing loaded in combat")
+    mock.inCombat = false
+
+    helpers.assertEqual(Fallback.Text(110, "d"), nil, "Text never loads")
+    helpers.assertTrue(Fallback.Ensure(), "loaded after combat")
+    helpers.assertEqual(Fallback.Text(110, "d"), "Hinterlegt.", "German client")
+    helpers.assertEqual(mock.loadedAddOns.ForeverFieldbook_QuestTexts_enUS, nil, "only one language")
+    helpers.assertEqual(mock.eventCallbacks["ForeverFieldbook.QuestTextFallback"][Fallback], nil, "callback removed")
+
+    mock.addOnFiles.ForeverFieldbook_QuestTexts_deDE = function()
+        error("loaded twice")
+    end
+    helpers.assertTrue(Fallback.Ensure(), "once per session")
+
+    helpers.setLocale("frFR")
+    helpers.assertEqual(
+        fallback({ enUS = { [110] = { d = "Stored." } } }).AddOnName(),
+        "ForeverFieldbook_QuestTexts_enUS"
+    )
+    helpers.setLocale("deDE")
+
+    Fallback = fallback({})
+    helpers.assertEqual(Fallback.Ensure(), false, "a missing addon")
+    helpers.assertEqual(Fallback.IsLoaded(), false)
+end)
+
+helpers.test("A stored quest text fills what the quest window has not given", function()
+    reset()
+    local StoryData = ns.Services.StoryData
+    local objective = StoryData.Objective
+    StoryData.Objective = function()
+        return "Ziel aus QuestieDB."
+    end
+    local Fallback = fallback({
+        deDE = {
+            [111] = { d = "Hinterlegt, $N.", o = "Hinterlegtes Ziel.", r = "Danke, $gHeld:Heldin;." },
+            [112] = { d = "Nie erfasst." },
+        },
+    })
+    Fallback.Ensure()
+
+    offer(111, { objective = "Ziel aus dem Fenster." })
+    local text, source = QuestTexts.Part(111, "d")
+    helpers.assertEqual(text, "Hinterlegt, Anna.", "a part not given yet")
+    helpers.assertEqual(source, "fallback")
+    helpers.assertEqual(select(2, QuestTexts.Part(111, "o")), nil, "the window's text wins")
+    helpers.assertEqual(QuestTexts.Part(111, "r"), "Danke, Held.", "$G by the reader's sex")
+    helpers.assertEqual(QuestTexts.Part(111, "p"), nil, "nothing for a missing part")
+    helpers.assertEqual(ns.sharedDB.questTexts[111].d, nil, "never stored")
+    helpers.assertEqual(QuestTexts.Part(112, "d"), nil, "not for a quest never recorded")
+
+    ns.sharedDB.questTexts[111].l = "enUS"
+    helpers.assertEqual(QuestTexts.Part(111, "o"), "Hinterlegtes Ziel.", "the client's language before another")
+    ns.sharedDB.questTexts[111].d = "Window text."
+    helpers.assertEqual(select(2, QuestTexts.Part(111, "d")), "fallback")
+
+    offer(113, { text = "Ohne Hinterlegung." })
+    helpers.assertEqual(select(2, QuestTexts.Part(113, "o")), "questie", "QuestieDB last")
+    StoryData.Objective = objective
+end)
+
+helpers.test("Stored texts name the reader's class and race", function()
+    mock.players.player = { class = "MAGE", race = "Gnom", sex = 3 }
+    helpers.assertEqual(
+        QuestTexts.Display("Seid gegrüßt, $C. Ein $R! $Gder:die; $N."),
+        "Seid gegrüßt, Magier. Ein Gnom! die Anna."
+    )
+    mock.players.player = nil
+    helpers.assertEqual(QuestTexts.Display("Hallo $C."), "Hallo $C.", "kept when the client gives none")
 end)
 
 helpers.test("Quest lines name their quests and their order", function()

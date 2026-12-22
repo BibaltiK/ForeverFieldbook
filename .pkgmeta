@@ -1,5 +1,10 @@
 package-as: ForeverFieldbook
 
+# The stored quest texts are load-on-demand addons of their own next to ForeverFieldbook.
+move-folders:
+  ForeverFieldbook/Packages/ForeverFieldbook_QuestTexts_enUS: ForeverFieldbook_QuestTexts_enUS
+  ForeverFieldbook/Packages/ForeverFieldbook_QuestTexts_deDE: ForeverFieldbook_QuestTexts_deDE
+
 ignore:
   - Artwork/Screen
   - Artwork/Source

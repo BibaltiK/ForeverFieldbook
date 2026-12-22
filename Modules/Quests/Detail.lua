@@ -10,6 +10,7 @@ local LootCodec = ns.Services.LootCodec
 local Quests = ns.Services.Quests
 local Recipes = ns.Services.Recipes
 local QuestTexts = ns.Services.QuestTexts
+local QuestTextFallback = ns.Services.QuestTextFallback
 local QuestLines = ns.Services.QuestLines
 local LinkRows = ns.Widgets.LinkRows
 
@@ -67,12 +68,30 @@ local TEXT_LABELS = {
     r = "Completion",
 }
 
+-- Labels of the parts that come from the stored quest texts.
+local STORED_LABELS = {
+    d = "Description (stored)",
+    o = "Objective (stored)",
+    p = "Progress (stored)",
+    r = "Completion (stored)",
+}
+
+local function textLabel(part, source)
+    if source == "questie" then
+        return L["Objective (QuestieDB)"]
+    elseif source == "fallback" then
+        return L[STORED_LABELS[part]]
+    end
+    return L[TEXT_LABELS[part]]
+end
+
 local function textRows(questID, title)
+    QuestTextFallback.Ensure()
     local rows = {}
     for _, part in ipairs(QuestTexts.PARTS) do
         local text, source = QuestTexts.Part(questID, part)
         if text then
-            local label = source == "questie" and L["Objective (QuestieDB)"] or L[TEXT_LABELS[part]]
+            local label = textLabel(part, source)
             rows[#rows + 1] = {
                 key = "text:" .. part,
                 text = label,

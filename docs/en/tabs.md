@@ -234,6 +234,14 @@ left the log shows its stored objective in its tooltip. With the optional addon
 QuestieDB has, as **Objective (QuestieDB)**; it is not stored, and a text from the quest
 window wins. QuestieDB gives no description or completion.
 
+A part the quest window has not given yet shows a **stored text** of the Fieldbook,
+marked for example **Description (stored)**: texts recorded in WoW Forever by Spoken, filled
+up from vmangos and AzerothCore (WoW Forever's own quests without objective), in German for German clients and in English for all
+others. They come in the load-on-demand addons
+`ForeverFieldbook_QuestTexts_deDE` and `ForeverFieldbook_QuestTexts_enUS`, which load only
+when a quest's text, a story or a lore search needs them, never in combat. Stored texts are
+never saved: as soon as the quest window gives a part, the game's text replaces it.
+
 Where the game names a **quest line**, the detail view shows it and links the recorded
 quests **before** and **after** it; quests of the line you never met are not shown.
 Without a quest line, a quest follows the one before it when you accept it from the
@@ -329,7 +337,8 @@ and parts of a story you have not met yet do not show.
 The list shows each story with its main zone and number of quests, grouped by continent
 or zone, sorted A-Z, by size or by when you last met it, and filtered by date. The
 search also finds the titles and texts of the quests. On the parchment every quest is a
-chapter with its description and completion (without both, with its objective):
+chapter with its description and completion (without both, with its objective), using
+the stored text where you have not opened the quest's window yet; such a chapter says so:
 storylines first in story order with side quests last, then quest lines in their order,
 then the other quests in the order you met them. Below the facts the detail lists the
 **Chapters**, the **Participants** (the rare terms of the story, which open the

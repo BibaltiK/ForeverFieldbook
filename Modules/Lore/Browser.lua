@@ -57,6 +57,7 @@ local function storyMatches(story, needle)
     if needle == "" or Search.Matches(story.name, needle) then
         return true
     end
+    ns.Services.QuestTextFallback.Ensure()
     for _, questID in ipairs(story.quests) do
         if Search.Matches(Quests.Title(questID), needle) then
             return true

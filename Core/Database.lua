@@ -1,6 +1,6 @@
 local addonName, ns = ...
 
-local DB_VERSION = 7
+local DB_VERSION = 8
 
 local function accountDefaults()
     return {
@@ -401,6 +401,40 @@ function ns.SeedCharacterRecipes(character, account, own)
     end
 end
 
+-- Up to version 7 the objectives of every character's open quests took catalog
+-- recipes into the character scope too, so a new character listed recipes only
+-- another character's quest named. A character recipe stays if the character
+-- learned or unlearned it, a trainer listed it, its recipe item is recorded by
+-- the character, or one of the character's own quests names it or its result.
+function ns.DropForeignQuestRecipes(character, items, recipesDB, itemNames)
+    local named = {}
+    for _, quest in pairs(character.quests) do
+        for _, objective in ipairs(quest.o or {}) do
+            named[objective.text] = true
+        end
+    end
+    for _, item in pairs(items.items) do
+        local taught = type(item.n) == "string" and item.n:match("^[^:]+:%s*(.+)$")
+        if taught then
+            named[taught] = true
+        end
+    end
+
+    local known = character.meta.recipesKnown
+    for recipeID, recipe in pairs(recipesDB.recipes) do
+        local result = recipe.o and itemNames(recipe.o)
+        local keep = recipeID < 0
+            or known[recipeID] ~= nil
+            or recipe.t
+            or recipe.i
+            or named[recipe.n]
+            or (result and named[result])
+        if not keep then
+            recipesDB.recipes[recipeID] = nil
+        end
+    end
+end
+
 -- Adds the character to the dates of older records. Both scopes get the same
 -- timestamp when a record is made, so an account record with the date of this
 -- character's own record was made by this character. Other dates stay without one.
@@ -578,6 +612,7 @@ ns.On("ADDON_LOADED", ns, function(_, loadedAddon)
     ns.characterBestiaryDB = loadTable("ForeverFieldbookBestiaryDB", bestiaryDefaults())
     ns.characterItemsDB = loadTable("ForeverFieldbookCharItemsDB", itemsDefaults())
     local newCharacterRecipes = type(_G.ForeverFieldbookCharRecipesDB) ~= "table"
+    local characterRecipesVersion = storedVersion("ForeverFieldbookCharRecipesDB")
     ns.characterRecipesDB = loadTable("ForeverFieldbookCharRecipesDB", recipesDefaults())
 
     ns.MigrateLegacyBestiary(ns.characterDB, ns.characterBestiaryDB)
@@ -586,6 +621,11 @@ ns.On("ADDON_LOADED", ns, function(_, loadedAddon)
     end
     if newCharacterRecipes then
         ns.SeedCharacterRecipes(ns.characterDB, ns.accountRecipesDB, ns.characterRecipesDB)
+    elseif characterRecipesVersion < 8 then
+        ns.DropForeignQuestRecipes(ns.characterDB, ns.characterItemsDB, ns.characterRecipesDB, function(itemID)
+            local item = ns.characterItemsDB.items[itemID] or ns.accountItemsDB.items[itemID]
+            return item and item.n
+        end)
     end
     ns.accountScope = {
         bundle = ns.sharedDB.bundle,

@@ -251,6 +251,15 @@ erfasste Quest ohne gespeichertes Ziel das Ziel aus QuestieDB, als **Ziel (Quest
 wird nicht gespeichert, und ein Text aus dem Questfenster hat Vorrang. Beschreibung und
 Abschluss liefert QuestieDB nicht.
 
+Ein Teil, den das Questfenster noch nicht geliefert hat, zeigt einen **hinterlegten Text**
+des Fieldbooks, markiert etwa als **Beschreibung (hinterlegt)**: von Spoken in WoW Forever
+aufgezeichnete Texte, ergänzt aus vmangos und AzerothCore (die eigenen Quests von WoW Forever ohne Ziel), auf Deutsch für deutsche Clients und
+auf Englisch für alle anderen. Sie stecken in den bei Bedarf geladenen Addons
+`ForeverFieldbook_QuestTexts_deDE` und `ForeverFieldbook_QuestTexts_enUS`, die erst laden,
+wenn ein Questtext, ein Strang oder eine Suche der Überlieferung sie braucht, nie im Kampf.
+Hinterlegte Texte werden nie gespeichert: Sobald das Questfenster einen Teil liefert,
+ersetzt der Text des Spiels ihn.
+
 Wo das Spiel eine **Questreihe** nennt, zeigt die Detailansicht sie und verlinkt die
 erfassten Quests **davor** und **danach**; Quests der Reihe, die du nie getroffen hast,
 erscheinen nicht. Ohne Questreihe folgt eine Quest auf die vorige, wenn du sie innerhalb
@@ -359,7 +368,9 @@ nicht erlebt hast, erscheinen nicht.
 Die Liste zeigt jeden Strang mit seiner Hauptzone und der Zahl seiner Quests, gruppiert
 nach Kontinent oder Zone, sortiert nach A-Z, Größe oder zuletzt erlebt, und gefiltert
 nach Datum. Die Suche findet auch Titel und Texte der Quests. Auf dem Pergament ist jede
-Quest ein Kapitel mit Beschreibung und Abschluss (fehlen beide, mit ihrem Ziel): zuerst
+Quest ein Kapitel mit Beschreibung und Abschluss (fehlen beide, mit ihrem Ziel), mit dem
+hinterlegten Text, wo du das Questfenster noch nicht geöffnet hast; ein solches Kapitel
+weist darauf hin: zuerst
 die Handlungsstränge in der Reihenfolge der Geschichte, Nebenquests zuletzt, dann die
 Questreihen in ihrer Reihenfolge, dann die übrigen Quests in der Reihenfolge, in der du
 sie erlebt hast. Unter

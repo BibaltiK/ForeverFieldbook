@@ -150,6 +150,7 @@ Farben: `item` 1eff00, `creature` 4fc3f7, `kill` ff5555, `loot` ff9d00, `merchan
 | Encounters | `<Name> (<Zähler>)` | `Encounters.Record` |
 | Instance / Boss defeated / Wipe / Instance reset / Instance not reset | Titel | `Instances` |
 | Crowd control aura / Loss of control / Damage meter | Ursache bzw. versteckte Sitzungen | `Abilities` |
+| Quest texts | `<Addon> loaded: <n> quests` / `<Addon> not loaded: <Grund>` | `QuestTextFallback.Ensure` |
 
 ### 2.5 Immer sichtbare Meldungen (`ns.Announce`)
 
@@ -163,9 +164,12 @@ Waypoint.
 ## 3. Laden und Login
 
 1. `ADDON_LOADED` (eigenes Addon): alle acht SavedVariables laden, fehlende Schlüssel per
-   `applyDefaults` ergänzen (vorhandene Werte werden nie ersetzt), `version = 7` setzen,
+   `applyDefaults` ergänzen (vorhandene Werte werden nie ersetzt), `version = 8` setzen,
    Sprache anwenden, Migrationen (Legacy-Bestiarium, Rezepte < v5, Rezept-Seed für neuen
-   Charakter-Rezeptspeicher), Scopes bauen, Orte < v7 bereinigen (`Locations.NormalizeScope`
+   Charakter-Rezeptspeicher, sonst bei `CharRecipesDB` < v8 `DropForeignQuestRecipes`:
+   entfernt Charakter-Rezepte mit positiver ID ohne `recipesKnown`-Eintrag, ohne `t`/`i`,
+   ohne Rezeptgegenstand in den Charakter-Gegenständen und ohne eigene Quest – offen oder
+   abgegeben –, deren Ziel das Rezept oder sein Ergebnis nennt), Scopes bauen, Orte < v7 bereinigen (`Locations.NormalizeScope`
    je Scope, sobald eine seiner Tabellen – Account: `SharedDB`/`ItemsDB`, Charakter:
    `CharDB`/`BestiaryDB`/`CharItemsDB` – vorher Version < 7 hatte; v6 ließ die Orte der
    Sammelquellen aus), `ApplyDataMode("account")`, dann
@@ -404,20 +408,121 @@ Client als abgeschlossen markiert), sonst `open`.
   Eintrag (`s` bleibt). `DataChanged` nur bei Änderung.
 - Der Spielername wird als ganzes Wort zu `$N` (Wortgrenze: kein Buchstabe, keine Ziffer, kein
   UTF-8-Byte davor/danach); Anzeige setzt den Namen des lesenden Charakters ein, `$B`/`|n` werden
-  Zeilenumbrüche. **Rasse und Klasse werden nicht ersetzt** (dt. „Krieger“ ist Ein- und Mehrzahl).
+  Zeilenumbrüche. **Rasse und Klasse werden beim Speichern nicht ersetzt** (dt. „Krieger“ ist
+  Ein- und Mehrzahl). Die Anzeige (`QuestTexts.Display`) setzt zusätzlich `$C` (Klasse, `UnitClass`),
+  `$R` (Volk, `UnitRace`) und `$Gmännlich:weiblich;` (nach `UnitSex("player") == 3`) ein, wenn ein
+  Text sie enthält – das kommt nur in hinterlegten Texten vor. Liefert der Client keinen lesbaren
+  Wert (nil, leer, geheim), bleibt das Token stehen.
 - Quest-Detail: Gruppe „Questtext“ mit einer Zeile je Teil (Tooltip = Text, Klick = Textfenster
   zum Kopieren); Fakt „Questreihe“; Gruppe „Questreihe“ mit „Davor“/„Danach“
   (`QuestLines.Neighbours`). Quest-Tooltip einer Quest außerhalb des Logs zeigt das gespeicherte
   `o` über „Nicht in deinem Questlog“.
-- **Ziel aus QuestieDB:** `QuestTexts.Part(questID, "o")` liefert für eine erfasste Quest
-  (`Quests.Get`) ohne gespeichertes `o` den Zielsatz aus QuestieDB (`StoryData.Objective`) und
-  als zweiten Wert `"questie"`. Er wird **nie gespeichert**; ein Text aus dem Questfenster hat
-  Vorrang. Wirkt überall, wo `Part` gelesen wird: Questdetail (Zeile „Ziel (QuestieDB)“),
-  Quest-Tooltip, Suche der Überlieferung, Pergament. Beschreibung, Fortschritt und Abschluss
-  kommen nie aus QuestieDB. Für Begriffe der Überlieferung zählt er nicht (`Lore` liest
-  `QuestTexts.Get`).
-- Pergament der Überlieferung: ein Kapitel ohne `d` und `r` zeigt „Ziel:“ mit `o` (gespeichert
-  oder aus QuestieDB), sonst „Questtext nicht erfasst.“.
+- **Vorrang in `QuestTexts.Part(questID, part)`** (nur für erfasste Quests, `Quests.Get`):
+  1. gespeicherter Teil, wenn `entry.l == GetLocale()`;
+  2. hinterlegter Text (`QuestTextFallback.Text`, zweiter Rückgabewert `"fallback"`);
+  3. gespeicherter Teil einer anderen Locale;
+  4. nur für `o`: Zielsatz aus QuestieDB (`StoryData.Objective`, zweiter Wert `"questie"`).
+  Hinterlegung und QuestieDB werden **nie gespeichert**; der Text aus dem Questfenster ersetzt
+  sie pro Teil, sobald `QUEST_DETAIL`/`QUEST_PROGRESS`/`QUEST_COMPLETE` oder `ScanLog` ihn
+  liefert. Wirkt überall, wo `Part` gelesen wird: Questdetail (Zeilen „Ziel (QuestieDB)“,
+  „Beschreibung (hinterlegt)“, „Ziel (hinterlegt)“, „Fortschritt (hinterlegt)“, „Abschluss
+  (hinterlegt)“), Quest-Tooltip, Suche der Überlieferung, Pergament. Für Begriffe und Bündelung
+  der Überlieferung zählen beide nicht (`Lore` liest `QuestTexts.Get`).
+- Pergament der Überlieferung: ein Kapitel ohne `d` und `r` zeigt „Ziel:“ mit `o` (gespeichert,
+  hinterlegt oder aus QuestieDB), sonst „Questtext nicht erfasst.“. Stammt einer der gezeigten
+  Teile (`d`/`r`, bzw. `o` ohne beide) aus der Hinterlegung, endet das Kapitel mit der blassen
+  Zeile „Hinterlegter Text, der Text des Spiels ersetzt ihn, sobald du der Quest begegnest.“.
+
+#### 4.8.1a Hinterlegte Questtexte (`Services/QuestTextFallback.lua`)
+
+- Daten in zwei LoadOnDemand-Addons, im Repo unter `Packages/` (der Packager verschiebt sie per
+  `move-folders` in `.pkgmeta` neben `ForeverFieldbook`): `ForeverFieldbook_QuestTexts_deDE`
+  für deDE-Clients, `ForeverFieldbook_QuestTexts_enUS` für **alle anderen** Locales.
+  `## Dependencies: ForeverFieldbook`, keine `## Version:`.
+- Inhalt `QuestTexts.lua`, erzeugt von `tools/questtexts/build_questtexts.py`:
+  `texts[questID] = { d, o, p, r }` (fehlende Teile fehlen). Quests: die IDs, die QuestieDB in
+  `data/Forever/foreverQuestDB.lua` für Forever führt (von QuestieDB wird nichts mitgeliefert),
+  und mit `--spoken` die **eigenen Forever-Quests** (IDs
+  über der höchsten QuestieDB-ID, heute 9665), die Spoken hat.
+- **Quellen, vom schwächsten zum stärksten**; jede legt sich Teil für Teil über die vorigen
+  (`lay_over`):
+  1. `--azerothcore` (AzerothCore-SQL, GPL-2.0): `quest_template` → `d` QuestDescription,
+     `o` LogDescription; `quest_request_items` → `p`; `quest_offer_reward` → `r`; deDE aus den
+     `_locale`-Tabellen.
+  2. `--vmangos` (`mangos.sqlite` aus wow-forever-kb, WoW 1.12, GPL-2.0): `quest_template`
+     `Details`/`Objectives`/`RequestItemsText`/`OfferRewardText`, bei mehreren Patches der
+     neueste; deDE aus `locales_quest` (`*_loc3`).
+  3. `--spoken`, **Spoken zuerst** (in WoW Forever aufgezeichnet):
+     - Englisch aus `Spoken_Quests/Data/QuestText.lua` (`accept`/`progress`/`complete` →
+       `d`/`p`/`r`, **ohne Ziel**). Teile, die nur Spokens englische Questpakete
+       (`SpokenQuestsAudio*` ohne Suffix) haben, kommen dazu (`add_voiced_english`): Die Pakete
+       sprechen „adventurer“/„traveler“ statt Name, Klasse und Volk; ähnelt der Teil der
+       Datenbanken dem Paket (≥ 0.4), bleibt der Teil der Datenbanken, sonst wird „adventurer“
+       wo eindeutig wieder zum Platzhalter, sonst bleibt Spokens Wortlaut. Weicht Spokens
+       Englisch stark von dem der Datenbanken ab (Wort-Jaccard < 0.4), während beide deutschen
+       Texte zusammenpassen (≥ 0.4), gilt Spokens Englisch als falsche Quest (etwa 172), und das
+       der Datenbanken bleibt.
+     - Deutsch je Teil aus Spokens Questpaketen
+       (`SpokenQuestsAudio*_deDE/generated/{text,line_text}_table.lua`, Schlüssel
+       `<questID>-accept|progress|complete`; fehlt er, zählt die erste Sprechervariante
+       `<questID>-<Teil>-<Volk>-<Geschlecht>-<Stil>`): „Abenteurer“ wird der Reihe nach wieder
+       zu `$N`/`$C`/`$R` des englischen Texts, Erzählabstände (`"\n \n "`, `". . ."`) werden
+       zurückgebaut. Geht das nicht eindeutig (`$G`, englisches „adventurer“ neben
+       Platzhaltern, andere Anzahl) oder siezt der Text („Ihnen“, „Sie“ im Satz), gilt das
+       Deutsch der Datenbanken, wenn es Spokens Text ähnelt (≥ 0.4); sonst Spokens Text wie er
+       ist (mit „Abenteurer“, nie mit Sie-Form).
+- **Namen der Aufzeichnenden:** In Spoken und vereinzelt in den Datenbanken (vmangos 8550
+  „Abyssmal“, 8589 „Baekun“, AzerothCore deDE 8470 „Venator“) stehen Spielernamen statt `$N`.
+  `select` ersetzt sie in allen Datenbankquellen und Locales mit `GERMAN_RECORDERS`, Spokens
+  Englisch mit `SPOKEN_RECORDERS` (zusätzlich „Busch“ und „Gort“, die im Deutschen ein Wort bzw.
+  ein NPC sind).
+- **Übersetzung in beide Richtungen:** Fehlt danach ein deutscher Teil, kommt er aus
+  `tools/questtexts/translations_deDE.json` (`{Englisch: Deutsch}`), fehlt ein englischer, aus
+  `translations_enUS.json` (`{Deutsch: Englisch}`; Teile, die es nur auf Deutsch gibt, etwa
+  Spokens Angebot von 95213 oder Teile von „Gestohlenes Sprengpulver“). Eigene Übersetzungen in
+  der Namensgebung von Forever, Anrede Ihr/Euch; der Vergleich ignoriert Leerraum und die
+  Groß-/Kleinschreibung der Platzhalter. Eine Übersetzung mit anderen `$`-Platzhaltern bricht
+  den Build ab; sonst bleibt der Teil in der anderen Sprache.
+- Bereinigung (`clean`) für alle Quellen: Zeilenenden, `<name>`/`‹class›`/`<Rasse>` usw. →
+  `$N`/`$C`/`$R`, `$G`-Reparaturen (`Lord:Lady;` ohne `$G`, fehlendes `;`, `$g sir : ma'am;`
+  mit Leerraum); Texte „temp text…“, „null“, vmangos' Testtext („$Tpunk;!  Kill Kobold Vermin, 2 of em.“)
+  oder mit Unbenutzt-Markierung werden verworfen; dann gilt die nächste Quelle.
+- Spokens Texte sind teils maschinell übersetzt (z. B. englische NPC-Namen im deutschen Text);
+  die Datenbanken nutzen teils spätere Namen (etwa „Eschental“). Platzhalter
+  `$N`/`$C`/`$R`/`$B`/`$G m:w;` ersetzt `QuestTexts.Display`.
+- **Quellenangabe nur in Code und Doku:** Im Spiel heißt es nur „hinterlegt“ (Labels im
+  Questdetail, Hinweiszeile im Pergament), ohne Quellen. Die Quellen nennen der Kopf jeder
+  `QuestTexts.lua` (in der Reihenfolge, in der sie gewinnen), das Build-Skript, README und die
+  Anleitungen.
+- Übergabe ohne Global: die Datei endet mit
+  `EventRegistry:TriggerEvent("ForeverFieldbook.QuestTextFallback", locale, texts)`;
+  `QuestTextFallback.Ensure` registriert den Callback (Owner = Dienst-Tabelle) direkt vor
+  `C_AddOns.LoadAddOn(name)` und meldet ihn danach ab.
+- **Laden nur bei Bedarf** über `QuestTextFallback.Ensure()`: beim Rendern einer Geschichte
+  (`LoreDetail` → `chapterTexts`), beim Rendern der Questtext-Zeilen im Questdetail
+  (`textRows`) und bei einer nicht leeren Suche der Überlieferung (`storyMatches`, nur wenn der
+  Name nicht schon passt). Quest-Tooltip (`ScrollList`) und `Part` laden nie, nutzen die Texte
+  aber, sobald sie geladen sind.
+- Höchstens ein Ladeversuch pro Sitzung. **Im Kampf** (`InCombatLockdown()`) wird nicht geladen,
+  und der Versuch zählt nicht; die nächste Ansicht nach dem Kampf lädt. Schlägt das Laden fehl
+  (Addon fehlt, deaktiviert oder übergibt nichts), bleibt die Hinterlegung bis `/reload` aus.
+- Debug (`ns.Debug`, Aktion „Questtexte“): `<Addon> geladen: <n> Quests` bzw.
+  `<Addon> nicht geladen: <Grund>` (`MISSING`, `DISABLED` … von `LoadAddOn`, `EMPTY`, wenn das
+  Addon lud, aber nichts übergab).
+- Entwicklung: Damit der Client die Datenaddons findet, `Packages/ForeverFieldbook_QuestTexts_*`
+  als Symlink nach `Interface/AddOns/` legen. Daten neu bauen:
+  `python3 tools/questtexts/build_questtexts.py <wow-forever-kb>/data/questie/foreverQuestDB.lua
+  --vmangos <wow-forever-kb>/data/vmangos/mangos.sqlite
+  [--azerothcore <AzerothCore>/data/sql/base/db_world] --spoken <WoW>/_forever_/Interface/AddOns`
+  (ohne Netz; `--output DIR`; `--untranslated FILE` bzw. `--untranslated-german FILE` schreiben
+  die noch unübersetzten Texte als JSON). Stand 2026-12-22: 5924 Quests in beiden Locales (je
+  d 5150, o 3586, p 4524, r 5839): 4242 der 4244 QuestieDB-Quests (8289 und 8296 haben in keiner
+  Quelle Text) und 1682 Forever-Quests aus Spoken; 0 unübersetzt in beide Richtungen. Jeder Teil,
+  den vmangos zu einer QuestieDB-Quest hat, ist vorhanden. Es fehlen Ziele: 71 Quests, deren Ziel
+  nur QuestieDB hat (zur Laufzeit als „Ziel (QuestieDB)“, wenn QuestieDB installiert ist), und
+  alle 1682 Forever-Quests aus Spoken (Spoken hat keine Ziele; das Spiel liefert sie bei
+  Annahme). 649 QuestieDB-Quests haben in keiner Quelle eine Beschreibung (Folge- und
+  Abgabequests).
 
 #### 4.8.2 Questreihen, Ketten, Nachtrag (`Services/QuestLines.lua`)
 
@@ -489,8 +594,10 @@ Client als abgeschlossen markiert), sonst `open`.
   - Debug „Trainer: <n> recipes“ und `DataChanged` nur, wenn ein Rezept neu im Katalog oder
     einem Scope ist, `t` neu bekam oder bekannt wurde.
   - Gelesen wird nur die gefilterte Liste des Lehrers; der Filter wird nicht verändert.
-- Offene Quests, deren Ziel ein Katalogrezept oder dessen Ergebnis nennt, übernehmen das
-  Rezept (`AdoptForQuests`).
+- Offene Quests (`turnins` 0), deren Ziel ein Katalogrezept oder dessen Ergebnis
+  (`Items.Name`) nennt, übernehmen das Rezept (`AdoptForQuests`, nach `Capture` und nach
+  `Quests.ScanLog` mit Änderung). **Je Scope** zählen nur dessen eigene Quests: der
+  Account-Scope sieht die Quests aller Charaktere, der Charakter-Scope nur die eigenen.
 - **Rezeptgegenstand ohne Katalogeintrag:** Eintrag unter der **negativen** Item-ID mit
   `n` (aus „Art: Name“), `p` (Beruf des Gegenstands), `i` (Gegenstand); Ergebnis und Reagenzien
   aus dem Tooltip, unbekannte Reagenziennamen in `u`. „Already known“ im Tooltip →

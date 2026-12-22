@@ -19,13 +19,16 @@ local function catalog()
     return ns.sharedDB and ns.sharedDB.questTexts
 end
 
-local function playerName()
-    local name = UnitName("player")
-    if type(name) ~= "string" or Compat.IsSecret(name) or name == "" then
+local function readable(value)
+    if type(value) ~= "string" or Compat.IsSecret(value) or value == "" then
         return nil
     end
 
-    return name
+    return value
+end
+
+local function playerName()
+    return readable(UnitName("player"))
 end
 
 -- Letters, digits and the bytes of UTF-8 characters belong to a word.
@@ -66,18 +69,34 @@ function QuestTexts.Tokenize(text)
     return replaceWord(text, name, "$N")
 end
 
--- $B and |n are the client's line breaks; $N is the reader's name.
+-- Replaces `token` ($N, $C, $R) with `value` when the client gives it.
+local function fill(text, token, value)
+    if not value then
+        return text
+    end
+
+    return (text:gsub(token, function()
+        return value
+    end))
+end
+
+-- $B and |n are the client's line breaks; $N is the reader's name. Stored quest
+-- texts (QuestTextFallback) also hold $C class, $R race and $Gmale:female; as the
+-- game's quest data does; recorded texts never do.
 function QuestTexts.Display(text)
     if type(text) ~= "string" then
         return nil
     end
 
     text = text:gsub("\r\n?", "\n"):gsub("%$[Bb]", "\n"):gsub("|n", "\n")
-    local name = playerName()
-    if name then
-        text = text:gsub("%$[Nn]", function()
-            return name
+    if text:find("$", 1, true) then
+        local female = UnitSex("player") == 3
+        text = text:gsub("%$[Gg]%s*([^:;]*):([^;]*);", function(male, other)
+            return female and other or male
         end)
+        text = fill(text, "%$[Nn]", playerName())
+        text = fill(text, "%$[Cc]", readable((UnitClass("player"))))
+        text = fill(text, "%$[Rr]", readable((UnitRace("player"))))
     end
 
     return text
@@ -94,16 +113,31 @@ function QuestTexts.Get(questID)
     return entry
 end
 
--- A part of the texts ready to read, or nil. A recorded quest without a stored
--- objective shows the one QuestieDB has; the second result is then "questie".
--- It is never stored, so a text the quest window gives still wins.
+-- A part of the texts ready to read, or nil, and where it came from. A recorded
+-- quest reads, in this order: the text its window gave in the client's language,
+-- the stored text ("fallback", see QuestTextFallback), a text its window gave in
+-- another language, and for the objective the one QuestieDB has ("questie").
+-- Neither the stored text nor QuestieDB's is ever saved, so the window's text wins
+-- as soon as the game gives it.
 function QuestTexts.Part(questID, part)
     local entry = QuestTexts.Get(questID)
+    if not entry and not ns.Services.Quests.Get(questID) then
+        return nil
+    end
+
     local text = entry and entry[part]
+    if text and entry.l == GetLocale() then
+        return QuestTexts.Display(text)
+    end
+
+    local stored = ns.Services.QuestTextFallback.Text(questID, part)
+    if stored then
+        return QuestTexts.Display(stored), "fallback"
+    end
     if text then
         return QuestTexts.Display(text)
     end
-    if part ~= "o" or not ns.Services.Quests.Get(questID) then
+    if part ~= "o" then
         return nil
     end
 
