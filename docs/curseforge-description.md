@@ -126,6 +126,9 @@ Open it with **`/ff`**, the minimap button or the addon compartment.
 ![Bestiary](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/04_Bestiary.png)
 ![Goals](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/02_Goals.png)
 ![Chronicle](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/14_Chronicle.png)
+![Lore](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/17_Lore.png)
+![Instances](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/15_Instance.png)
+![Professions](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/16_Professions.png)
 
 ---
 
@@ -296,6 +299,9 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 ![Bestiarium](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/04_Bestiary.png)
 ![Ziele](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/02_Goals.png)
 ![Chronik](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/14_Chronicle.png)
+![Überlieferung](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/17_Lore.png)
+![Instanzen](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/15_Instance.png)
+![Berufe](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/16_Professions.png)
 
 ---
 

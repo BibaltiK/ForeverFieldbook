@@ -366,6 +366,8 @@ there with a click.
 With the optional **Spoken** addon and its quest voices, **Read aloud** plays every
 chapter of a story in order; **Stop** ends it.
 
+![Lore](../../Artwork/Screen/17_Lore.png)
+
 ## Recipes
 
 Recipes are recorded when you learn a recipe or open a profession window: the result
@@ -420,6 +422,8 @@ merchant and, when **Show auction prices** is on and a price addon knows it, at 
 auction house (before its cut). The profit uses the better of the two and says which;
 reagents without a known merchant price are counted separately. The item tooltip shows
 how many of an item you crafted.
+
+![Professions](../../Artwork/Screen/16_Professions.png)
 
 ### Errands
 
@@ -611,6 +615,8 @@ with the module switched on and the story unlocked.
 The list filters by kind, zone of the entrance and date, sorts by the last visit, A-Z
 or most visits, and groups by kind or continent; the search box also finds bosses and
 loot. The chronicle shows the first visit and the first kill of every boss.
+
+![Instances](../../Artwork/Screen/15_Instance.png)
 
 ## Chronicle
 

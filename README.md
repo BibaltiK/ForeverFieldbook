@@ -34,6 +34,8 @@ and open it with `/ff` or from the addon compartment.
 | ![Overview](Artwork/Screen/01_Overview.png) | ![Bestiary](Artwork/Screen/04_Bestiary.png) |
 | --- | --- |
 | ![Goals](Artwork/Screen/02_Goals.png) | ![Chronicle](Artwork/Screen/14_Chronicle.png) |
+| ![Lore](Artwork/Screen/17_Lore.png) | ![Instances](Artwork/Screen/15_Instance.png) |
+| ![Professions](Artwork/Screen/16_Professions.png) | ![Quests](Artwork/Screen/05_Quests.png) |
 
 **Full documentation:** [English](docs/en/index.md) · [Deutsch](docs/de/index.md)
 
@@ -71,6 +73,8 @@ Addon-Liste aktivieren und mit `/ff` oder über das Addon-Symbol öffnen.
 | ![Übersicht](Artwork/Screen/01_Overview.png) | ![Bestiarium](Artwork/Screen/04_Bestiary.png) |
 | --- | --- |
 | ![Ziele](Artwork/Screen/02_Goals.png) | ![Chronik](Artwork/Screen/14_Chronicle.png) |
+| ![Überlieferung](Artwork/Screen/17_Lore.png) | ![Instanzen](Artwork/Screen/15_Instance.png) |
+| ![Berufe](Artwork/Screen/16_Professions.png) | ![Quests](Artwork/Screen/05_Quests.png) |
 
 **Vollständige Dokumentation:** [English](docs/en/index.md) · [Deutsch](docs/de/index.md)
 

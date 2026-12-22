@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.8.3
 
 - Quests (Retail): completed quests added afterwards no longer include account quests of
   the warband (for example trading post, pet battle or warband quests), which made a new
@@ -30,6 +30,8 @@
   `tools/questtexts/translations_deDE.json` and `translations_enUS.json`. It turns `<name>`,
   `‹class›` and the names of recording characters into the game's tokens, repairs broken gender
   tokens and drops placeholder texts and quests marked as unused.
+- Screenshots updated, with new ones of Lore, Instances and Professions in the guides, the
+  README and the CurseForge description.
 - Tests, guides, README and DEBUG.md updated.
 
 ## v1.60.1-0.8.2

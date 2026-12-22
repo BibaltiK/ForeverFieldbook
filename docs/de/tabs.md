@@ -403,6 +403,8 @@ wurde, gibt ein Klick dort der Bündelung zurück.
 Mit dem optionalen Addon **Spoken** und seinen Questsprachpaketen spielt **Vorlesen** alle
 Kapitel eines Strangs der Reihe nach ab; **Stopp** beendet es.
 
+![Überlieferung](../../Artwork/Screen/17_Lore.png)
+
 ## Rezepte
 
 Rezepte werden erfasst, wenn du ein Rezept lernst oder ein Berufefenster öffnest: das
@@ -463,6 +465,8 @@ anzeigen** an ist und ein Preis-Addon es kennt, im Auktionshaus (vor dessen Geb�
 Gewinn nimmt den besseren der beiden Werte und nennt ihn; Reagenzien ohne bekannten
 Händlerpreis werden gesondert gezählt. Der Gegenstands-Tooltip zeigt, wie viele du von einem
 Gegenstand hergestellt hast.
+
+![Berufe](../../Artwork/Screen/16_Professions.png)
 
 ### Besorgungen
 
@@ -673,6 +677,8 @@ Die Liste filtert nach Art, Zone des Eingangs und Datum, sortiert nach letztem B
 A–Z oder den meisten Besuchen und gruppiert nach Art oder Kontinent; das Suchfeld
 findet auch Bosse und Beute. Die Chronik zeigt den ersten Besuch und den ersten Kill
 jedes Bosses.
+
+![Instanzen](../../Artwork/Screen/15_Instance.png)
 
 ## Chronik
 
