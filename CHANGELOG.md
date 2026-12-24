@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.8.4
 
 - Item lists: items the character cannot use (class, armor or weapon type, level) show a
   red icon, like in the bags; items never received, such as loot only seen in an instance,
