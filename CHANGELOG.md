@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Item lists: items the character cannot use (class, armor or weapon type, level) show a
+  red icon, like in the bags; items never received, such as loot only seen in an instance,
+  keep the colour of their quality instead of a grey name.
 - Lore and quest details: the stored progress and completion texts of a quest appear only
   once it is turned in, so an accepted quest no longer gives away how it ends.
 - Library: letters and books show the gendered form for the reading character instead of

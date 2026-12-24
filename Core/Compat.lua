@@ -104,6 +104,41 @@ function Compat.TooltipMarksReadable(data)
     return false
 end
 
+-- Item tooltips show in red what keeps the player from using the item, such
+-- as the class, the armor or weapon type or the level (RED_FONT_COLOR).
+local function isRedLine(color)
+    local red = type(color) == "table" and color.r
+    if type(red) ~= "number" or Compat.IsSecret(red) then
+        return false
+    end
+
+    return red > 0.99 and color.g < 0.2 and color.b < 0.2
+end
+
+-- Whether the player cannot use the item, or nil while the client has not
+-- loaded it or offers no tooltip data.
+function Compat.ItemUnusable(itemID)
+    if not Compat.ItemInfo(itemID) then
+        return nil
+    end
+
+    local data = C_TooltipInfo and C_TooltipInfo.GetItemByID(itemID)
+    local lines = type(data) == "table" and data.lines
+    if type(lines) ~= "table" then
+        return nil
+    end
+
+    -- The first line is the name in the colour of its quality.
+    for index = 2, #lines do
+        local line = lines[index]
+        if isRedLine(line.leftColor) or isRedLine(line.rightColor) then
+            return true
+        end
+    end
+
+    return false
+end
+
 -- The price a merchant pays for the item in copper, or nil while it is not loaded.
 function Compat.SellPrice(itemID)
     local price = select(11, C_Item.GetItemInfo(itemID))

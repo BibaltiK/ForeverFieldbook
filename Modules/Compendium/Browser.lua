@@ -193,6 +193,7 @@ function CompendiumBrowser.Build(parent)
             subtitle = ns.Util.JoinParts(quality, questKind and ns.Widgets.QuestMarkLabel(questKind)),
             value = "x" .. (entry.f or 0),
             questKind = questKind,
+            markUnusable = true,
             -- The record the row was made from, so a switch of the data mode is noticed.
             record = entry,
         }

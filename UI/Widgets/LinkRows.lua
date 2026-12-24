@@ -54,6 +54,9 @@ end
 
 function LinkRows.Item(itemID, value)
     local item = Services.Items.Get(itemID)
+    -- Items never received take the quality the client knows.
+    local info = not (item and item.q) and ns.Compat.ItemInfo(itemID) or nil
+    local quality = item and item.q or info and info.quality
     return {
         key = "item:" .. itemID,
         moduleID = "compendium",
@@ -61,8 +64,9 @@ function LinkRows.Item(itemID, value)
         itemID = itemID,
         text = Services.Items.Name(itemID) or (L["Item #%d"]):format(itemID),
         icon = ns.Compat.ItemIcon(itemID) or Constants.icons.item,
-        color = item and item.q and { Constants.QualityColor(item.q) } or nil,
+        color = quality and { Constants.QualityColor(quality) } or nil,
         unknown = item == nil,
+        markUnusable = true,
         questKind = Services.QuestItems.Kind(itemID),
         value = value,
     }
@@ -238,6 +242,7 @@ function LinkRows.Collection(entry, value)
         text = entry.name or (L["Item #%d"]):format(entry.id),
         icon = entry.icon,
         color = entry.quality and { Constants.QualityColor(entry.quality) } or nil,
+        markUnusable = isItem,
         value = value,
     }
 end

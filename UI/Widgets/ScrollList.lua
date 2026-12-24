@@ -4,6 +4,7 @@ local Widgets = ns.Widgets
 local Theme = ns.UI.Theme
 local Portraits = ns.UI.Portraits
 local MapCrops = ns.UI.MapCrops
+local Services = ns.Services
 
 local HEADER_HEIGHT = 26
 local BAR_WIDTH, BAR_HEIGHT = 80, 6
@@ -57,6 +58,12 @@ function Widgets.SetEntryIcon(texture, entry)
     local grey = entry.unknown == true or entry.dimmed == true or entry.fadedIcon == true
     texture:SetDesaturated(grey)
     texture:SetAlpha(grey and 0.5 or 1)
+    -- Read while shown, so long lists only ask the client for visible rows.
+    if entry.markUnusable and entry.itemID and Services.Items.IsUnusable(entry.itemID) then
+        texture:SetVertexColor(1, 0.1, 0.1)
+    else
+        texture:SetVertexColor(1, 1, 1)
+    end
 end
 
 -- Rows of a tree keep a column for the arrow, so items with and without
@@ -169,7 +176,7 @@ local function setEntry(row, entry)
     row.text:SetText(entry.text or "")
     setTextColor(
         row.text,
-        dimmed and Theme.colors.dimmed or entry.unknown and Theme.colors.muted or entry.color or Theme.colors.text
+        dimmed and Theme.colors.dimmed or entry.color or entry.unknown and Theme.colors.muted or Theme.colors.text
     )
     row.value:SetText(entry.value or "")
     -- A value keeps its own colour on a dimmed row, such as the green of a done amount.
@@ -296,7 +303,9 @@ end
 -- iconAtlas, iconSize (instead of the list's), iconPlain (without border),
 -- band (a background band),
 -- portrait (creature id, shown instead of the icon), mapSpot (a place whose piece of the map is shown instead of the icon),
--- iconInset, borderColor, unknown (greyed out), dimmed (grey text and a grey
+-- iconInset, borderColor, unknown (greyed out; a colour of its own keeps the
+-- text coloured), markUnusable (with itemID: a red icon while the player
+-- cannot use the item), dimmed (grey text and a grey
 -- background, for entries that are hidden but shown on request), fadedIcon (a
 -- grey icon only, the text keeps its colour), questKind, passage (a longer
 -- text for the tooltip, wrapped), onClick (called instead of opening a record

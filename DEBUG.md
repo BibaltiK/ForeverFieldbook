@@ -911,6 +911,16 @@ Ungefährer Ort bei trade, duel, emote, buff.
 - Shift-Klick auf Listenzeilen mit Gegenstand/Zauber/Quest oder großes Icon → Link in den Chat
   (öffnet die Eingabe); bei fokussierter Notiz in die Notiz. Noch nicht geladene Daten werden
   angefordert, der zweite Klick verlinkt.
+- Gegenstandszeilen (`LinkRows.Item`, `LinkRows.Collection` für Items/Spielzeug, Kompendium-
+  und Sammlungsliste): Name in der Farbe der Seltenheit; nie erhaltene Items nehmen die
+  Seltenheit vom Client (`C_Item.GetItemInfo`), bis sie geladen ist bleibt der Name grau.
+  Eine eigene Farbe geht vor dem Grau von `unknown`; Icon bleibt bei `unknown`/`fadedIcon`
+  grau. Kann der Charakter das Item nicht nutzen, wird das Icon rot getönt
+  (`SetVertexColor(1, 0.1, 0.1)`): `Compat.ItemUnusable` sucht in
+  `C_TooltipInfo.GetItemByID` ab Zeile 2 einen linken oder rechten Text in Rot
+  (`r > 0.99`, `g`/`b < 0.2`, also auch zu niedrige Stufe). Gelesen erst beim Anzeigen der
+  Zeile; `Items.IsUnusable` merkt sich das Ergebnis bis `PLAYER_LEVEL_UP` oder
+  `SKILL_LINES_CHANGED`, ungeladene Items (Ergebnis nil) nicht. Ohne `C_TooltipInfo` kein Rot.
 - Sprache wird nur bei `ADDON_LOADED` gelesen; Änderung erfordert `/reload`. Erkannte
   Client-Texte (Flucht-Emote, Anrede, Zaubereffekte) nur in der Client-Sprache.
 

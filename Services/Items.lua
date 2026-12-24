@@ -106,6 +106,28 @@ function Items.Get(itemID)
     return items and items[itemID] or nil
 end
 
+-- Whether the player cannot use the item, kept until the level or the skills
+-- change. Nil while the client has not loaded the item; that answer is not kept.
+local unusable = {}
+
+function Items.IsUnusable(itemID)
+    local known = unusable[itemID]
+    if known ~= nil then
+        return known
+    end
+
+    known = ns.Compat.ItemUnusable(itemID)
+    unusable[itemID] = known
+    return known
+end
+
+local function forgetUsability()
+    wipe(unusable)
+end
+
+ns.On("PLAYER_LEVEL_UP", Items, forgetUsability)
+ns.On("SKILL_LINES_CHANGED", Items, forgetUsability)
+
 function Items.Count()
     local items = store()
     if not items then

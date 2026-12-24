@@ -189,6 +189,7 @@ function CollectionBrowser.Build(parent)
             text = displayName,
             subtitle = ns.Util.JoinParts(L[KIND_LABELS[entry.kind]], owned),
             icon = entry.icon,
+            markUnusable = isItem,
         }
 
         if entry.kind == "item" and entry.quality then

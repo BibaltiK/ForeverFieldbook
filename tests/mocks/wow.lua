@@ -411,6 +411,7 @@ function Widget:SetTexCoord(left, right, top, bottom)
 end
 
 function Widget:SetDesaturated() end
+function Widget:SetVertexColor() end
 
 function Widget:SetAlpha() end
 
