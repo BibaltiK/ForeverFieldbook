@@ -85,6 +85,12 @@ helpers.test("Page text turns client line breaks and the player token into displ
     helpers.assertEqual(Books.PageText(entry, 2), "Titel\n\nEins\nZwei", "markup")
     entry.pages[2] = "<Ihr berührt einen Kristall.>\r\nText"
     helpers.assertEqual(Books.PageText(entry, 2), "<Ihr berührt einen Kristall.>\nText", "brackets of the text")
+
+    entry.pages[3] = "Seid gegrüßt, $gjunger Druide;junge Druidin;!"
+    helpers.assertEqual(Books.PageText(entry, 3), "Seid gegrüßt, junger Druide!", "$g of letters by the reader's sex")
+    mock.players.player = { sex = 3 }
+    helpers.assertEqual(Books.PageText(entry, 3), "Seid gegrüßt, junge Druidin!")
+    mock.players.player = nil
 end)
 
 helpers.test("The key combines the normalized title with a djb2 checksum", function()

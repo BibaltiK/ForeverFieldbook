@@ -239,8 +239,9 @@ marked for example **Description (stored)**: texts recorded in WoW Forever by Sp
 up from vmangos and AzerothCore (WoW Forever's own quests without objective), in German for German clients and in English for all
 others. They come in the load-on-demand addons
 `ForeverFieldbook_QuestTexts_deDE` and `ForeverFieldbook_QuestTexts_enUS`, which load only
-when a quest's text, a story or a lore search needs them, never in combat. Stored texts are
-never saved: as soon as the quest window gives a part, the game's text replaces it.
+when a quest's text, a story or a lore search needs them, never in combat. The stored
+progress and completion appear only once you have turned the quest in, so they never give
+away how a quest ends. Stored texts are never saved: as soon as the quest window gives a part, the game's text replaces it.
 
 Where the game names a **quest line**, the detail view shows it and links the recorded
 quests **before** and **after** it; quests of the line you never met are not shown.

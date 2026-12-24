@@ -257,7 +257,8 @@ aufgezeichnete Texte, ergänzt aus vmangos und AzerothCore (die eigenen Quests v
 auf Englisch für alle anderen. Sie stecken in den bei Bedarf geladenen Addons
 `ForeverFieldbook_QuestTexts_deDE` und `ForeverFieldbook_QuestTexts_enUS`, die erst laden,
 wenn ein Questtext, ein Strang oder eine Suche der Überlieferung sie braucht, nie im Kampf.
-Hinterlegte Texte werden nie gespeichert: Sobald das Questfenster einen Teil liefert,
+Hinterlegter Fortschritt und Abschluss erscheinen erst, wenn du die Quest abgegeben hast, damit
+sie nicht verraten, wie eine Quest endet. Hinterlegte Texte werden nie gespeichert: Sobald das Questfenster einen Teil liefert,
 ersetzt der Text des Spiels ihn.
 
 Wo das Spiel eine **Questreihe** nennt, zeigt die Detailansicht sie und verlinkt die

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Lore and quest details: the stored progress and completion texts of a quest appear only
+  once it is turned in, so an accepted quest no longer gives away how it ends.
+- Library: letters and books show the gendered form for the reading character instead of
+  the raw placeholder (`$gjunger Druide;junge Druidin;`), and fill in class and race like
+  quest texts.
+- CurseForge description: headings and feature groups in colour, feature groups with an
+  icon; the screenshots are left out (they are in the gallery), and the language jump
+  links are replaced by a plain note, because CurseForge does not support anchors within
+  the page.
+- Python caches (`__pycache__/`) are ignored by git.
+
 ## v1.60.1-0.8.3
 
 - Quests (Retail): completed quests added afterwards no longer include account quests of

@@ -248,6 +248,9 @@ helpers.test("A stored quest text fills what the quest window has not given", fu
     helpers.assertEqual(text, "Hinterlegt, Anna.", "a part not given yet")
     helpers.assertEqual(source, "fallback")
     helpers.assertEqual(select(2, QuestTexts.Part(111, "o")), nil, "the window's text wins")
+    helpers.assertEqual(QuestTexts.Part(111, "r"), nil, "no stored completion before the turn-in")
+    mock.completedQuests[111] = true
+    mock.Fire("QUEST_REMOVED", 111)
     helpers.assertEqual(QuestTexts.Part(111, "r"), "Danke, Held.", "$G by the reader's sex")
     helpers.assertEqual(QuestTexts.Part(111, "p"), nil, "nothing for a missing part")
     helpers.assertEqual(ns.sharedDB.questTexts[111].d, nil, "never stored")

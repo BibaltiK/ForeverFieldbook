@@ -34,15 +34,6 @@ local function checksum(text)
     return hash
 end
 
-local function playerName()
-    local name = UnitName("player")
-    if type(name) ~= "string" or Compat.IsSecret(name) then
-        return nil
-    end
-
-    return name
-end
-
 -- Some writings are HTML pages. Only their line breaks are kept. Other texts can
 -- contain angle brackets of their own, so they are left alone.
 local function stripMarkup(text)
@@ -57,25 +48,16 @@ local function stripMarkup(text)
     return ns.Util.Trim(text)
 end
 
--- $B and |n are the client's line breaks; $N is the reader's name.
+-- $B and |n are the client's line breaks; the reader tokens ($N, $G, $C, $R)
+-- are filled by Util.FillPlayerTokens.
 local function displayText(text)
     if type(text) ~= "string" then
         return ""
     end
 
     text = stripMarkup(text)
-    text = text:gsub("\r\n?", "\n")
-    text = text:gsub("%$[Bb]", "\n")
-    text = text:gsub("|n", "\n")
-
-    local name = playerName()
-    if name then
-        text = text:gsub("%$[Nn]", function()
-            return name
-        end)
-    end
-
-    return text
+    text = text:gsub("\r\n?", "\n"):gsub("%$[Bb]", "\n"):gsub("|n", "\n")
+    return ns.Util.FillPlayerTokens(text)
 end
 
 function Books.KeyOf(title, firstText)

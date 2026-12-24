@@ -69,37 +69,16 @@ function QuestTexts.Tokenize(text)
     return replaceWord(text, name, "$N")
 end
 
--- Replaces `token` ($N, $C, $R) with `value` when the client gives it.
-local function fill(text, token, value)
-    if not value then
-        return text
-    end
-
-    return (text:gsub(token, function()
-        return value
-    end))
-end
-
--- $B and |n are the client's line breaks; $N is the reader's name. Stored quest
--- texts (QuestTextFallback) also hold $C class, $R race and $Gmale:female; as the
--- game's quest data does; recorded texts never do.
+-- $B and |n are the client's line breaks; the reader tokens are filled by
+-- Util.FillPlayerTokens. Stored quest texts (QuestTextFallback) also hold $C
+-- class, $R race and $G, as the game's quest data does; recorded texts never do.
 function QuestTexts.Display(text)
     if type(text) ~= "string" then
         return nil
     end
 
     text = text:gsub("\r\n?", "\n"):gsub("%$[Bb]", "\n"):gsub("|n", "\n")
-    if text:find("$", 1, true) then
-        local female = UnitSex("player") == 3
-        text = text:gsub("%$[Gg]%s*([^:;]*):([^;]*);", function(male, other)
-            return female and other or male
-        end)
-        text = fill(text, "%$[Nn]", playerName())
-        text = fill(text, "%$[Cc]", readable((UnitClass("player"))))
-        text = fill(text, "%$[Rr]", readable((UnitRace("player"))))
-    end
-
-    return text
+    return ns.Util.FillPlayerTokens(text)
 end
 
 -- The stored texts of a quest the active data mode knows, or nil.
@@ -118,7 +97,18 @@ end
 -- the stored text ("fallback", see QuestTextFallback), a text its window gave in
 -- another language, and for the objective the one QuestieDB has ("questie").
 -- Neither the stored text nor QuestieDB's is ever saved, so the window's text wins
--- as soon as the game gives it.
+-- as soon as the game gives it. The stored progress and completion wait until the
+-- quest is turned in, so they never tell more than the player has seen.
+local AFTER_TURN_IN = { p = true, r = true }
+
+local function storedText(questID, part)
+    if AFTER_TURN_IN[part] and ns.Services.Quests.Status(questID) ~= "done" then
+        return nil
+    end
+
+    return ns.Services.QuestTextFallback.Text(questID, part)
+end
+
 function QuestTexts.Part(questID, part)
     local entry = QuestTexts.Get(questID)
     if not entry and not ns.Services.Quests.Get(questID) then
@@ -130,7 +120,7 @@ function QuestTexts.Part(questID, part)
         return QuestTexts.Display(text)
     end
 
-    local stored = ns.Services.QuestTextFallback.Text(questID, part)
+    local stored = storedText(questID, part)
     if stored then
         return QuestTexts.Display(stored), "fallback"
     end

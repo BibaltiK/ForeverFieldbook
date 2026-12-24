@@ -60,6 +60,42 @@ function Util.Clamp(value, minValue, maxValue)
     return value
 end
 
+local function playerValue(value)
+    if type(value) ~= "string" or ns.Compat.IsSecret(value) or value == "" then
+        return nil
+    end
+
+    return value
+end
+
+-- Replaces `token` with `value` when the client gives it.
+local function fill(text, token, value)
+    if not value then
+        return text
+    end
+
+    return (text:gsub(token, function()
+        return value
+    end))
+end
+
+-- Fills the game's reader tokens: $N name, $C class, $R race, and $G by the
+-- reader's sex, written $Gmale:female; in quests and $Gmale;female; in letters
+-- and books.
+function Util.FillPlayerTokens(text)
+    if type(text) ~= "string" or not text:find("$", 1, true) then
+        return text
+    end
+
+    local female = UnitSex("player") == 3
+    text = text:gsub("%$[Gg]%s*([^:;]*)[:;]([^;]*);", function(male, other)
+        return female and other or male
+    end)
+    text = fill(text, "%$[Nn]", playerValue(UnitName("player")))
+    text = fill(text, "%$[Cc]", playerValue((UnitClass("player"))))
+    return fill(text, "%$[Rr]", playerValue((UnitRace("player"))))
+end
+
 function Util.Trim(text)
     if type(text) ~= "string" then
         return ""

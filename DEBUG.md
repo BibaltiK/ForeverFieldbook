@@ -411,7 +411,7 @@ Client als abgeschlossen markiert), sonst `open`.
   Zeilenumbrüche. **Rasse und Klasse werden beim Speichern nicht ersetzt** (dt. „Krieger“ ist
   Ein- und Mehrzahl). Die Anzeige (`QuestTexts.Display`) setzt zusätzlich `$C` (Klasse, `UnitClass`),
   `$R` (Volk, `UnitRace`) und `$Gmännlich:weiblich;` (nach `UnitSex("player") == 3`) ein, wenn ein
-  Text sie enthält – das kommt nur in hinterlegten Texten vor. Liefert der Client keinen lesbaren
+  Text sie enthält (gemeinsam mit der Bibliothek über `Util.FillPlayerTokens`) – das kommt nur in hinterlegten Texten vor. Liefert der Client keinen lesbaren
   Wert (nil, leer, geheim), bleibt das Token stehen.
 - Quest-Detail: Gruppe „Questtext“ mit einer Zeile je Teil (Tooltip = Text, Klick = Textfenster
   zum Kopieren); Fakt „Questreihe“; Gruppe „Questreihe“ mit „Davor“/„Danach“
@@ -419,7 +419,9 @@ Client als abgeschlossen markiert), sonst `open`.
   `o` über „Nicht in deinem Questlog“.
 - **Vorrang in `QuestTexts.Part(questID, part)`** (nur für erfasste Quests, `Quests.Get`):
   1. gespeicherter Teil, wenn `entry.l == GetLocale()`;
-  2. hinterlegter Text (`QuestTextFallback.Text`, zweiter Rückgabewert `"fallback"`);
+  2. hinterlegter Text (`QuestTextFallback.Text`, zweiter Rückgabewert `"fallback"`); `p` und `r`
+     nur, wenn `Quests.Status(questID) == "done"` (abgegeben oder vom Client als abgeschlossen
+     markiert), damit Fortschritt und Abschluss einer offenen oder laufenden Quest nicht vorgreifen;
   3. gespeicherter Teil einer anderen Locale;
   4. nur für `o`: Zielsatz aus QuestieDB (`StoryData.Objective`, zweiter Wert `"questie"`).
   Hinterlegung und QuestieDB werden **nie gespeichert**; der Text aus dem Questfenster ersetzt
@@ -702,6 +704,11 @@ Ungefährer Ort bei trade, duel, emote, buff.
   Funktionen von `SpokenReadables` wie bisher (Seiten-ID per Prüfsumme, `HasAudio`).
 - Herkunft: Gegenstand, der ≤ 3 s vorher benutzt wurde und dessen Name zum Titel passt (`itemID`,
   `startsQuest`), sonst präziser Fundort und Instanzname.
+- Anzeige (`Books.PageText`, `Books.Title`): HTML-Seiten auf Zeilenumbrüche reduziert, `$B`/`|n`
+  werden Zeilenumbrüche; `Util.FillPlayerTokens` setzt `$N`, `$C`, `$R` und `$G` des lesenden
+  Charakters ein. `$G` gilt in beiden Schreibweisen: `$Gmännlich:weiblich;` (Quests) und
+  `$gmännlich;weiblich;` (Briefe und Bücher). Gespeichert wird der Rohtext; ohne lesbaren Wert
+  bleibt das Token stehen.
 - Markierungen (`marks[page]`) behalten Bytebereich und Text; Farben red/green/blue/violet.
 - Tooltip (`UI/BookTooltip.lua`, nur bei `showKillTooltip`, nur im `GameTooltip`, höchstens
   einmal pro Neuaufbau): Objekt- und Item-Tooltips werden über den Namen der ersten Zeile mit

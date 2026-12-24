@@ -1,15 +1,11 @@
-[English](#english) · [Deutsch](#deutsch)
+**<span style="color:#FF8000">English</span>** first · **<span style="color:#FF8000">Deutsch</span>** weiter unten, nach dem englischen Teil
 
-![Forever Fieldbook overview](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/01_Overview.png)
+# <span style="color:#FF8000">English</span>
 
-# English
-
-## Forever Fieldbook – the field journal for your adventures
+## <span style="color:#A335EE">Forever Fieldbook – the field journal for your adventures</span>
 
 Forever Fieldbook quietly records what you meet, find, read and do in the world of
 Azeroth. It keeps your own notes, goals and a day-by-day chronicle in the same book.
-It needs no other addons and works on **WoW Forever** (Interface 16001) and **Retail**
-(Interface 120107) from a single download.
 
 Open it with **`/ff`**, the minimap button or the addon compartment.
 
@@ -19,15 +15,15 @@ Open it with **`/ff`**, the minimap button or the addon compartment.
 
 ---
 
-### What you get
+### <span style="color:#0070DD">What you get</span>
 
-**Overview**
+🗺️ **<span style="color:#2E9E3E">Overview</span>**
 - Tiles that count your records and what is new today.
 - The quests, creatures, resources, fishing places and merchants of the place you are
   in, or of any other place with records.
 - The newest entries of every category and your open goals.
 
-**Bestiary**
+🐺 **<span style="color:#2E9E3E">Bestiary</span>**
 - Creatures with kills, loot, money per kill, zones and a 3D model.
 - Mob abilities: spells, buffs and debuffs with their effects and dispel type.
   The abilities window shows them for your target.
@@ -36,65 +32,65 @@ Open it with **`/ff`**, the minimap button or the addon compartment.
 - Rare creatures with their last sightings, how often they appear, and a chat warning
   when you see one.
 
-**Items and quests**
+🎒 **<span style="color:#2E9E3E">Items and quests</span>**
 - Every item you loot, buy or receive, with its drop chances and sources.
 - Quests with their rewards and the items they ask for.
 - Quest texts kept after the quest left your log, with quest lines and the quests
   before and after.
 
-**Library**
+📚 **<span style="color:#2E9E3E">Library</span>**
 - Books, letters and plaques, read page by page and kept in full.
 - Where a writing comes from: the item or the place where you found it, who handed it
   out, its quests and to whom it goes back.
 - Copy the text with Ctrl+C and mark passages with a highlighter in four inks.
 - Item tooltips tell whether a writing is already in your library.
 
-**Lore**
+📜 **<span style="color:#2E9E3E">Lore</span>**
 - Stories made of your quests: quest lines and chains, plus quests whose texts name
   the same rare persons, places, groups or items. Each story reads as chapters on
   parchment, with its participants and the books of your library as background.
 - Correct the bundling by hand: rename, merge, move or take out quests.
 - A register of every person, place, group and item your quest texts and books name.
 
-**Recipes and collection**
+⚗️ **<span style="color:#2E9E3E">Recipes and collection</span>**
 - Known and learned recipes, mounts and pets, each with the date you got them.
 - Professions: what you crafted and how many, your skill, a reagent planner and the
   profit at merchant prices.
 
-**Errands**
+🛒 **<span style="color:#2E9E3E">Errands</span>**
 - A small shopping list per character for crafts, items and quests: what is in your
   bags and bank, which reagents you craft yourself, and the cheapest merchant,
   gathering place or creature for the rest.
 - Quests can add what they need by themselves; their errands leave the list when the
   quest is turned in.
 
-**Fishing and resources**
+🎣 **<span style="color:#2E9E3E">Fishing and resources</span>**
 - Fishing spots with their catch.
 - Herbs, ore and other finds, each shown on the map.
 
-**Encounters**
+🤝 **<span style="color:#2E9E3E">Encounters</span>**
 - Players you met through whispers, emotes, trades, duels and groups.
 
-**Instances**
+🏰 **<span style="color:#2E9E3E">Instances</span>**
 - Every dungeon and raid run with boss kills, wipes, fastest kill, deaths, loot and
   money, plus the current instance lock.
 
-**Notes**
+📝 **<span style="color:#2E9E3E">Notes</span>**
 - Your own notes with tags and item, quest and spell links.
 - A stored position that appears as a pin on the world map.
 - `/ff note <text>` writes a note at your current position.
 
-**Goals**
+⭐ **<span style="color:#2E9E3E">Goals</span>**
 - Star any creature, item, recipe, quest or place and follow your progress.
 - The addon tells you in chat when a goal is reached.
 
-**Chronicle**
+📅 **<span style="color:#2E9E3E">Chronicle</span>**
 - A diary of your journey, day by day: level ups, deaths, new areas, flight paths,
   discoveries and completed quests.
 
 ---
 
-### Find anything, fast
+### <span style="color:#0070DD">Find anything, fast</span>
 
 - **Search prefixes** in every list: `item:`, `mob:`, `zone:` and `tag:`. For example,
   `item:linen` in the bestiary lists the creatures that drop linen, and
@@ -109,7 +105,7 @@ Open it with **`/ff`**, the minimap button or the addon compartment.
 
 ---
 
-### Your data, your rules
+### <span style="color:#0070DD">Your data, your rules</span>
 
 - **Account or character view** – switch between both at any time. Switching only
   changes the view; nothing is deleted.
@@ -121,18 +117,7 @@ Open it with **`/ff`**, the minimap button or the addon compartment.
 
 ---
 
-### Screenshots
-
-![Bestiary](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/04_Bestiary.png)
-![Goals](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/02_Goals.png)
-![Chronicle](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/14_Chronicle.png)
-![Lore](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/17_Lore.png)
-![Instances](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/15_Instance.png)
-![Professions](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/16_Professions.png)
-
----
-
-### Commands
+### <span style="color:#0070DD">Commands</span>
 
 | Command | Action |
 | --- | --- |
@@ -149,7 +134,7 @@ Every tab has its own command, such as `/ff bestiary`, `/ff lore` or `/ff chroni
 
 ---
 
-### Good to know
+### <span style="color:#0070DD">Good to know</span>
 
 - During combat, the game hides some information from addons, such as creature casts
   and auras. Forever Fieldbook respects these limits: it reads auras when the fight
@@ -164,15 +149,13 @@ Every tab has its own command, such as `/ff bestiary`, `/ff lore` or `/ff chroni
 
 ---
 
-# Deutsch
+# <span style="color:#FF8000">Deutsch</span>
 
-## Forever Fieldbook – das Feldbuch für deine Abenteuer
+## <span style="color:#A335EE">Forever Fieldbook – das Feldbuch für deine Abenteuer</span>
 
 Forever Fieldbook hält still im Hintergrund fest, was du in der Welt von Azeroth
 triffst, findest, liest und erlebst. Deine Notizen, Ziele und eine Chronik deiner
-Reise stehen im selben Buch. Es braucht keine anderen Addons und läuft mit einem
-einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
-(Interface 120107).
+Reise stehen im selben Buch.
 
 Öffnen mit **`/ff`**, über die Minimap-Schaltfläche oder das Addon-Symbol.
 
@@ -182,15 +165,15 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 
 ---
 
-### Was dich erwartet
+### <span style="color:#0070DD">Was dich erwartet</span>
 
-**Übersicht**
+🗺️ **<span style="color:#2E9E3E">Übersicht</span>**
 - Kacheln, die deine Einträge zählen und zeigen, was heute neu ist.
 - Die Quests, Kreaturen, Rohstoffe, Angelplätze und Händler deines Aufenthaltsorts oder
   jedes anderen Orts mit Einträgen.
 - Die neuesten Einträge aller Kategorien und deine offenen Ziele.
 
-**Bestiarium**
+🐺 **<span style="color:#2E9E3E">Bestiarium</span>**
 - Kreaturen mit Kills, Beute, Gold pro Kill, Zonen und 3D-Modell.
 - Fähigkeiten von Gegnern: Zauber, Buffs und Debuffs mit ihrer Wirkung und dem
   Bannungstyp. Das Fähigkeitenfenster zeigt sie für dein Ziel.
@@ -198,14 +181,14 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 - Seltene Kreaturen mit ihren letzten Sichtungen, wie oft sie auftauchen, und einer
   Warnung im Chat, sobald du eine siehst.
 
-**Gegenstände und Quests**
+🎒 **<span style="color:#2E9E3E">Gegenstände und Quests</span>**
 - Jeder Gegenstand, den du lootest, kaufst oder erhältst, mit Dropchancen und
   Quellen.
 - Quests mit ihren Belohnungen und den Gegenständen, die sie verlangen.
 - Questtexte, die bleiben, wenn die Quest das Log verlassen hat, mit Questreihen und den
   Quests davor und danach.
 
-**Bibliothek**
+📚 **<span style="color:#2E9E3E">Bibliothek</span>**
 - Bücher, Briefe und Tafeln, Seite für Seite gelesen und vollständig aufbewahrt.
 - Woher ein Schriftstück stammt: der Gegenstand oder der Fundort, wer es ausgegeben
   hat, seine Quests und an wen es zurückgeht.
@@ -213,7 +196,7 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
   markieren.
 - Gegenstands-Tooltips zeigen, ob ein Schriftstück schon in deiner Bibliothek steht.
 
-**Überlieferung**
+📜 **<span style="color:#2E9E3E">Überlieferung</span>**
 - Handlungsstränge aus deinen Quests: Questreihen und Ketten, dazu Quests, deren Texte
   dieselben seltenen Personen, Orte, Gruppen oder Gegenstände nennen. Jeder Strang liest
   sich als Kapitel auf Pergament, mit seinen Beteiligten und den Büchern deiner
@@ -223,47 +206,47 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 - Ein Register jeder Person, jedes Orts, jeder Gruppe und jedes Gegenstands, die deine
   Questtexte und Bücher nennen.
 
-**Rezepte und Sammlung**
+⚗️ **<span style="color:#2E9E3E">Rezepte und Sammlung</span>**
 - Bekannte und erlernte Rezepte, Reittiere und Haustiere, jeweils mit dem Datum, an
   dem du sie bekommen hast.
 - Berufe: was und wie viel du hergestellt hast, deine Fertigkeit, ein Reagenzienplaner
   und der Gewinn zu Händlerpreisen.
 
-**Besorgungen**
+🛒 **<span style="color:#2E9E3E">Besorgungen</span>**
 - Eine kleine Einkaufsliste pro Charakter für Herstellungen, Gegenstände und Quests:
   was in Taschen und Bank liegt, welche Reagenzien du selbst herstellst, und der
   günstigste Händler, Sammelort oder die Kreatur für den Rest.
 - Quests können ihren Bedarf selbst eintragen; ihre Besorgungen verschwinden, sobald
   die Quest abgegeben ist.
 
-**Angeln und Rohstoffe**
+🎣 **<span style="color:#2E9E3E">Angeln und Rohstoffe</span>**
 - Angelplätze mit ihrem Fang.
 - Kräuter, Erze und andere Funde, jeweils auf der Karte.
 
-**Begegnungen**
+🤝 **<span style="color:#2E9E3E">Begegnungen</span>**
 - Spieler, die dir per Flüstern, Emote, Handel, Duell oder Gruppe begegnet sind.
 
-**Instanzen**
+🏰 **<span style="color:#2E9E3E">Instanzen</span>**
 - Jeder Dungeon- und Schlachtzugsdurchlauf mit Boss-Kills, Wipes, schnellstem Kill,
   Toden, Beute und Gold, dazu die aktuelle Instanzsperre.
 
-**Notizen**
+📝 **<span style="color:#2E9E3E">Notizen</span>**
 - Eigene Notizen mit Tags und Links zu Gegenständen, Quests und Zaubern.
 - Eine gespeicherte Position, die als Markierung auf der Weltkarte erscheint.
 - `/ff note <Text>` schreibt eine Notiz an deiner aktuellen Position.
 
-**Ziele**
+⭐ **<span style="color:#2E9E3E">Ziele</span>**
 - Markiere Kreaturen, Gegenstände, Rezepte, Quests oder Orte mit einem Stern und
   verfolge deinen Fortschritt.
 - Ein erreichtes Ziel meldet das Addon im Chat.
 
-**Chronik**
+📅 **<span style="color:#2E9E3E">Chronik</span>**
 - Ein Tagebuch deiner Reise, Tag für Tag: Stufenaufstiege, Tode, neue Gebiete,
   Flugrouten, Entdeckungen und abgeschlossene Quests.
 
 ---
 
-### Alles schnell gefunden
+### <span style="color:#0070DD">Alles schnell gefunden</span>
 
 - **Suchpräfixe** in jeder Liste: `item:`, `mob:`, `zone:` und `tag:`. Zum Beispiel
   zeigt `item:leinen` im Bestiarium die Kreaturen, die Leinenstoff fallen lassen, und
@@ -280,7 +263,7 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 
 ---
 
-### Deine Daten, deine Regeln
+### <span style="color:#0070DD">Deine Daten, deine Regeln</span>
 
 - **Account- oder Charakteransicht** – jederzeit umschaltbar. Umschalten ändert nur
   die Ansicht, gelöscht wird nichts.
@@ -294,18 +277,7 @@ einzigen Download auf **WoW Forever** (Interface 16001) und **Retail**
 
 ---
 
-### Screenshots
-
-![Bestiarium](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/04_Bestiary.png)
-![Ziele](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/02_Goals.png)
-![Chronik](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/14_Chronicle.png)
-![Überlieferung](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/17_Lore.png)
-![Instanzen](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/15_Instance.png)
-![Berufe](https://raw.githubusercontent.com/BibaltiK/ForeverFieldbook/master/Artwork/Screen/16_Professions.png)
-
----
-
-### Befehle
+### <span style="color:#0070DD">Befehle</span>
 
 | Befehl | Wirkung |
 | --- | --- |
@@ -323,7 +295,7 @@ Jeder Tab hat einen eigenen Befehl, etwa `/ff bestiary`, `/ff lore` oder
 
 ---
 
-### Gut zu wissen
+### <span style="color:#0070DD">Gut zu wissen</span>
 
 - Im Kampf verbirgt das Spiel manche Informationen vor Addons, etwa Zauber und Auren
   von Kreaturen. Forever Fieldbook hält sich an diese Grenzen: Auren liest es nach dem
