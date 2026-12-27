@@ -167,10 +167,13 @@ local function questFacts(questID, quest)
     if lineName then
         facts[#facts + 1] = { L["Quest line"], lineName }
     end
-    local zone = ns.Compat.MapName(quest.m)
-    if zone then
-        facts[#facts + 1] = { L["Zone"], zone }
-    end
+    facts[#facts + 1] = ns.Widgets.ZoneFact({ quest.m })
+
+    return facts
+end
+
+local function historyFacts(questID, quest)
+    local facts = {}
     if quest.t then
         facts[#facts + 1] = { L["Accepted"], ns.Util.FormatRecentTime(quest.t) }
     end
@@ -195,20 +198,12 @@ function QuestsDetail.Build(parent)
     local errandButton = ns.Widgets.CreateQuestErrandButton(panel)
     errandButton:SetPoint("TOPRIGHT", -12, -12)
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", errandButton, "LEFT", -8, 0)
-    name:SetJustifyH("LEFT")
-    Theme.AddTitleBar(panel, name, 16)
-
-    local facts = ns.Widgets.CreateFactList(panel, 100)
-    facts.frame:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -10)
-    facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Quest"], L["History"] }, { button = errandButton })
 
     local links = ns.Widgets.CreateLinkList(panel, function()
         object:SetQuest(object.questID)
     end)
-    links.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -10)
+    links.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
     links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "quests")
@@ -221,9 +216,7 @@ function QuestsDetail.Build(parent)
         local changed = self.questID ~= questID
         self.questID = quest and questID or nil
         if not quest then
-            name:SetText(L["No selection"])
-            name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-            facts:SetFacts({})
+            head:Clear()
             links:SetData({})
             links.scroll:Hide()
             buttons:SetRecord(nil)
@@ -233,9 +226,7 @@ function QuestsDetail.Build(parent)
         end
 
         local title = Quests.Title(questID)
-        name:SetText(title)
-        name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
-        facts:SetFacts(questFacts(questID, quest))
+        head:SetRecord(title, Theme.colors.accent, questFacts(questID, quest), historyFacts(questID, quest))
 
         local spots = questSpots(quest)
         buttons:SetRecord(questID, title, spots)
@@ -270,7 +261,7 @@ function QuestsDetail.Build(parent)
     end
 
     object.panel = panel
-    object.facts = facts
+    object.head = head
     object.links = links
     object.buttons = buttons
     object.errandButton = errandButton

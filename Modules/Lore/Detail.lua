@@ -183,10 +183,13 @@ local function storyFacts(story)
     if lines ~= "" then
         facts[#facts + 1] = { L["Quest line"], lines }
     end
-    local zone = ns.Compat.MapName(story.zone)
-    if zone then
-        facts[#facts + 1] = { L["Zone"], zone }
-    end
+    facts[#facts + 1] = ns.Widgets.ZoneFact({ story.zone })
+
+    return facts
+end
+
+local function historyFacts(story)
+    local facts = {}
     if story.first then
         facts[#facts + 1] = { L["First met"], ns.Util.FormatRecentTime(story.first) }
     end
@@ -340,20 +343,12 @@ function LoreDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
-    local title = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    title:SetPoint("TOPLEFT", 16, -16)
-    title:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    title:SetJustifyH("LEFT")
-    Theme.AddTitleBar(panel, title, 16)
-
-    local facts = ns.Widgets.CreateFactList(panel, 110)
-    facts.frame:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
-    facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Story"], L["History"] })
 
     local links = ns.Widgets.CreateLinkList(panel, function()
         object:Refresh()
     end)
-    links.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -10)
+    links.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
     links.scroll:SetPoint("RIGHT", panel, "RIGHT", -8, 0)
     links.scroll:SetHeight(1)
 
@@ -372,13 +367,16 @@ function LoreDetail.Build(parent)
         links:SetData(data)
         links.scroll:SetShown(#data > 0)
         links.scroll:ClearAllPoints()
-        links.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -10)
+        links.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
         links.scroll:SetPoint("RIGHT", panel, "RIGHT", -8, 0)
         if withPages then
             links.scroll:SetHeight(math.max(1, math.min(links.totalHeight, MAX_LINKS_HEIGHT)))
             pages.frame:ClearAllPoints()
-            pages.frame:SetPoint("LEFT", facts.frame, "LEFT", 0, 0)
-            pages.frame:SetPoint("TOP", #data > 0 and links.scroll or facts.frame, "BOTTOM", 0, -10)
+            if #data > 0 then
+                pages.frame:SetPoint("TOPLEFT", links.scroll, "BOTTOMLEFT", 0, -10)
+            else
+                pages.frame:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -16)
+            end
             pages.frame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -16, 48)
         else
             links.scroll:SetPoint("BOTTOM", panel, "BOTTOM", 0, 48)
@@ -388,9 +386,7 @@ function LoreDetail.Build(parent)
 
     local function showEmpty()
         object.storyKey, object.termKey = nil, nil
-        title:SetText(L["No selection"])
-        title:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-        facts:SetFacts({})
+        head:Clear()
         showLinks({}, false)
         pages:SetPages({})
         speak:SetStory("quest", nil)
@@ -398,9 +394,8 @@ function LoreDetail.Build(parent)
     end
 
     local function renderStory(story)
-        title:SetText(story.name)
-        title:SetTextColor(Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3])
-        facts:SetFacts(storyFacts(story))
+        head.groups[1]:SetTitle(L["Story"])
+        head:SetRecord(story.name, Theme.colors.accent, storyFacts(story), historyFacts(story))
 
         local groups = {}
         LinkRows.AddGroup(groups, "chapters", L["Chapters: %d"], chapterRows(story))
@@ -416,9 +411,8 @@ function LoreDetail.Build(parent)
     end
 
     local function renderTerm(entry)
-        title:SetText(entry.name)
-        title:SetTextColor(Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3])
-        facts:SetFacts(termFacts(entry))
+        head.groups[1]:SetTitle(L["Term"])
+        head:SetRecord(entry.name, Theme.colors.accent, termFacts(entry))
 
         local data = {}
         ns.Widgets.AppendGroups(data, termGroups(entry), "loreterm:")
@@ -488,7 +482,7 @@ function LoreDetail.Build(parent)
     end)
 
     object.panel = panel
-    object.facts = facts
+    object.head = head
     object.links = links
     object.pages = pages
     object.speak = speak

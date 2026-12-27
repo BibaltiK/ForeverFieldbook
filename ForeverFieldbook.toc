@@ -75,6 +75,7 @@ UI\Widgets\ScrollList.lua
 UI\Widgets\Cards.lua
 UI\Widgets\DropChance.lua
 UI\Widgets\FactList.lua
+UI\Widgets\DetailHead.lua
 UI\Widgets\PageView.lua
 UI\Widgets\Tabs.lua
 UI\Widgets\SearchBox.lua

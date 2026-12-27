@@ -148,34 +148,43 @@ local function characterRows(craft)
     return rows
 end
 
-local function statusText(entry)
+local function recipeFacts(entry)
     local craft = entry.craft
-    local profession = entry.recipe.p or L["Unknown profession"]
-    if not craft then
-        return ("%s   %s"):format(profession, L["Never crafted"])
-    end
-
-    return ("%s   %s   %s"):format(profession, L["%dx crafted"]:format(craft.c), L["%d items"]:format(craft.q))
-end
-
-local function bodyText(entry)
-    local craft = entry.craft
-    local lines = {}
+    local facts = {
+        { L["Profession"], entry.recipe.p or L["Unknown profession"] },
+        { L["Crafted"], craft and ("%dx"):format(craft.c) or L["Never crafted"] },
+    }
     if craft then
-        lines[#lines + 1] = L["First crafted: %s"]:format(Util.FormatTime(craft.firstSeen))
-        lines[#lines + 1] = L["Last crafted: %s"]:format(Util.FormatRecentTime(craft.lastSeen))
-        if craft.sk then
-            lines[#lines + 1] = L["Skill at the last craft: %d"]:format(craft.sk)
-        end
-        if craft.ups then
-            lines[#lines + 1] = L["Skill-ups from this recipe: %d (last at %d)"]:format(craft.ups, craft.upAt)
-        end
+        facts[#facts + 1] = { L["Items"], tostring(craft.q) }
     end
     if ns.db and ns.db.options.showIDs then
-        lines[#lines + 1] = "ID: " .. entry.id
+        facts[#facts + 1] = { "ID", tostring(entry.id) }
     end
 
-    return table.concat(lines, "\n")
+    return facts
+end
+
+local function skillFacts(craft)
+    local facts = {}
+    if craft and craft.sk then
+        facts[#facts + 1] = { L["At the last craft"], tostring(craft.sk) }
+    end
+    if craft and craft.ups then
+        facts[#facts + 1] = { L["Skill-ups"], L["%d (last at %d)"]:format(craft.ups, craft.upAt) }
+    end
+
+    return facts
+end
+
+local function historyFacts(craft)
+    if not craft then
+        return {}
+    end
+
+    return {
+        { L["First crafted"], Util.FormatTime(craft.firstSeen) },
+        { L["Last crafted"], Util.FormatRecentTime(craft.lastSeen) },
+    }
 end
 
 function CraftingDetail.Build(parent)
@@ -185,25 +194,10 @@ function CraftingDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    name:SetJustifyH("LEFT")
-
-    local status = Theme.CreateMutedText(panel, "", "details")
-    status:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -6)
-    status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    status:SetJustifyH("LEFT")
-    Theme.AddTitleBar(panel, status, 16)
-
-    local body = Theme.CreateText(panel, "GameFontHighlightSmall", "", "details")
-    body:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
-    body:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    body:SetJustifyH("LEFT")
-    body:SetJustifyV("TOP")
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Recipe"], L["Skill"], L["History"] })
 
     local timesLabel = Theme.CreateText(panel, "GameFontHighlightSmall", L["Crafts to plan:"], "details")
-    timesLabel:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -12)
+    timesLabel:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -20)
 
     local timesField = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
     timesField:SetSize(50, 20)
@@ -241,10 +235,7 @@ function CraftingDetail.Build(parent)
     timesField:SetScript("OnEscapePressed", timesField.ClearFocus)
 
     local function showEmpty()
-        name:SetText(L["No selection"])
-        name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-        status:SetText("")
-        body:SetText("")
+        head:Clear()
         timesLabel:Hide()
         timesField:Hide()
         addButton:Hide()
@@ -261,10 +252,13 @@ function CraftingDetail.Build(parent)
             return
         end
 
-        name:SetText(Crafting.Name(entry.id))
-        name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
-        status:SetText(statusText(entry))
-        body:SetText(bodyText(entry))
+        head:SetRecord(
+            Crafting.Name(entry.id),
+            Theme.colors.accent,
+            recipeFacts(entry),
+            skillFacts(entry.craft),
+            historyFacts(entry.craft)
+        )
         timesLabel:Show()
         timesField:Show()
         -- Only recipes of this character that make an item can be planned.

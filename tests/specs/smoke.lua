@@ -2165,18 +2165,84 @@ helpers.test("Creature details show aligned facts and short dates", function()
         lastSeenBy = "Anna Muster",
     })
 
-    local facts, history = detail.facts.rows, detail.history.rows
+    local facts, yield, history = detail.head.groups[1].rows, detail.head.groups[2].rows, detail.head.groups[3].rows
     helpers.assertEqual(facts[1].label:GetText(), "Stufe")
     helpers.assertEqual(facts[1].value:GetText(), "7-8")
-    helpers.assertEqual(facts[3].value:GetText(), "7c", "coins")
-    helpers.assertEqual(facts[4].value:GetText(), "4c", "average per kill")
+    helpers.assertEqual(facts[3].label:GetText(), "Kills")
+    helpers.assertEqual(facts[3].value:GetText(), "0", "kills")
+    helpers.assertEqual(yield[1].value:GetText(), "7c", "coins")
+    helpers.assertEqual(yield[2].value:GetText(), "4c", "average per kill")
     helpers.assertEqual(history[1].value:GetText(), ns.Util.FormatTime(86400), "old dates stay complete")
     local lastSeen = history[2].value:GetText()
     helpers.assertTrue(lastSeen:find("Heute " .. date("%H:%M", now), 1, true) == 1, "today by name")
     helpers.assertTrue(lastSeen:find("Anna Muster", 1, true) ~= nil, "character")
 
     detail:SetEntry({ kind = "npc", id = 2, firstSeen = now })
-    helpers.assertEqual(facts[3].value:GetText(), "", "unused rows are cleared")
+    helpers.assertEqual(facts[1].value:GetText(), "Unbekannt", "no question mark")
+    helpers.assertEqual(yield[1].value:GetText(), "", "unused rows are cleared")
+    helpers.assertFalse(detail.head.groups[2].frame:IsShown(), "no yield, no heading")
+    detail:SetEntry({ kind = "mob", id = 3, maps = { [1] = true, [2] = true } })
+    helpers.assertEqual(history[1].label:GetText(), "Zonen: 2", "zones belong to the history")
+    local opened = {}
+    local select = ns.UI.Book.Select
+    ns.UI.Book.Select = function(_, moduleID, target)
+        opened[#opened + 1] = moduleID .. ":" .. target
+    end
+    history[1].button.__scripts.OnClick(history[1].button)
+    helpers.assertEqual(#opened, 0, "several zones open a menu")
+    mock.ContextMenu()[ns.Compat.MapName(2)].run()
+    helpers.assertEqual(opened[1], "dashboard:" .. ns.Compat.MapName(2), "chosen zone")
+    detail:SetEntry({ kind = "mob", id = 3, maps = { [1] = true } })
+    history[1].button.__scripts.OnClick(history[1].button)
+    helpers.assertEqual(opened[2], "dashboard:" .. ns.Compat.MapName(1), "one zone opens at once")
+    ns.UI.Book.Select = select
+    detail:SetEntry({ kind = "mob", id = 3, firstSeen = now })
+    helpers.assertFalse(history[1].button:IsShown(), "other facts are not clickable")
+    helpers.assertTrue(detail.head.groups[3].frame:IsShown(), "history")
+    detail.panel:Hide()
+end)
+
+helpers.test("Heads of details place their groups by width and content", function()
+    local panel = CreateFrame("Frame", nil, frame)
+    panel:SetWidth(779)
+    local head = ns.Widgets.CreateDetailHead(panel, { "One", "Two", "Three" })
+    helpers.assertEqual(head.name:GetText(), "Nichts ausgewählt", "empty at first")
+    local accent = ns.UI.Theme.colors.accent
+    head:SetRecord("Record", accent, { { "a", "1" } }, { { "b", "2" } }, { { "c", "3" } })
+    helpers.assertEqual(head.groups[1].width, 250, "two columns")
+    helpers.assertEqual(head.groups[3].width, 2 * 250 + 22, "the third is as wide as both")
+    local both = head.frame:GetHeight()
+
+    head:SetRecord("Record", accent, { { "a", "1" } }, nil, { { "c", "3" } })
+    helpers.assertFalse(head.groups[2].frame:IsShown(), "an empty group is hidden")
+    helpers.assertEqual(head.groups[1].width, 400, "one group alone is wider")
+    helpers.assertEqual(head.frame:GetHeight(), both, "same rows, same height")
+
+    panel:SetWidth(340)
+    head:SetRecord("Record", accent, { { "a", "1" } }, { { "b", "2" } }, { { "c", "3" } })
+    helpers.assertTrue(head.frame:GetHeight() > both, "stacked in a narrow panel")
+    panel:Hide()
+end)
+
+helpers.test("The groups of creature facts stack in a narrow panel", function()
+    local detail = ns.Modules.BestiaryDetail.Build(frame)
+    local function show(width)
+        detail.panel:SetWidth(width)
+        detail:SetEntry({ kind = "mob", id = 1, kills = 2, money = 7, moneyKills = 2, lootValue = 4, valueKills = 2 })
+        return detail.head.groups[1].frame, detail.head.groups[2].frame
+    end
+
+    local creature, yield = show(773)
+    helpers.assertEqual(creature:GetWidth(), 250, "wide columns")
+    -- Texts are 100 pixels high in the tests, with 4 pixels below them.
+    helpers.assertEqual(yield:GetHeight(), 16 + 5 + 4 * 104, "wrapped values make rows higher")
+    local wide = detail.head.frame:GetHeight()
+    creature = show(420)
+    helpers.assertEqual(creature:GetWidth(), 420 - 32 - 140 - 14, "stacked groups take the room")
+    helpers.assertEqual(detail.head.groups[3].frame:GetWidth(), 420 - 32, "the history takes the full width")
+    helpers.assertTrue(detail.head.frame:GetHeight() > wide, "the head grows")
+    detail:SetEntry(nil)
+    helpers.assertFalse(creature:IsShown(), "empty")
     detail.panel:Hide()
 end)
 
@@ -2399,14 +2465,14 @@ helpers.test("Loot is valued per kill and sorts the bestiary", function()
     view:Reveal(8700)
     helpers.assertEqual(view.scroll.data[1].value, "48c", "most valuable first")
     local facts = {}
-    for _, row in ipairs(view.detail.facts.rows) do
+    for _, row in ipairs(view.detail.head.groups[2].rows) do
         facts[row.label:GetText()] = row.value:GetText()
     end
-    helpers.assertEqual(facts["Händlerwert pro Kill"], "38c")
-    helpers.assertEqual(facts["Geld + Händlerwert"], "48c")
+    helpers.assertEqual(facts["Beute pro Kill"], "38c")
+    helpers.assertEqual(facts["Zusammen"], "48c")
     view.detail:SetEntry({ kind = "mob", id = 8700, kills = 2, lootValue = 75, valueKills = 2 })
-    for _, row in ipairs(view.detail.facts.rows) do
-        helpers.assertTrue(row.label:GetText() ~= "Geld + Händlerwert", "no sum without money")
+    for _, row in ipairs(view.detail.head.groups[2].rows) do
+        helpers.assertTrue(row.label:GetText() ~= "Zusammen", "no sum without money")
     end
     view:Reveal(8700)
     helpers.assertEqual(rowIn(view.detail.links, "spot:1").value, "45.1, 67.2", "place in the detail view")
@@ -2487,7 +2553,7 @@ helpers.test("Offered, accepted and finished quests fill the quest tab", functio
     local view = ns.Modules.QuestsBrowser.Build(host)
     view:Reveal(880)
     local links = view.detail.links
-    helpers.assertEqual(view.detail.facts.rows[1].value:GetText(), "Aktiv")
+    helpers.assertEqual(view.detail.head.groups[1].rows[1].value:GetText(), "Aktiv")
     helpers.assertEqual(rowIn(links, "creature:8800").target, 8800, "starter opens the creature")
     helpers.assertEqual(rowIn(links, "objective:1").value, "x3")
     helpers.assertEqual(rowIn(links, "item:8701").value, "x3", "needed item from the compendium")
@@ -2495,7 +2561,7 @@ helpers.test("Offered, accepted and finished quests fill the quest tab", functio
     helpers.assertEqual(rowIn(links, "text:d").passage, "Die Eber fressen unsere Ernte, Anna.", "stored text")
     helpers.assertTrue(rowIn(links, "text:d").onClick ~= nil, "a click opens the text")
     local lineFact
-    for _, fact in ipairs(view.detail.facts.rows) do
+    for _, fact in ipairs(view.detail.head.groups[1].rows) do
         if fact.value:GetText() == "Ärger mit Ebern" then
             lineFact = fact
         end
@@ -2969,7 +3035,7 @@ helpers.test("Fishing records places with catch chances and links them everywher
     local row = rowIn(view.detail.links, "item:6102")
     helpers.assertEqual(row.value, "33.3%", "catch chance")
     helpers.assertTrue(row.note:find("In 1 von 3 Fängen", 1, true) ~= nil, "sample")
-    helpers.assertEqual(view.detail.facts.rows[6].value:GetText(), "45 / 150 (+5)", "own skill")
+    helpers.assertEqual(view.detail.head.groups[2].rows[1].value:GetText(), "45 / 150 (+5)", "own skill")
     view.search:SetText("kristall")
     view:Rebuild()
     helpers.assertEqual(#view.scroll.data, 2, "zone header and one place")
@@ -3408,7 +3474,7 @@ helpers.test("Encounters count interactions with other players", function()
     view:Reveal(berta.guid)
     helpers.assertEqual(#view.scroll.data, 3, "all players")
     helpers.assertEqual(rowIn(view.detail.links, "spell:1459").text, "Zauber 1459", "buff row")
-    helpers.assertEqual(view.detail.facts.rows[1].value:GetText(), "Magier", "class")
+    helpers.assertEqual(view.detail.head.groups[1].rows[1].value:GetText(), "Magier", "class")
     view.search:SetText("nordlicht")
     view:Rebuild()
     helpers.assertEqual(#view.scroll.data, 1, "search by guild")
@@ -4534,6 +4600,19 @@ helpers.test("The library groups writings by continent and zone", function()
     ns.DataChanged()
 end)
 
+helpers.test("A zone opens the overview at its place", function()
+    mock.mapNames[771] = "Klickzone"
+    ns.bestiaryDB.npcs[7710] =
+        { name = "Klickling", sightings = 1, firstSeen = 1, maps = { [771] = true }, spots = "771:450:670" }
+    local page = refreshOverview()
+    page:Reveal("Klickzone")
+    helpers.assertEqual(page.placeMenu:GetText(), "Klickzone", "the chosen zone is shown")
+    page:Reveal("Nirgendwo")
+    helpers.assertTrue(page.placeMenu:GetText() ~= "Nirgendwo", "a place without records falls back")
+    ns.bestiaryDB.npcs[7710] = nil
+    mock.mapNames[771] = nil
+end)
+
 helpers.test("The book closes and flushes pending note edits", function()
     ns.UI.Book:Close()
     helpers.assertFalse(ns.UI.Book:IsOpen())
@@ -4564,11 +4643,11 @@ helpers.test("Detail views show when and by whom an entry was added", function()
     ns.Services.Items.Record(8990, "Verlaufsfund", 1, 1)
     local item = ns.Modules.CompendiumDetail.Build(host)
     item:SetEntry({ id = 8990, name = "Verlaufsfund" })
-    assertHistory(item.history, "Hinzugefügt", "item")
+    assertHistory(item.head.groups[3], "Hinzugefügt", "item")
 
     ns.Services.Items.Record(8991, "Nur gesehen", 1, 0)
     item:SetEntry({ id = 8991, name = "Nur gesehen" })
-    helpers.assertEqual(item.history.count, 1, "never found")
+    helpers.assertEqual(item.head.groups[3].count, 1, "never found")
 
     local book = ns.Modules.BooksDetail.Build(host)
     local now = os.time()
@@ -4581,10 +4660,10 @@ helpers.test("Detail views show when and by whom an entry was added", function()
         lastRead = now,
         lastReadBy = who,
     })
-    assertHistory(book.history, "Zuerst gelesen", "writing")
+    assertHistory(book.head.groups[2], "Zuerst gelesen", "writing")
 
     book:SetEntry("y", { title = "Y", pages = { "y" }, reads = 2, firstReadBy = who, lastRead = now, lastReadBy = who })
-    assertHistory(book.history, "Zuerst gelesen", "writing without its first date")
+    assertHistory(book.head.groups[2], "Zuerst gelesen", "writing without its first date")
 
     for _, scope in ipairs(ns.recordScopes) do
         scope.items.items[8990], scope.items.items[8991] = nil, nil
@@ -6761,7 +6840,7 @@ helpers.test("Instances record runs, boss fights, deaths, loot and money", funct
     helpers.assertTrue(seenRow.color ~= nil and not seenRow.dimmed, "seen items keep their quality colour")
     helpers.assertTrue(rowIn(view.detail.links, "run:" .. record.runs[2].start) ~= nil, "run row")
     local lockShown = false
-    for _, row in ipairs(view.detail.facts.rows) do
+    for _, row in ipairs(view.detail.head.groups[3].rows) do
         lockShown = lockShown or (row.value:GetText() or ""):find("2/5 Bosse", 1, true) ~= nil
     end
     helpers.assertTrue(lockShown, "lock fact")
@@ -6809,7 +6888,11 @@ helpers.test("Mobs never seen as a unit show no count of sightings", function()
     local host = CreateFrame("Frame", nil, frame)
     local detail = ns.Modules.BestiaryDetail.Build(host)
     detail:SetEntry({ id = 8960, kind = "mob", kills = 2, sightings = 0, maps = {} })
-    helpers.assertEqual(detail.status:GetText(), "Kills: 2", "no sightings in the status line")
+    helpers.assertEqual(
+        detail.head.groups[1].rows[detail.head.groups[1].count].label:GetText(),
+        "Kills",
+        "no sightings"
+    )
     host:Hide()
     ns.bestiaryDB.mobs[8960] = nil
 end)
@@ -7104,7 +7187,7 @@ helpers.test("The lore tab shows stories, the register and their corrections", f
     -- The register opens a term with its quests.
     view:Reveal("term:defias")
     helpers.assertTrue(rowIn(view.scroll, "term:defias") ~= nil, "the register is shown")
-    helpers.assertEqual(detail.facts.rows[1].value:GetText(), "Gruppe")
+    helpers.assertEqual(detail.head.groups[1].rows[1].value:GetText(), "Gruppe")
     helpers.assertTrue(rowIn(detail.links, "quest:9501") ~= nil, "a quest that names it")
     helpers.assertFalse(detail.pages.frame:IsShown(), "no parchment")
 

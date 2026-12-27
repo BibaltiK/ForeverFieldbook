@@ -88,6 +88,20 @@ local function sourceRows(recipe)
     return rows
 end
 
+local function recipeFacts(entry)
+    local facts = {
+        { L["Profession"], entry.profession or L["Unknown profession"] },
+        { L["Status"], entry.known and L["learned"] or L["seen"] },
+        { L["Source"], Recipes.SourceText(entry.recipe) },
+    }
+    -- A recipe known only by its recipe item has no id of its own.
+    if ns.db and ns.db.options.showIDs and entry.id > 0 then
+        facts[#facts + 1] = { "ID", tostring(entry.id) }
+    end
+
+    return facts
+end
+
 function RecipesDetail.Build(parent)
     local object = {}
 
@@ -98,36 +112,18 @@ function RecipesDetail.Build(parent)
     local errandButton = ns.Widgets.CreateErrandButton(panel)
     errandButton:SetPoint("TOPRIGHT", -12, -12)
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", errandButton, "LEFT", -8, 0)
-    name:SetJustifyH("LEFT")
-
-    local status = Theme.CreateMutedText(panel, "", "details")
-    status:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -6)
-    status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    status:SetJustifyH("LEFT")
-    Theme.AddTitleBar(panel, status, 16)
-
-    local body = Theme.CreateText(panel, "GameFontHighlightSmall", "", "details")
-    body:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
-    body:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    body:SetJustifyH("LEFT")
-    body:SetJustifyV("TOP")
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Recipe"] }, { button = errandButton })
 
     local items = ns.Widgets.CreateLinkList(panel, function()
         object:SetEntry(object.entry)
     end)
-    items.scroll:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -10)
+    items.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
     items.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "recipes")
 
     local function showEmpty()
-        name:SetText(L["No selection"])
-        name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-        status:SetText("")
-        body:SetText("")
+        head:Clear()
         items:SetData({})
         items.scroll:Hide()
         buttons:SetRecord(nil)
@@ -143,7 +139,7 @@ function RecipesDetail.Build(parent)
         end
 
         local displayName = entry.name or (L["Recipe #%d"]):format(entry.id)
-        name:SetText(displayName)
+        head:SetRecord(displayName, Theme.colors.accent, recipeFacts(entry))
         buttons:SetRecord(entry.id, displayName)
         -- A learned recipe plans its result; another one the recipe item that teaches it.
         if entry.known then
@@ -151,17 +147,6 @@ function RecipesDetail.Build(parent)
         else
             errandButton:SetItem(Recipes.SourceItem(entry.recipe))
         end
-        name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
-        status:SetText(
-            ("%s   %s   %s"):format(
-                entry.profession or L["Unknown profession"],
-                entry.known and L["learned"] or L["seen"],
-                Recipes.SourceText(entry.recipe)
-            )
-        )
-
-        -- A recipe known only by its recipe item has no id of its own.
-        body:SetText(ns.db and ns.db.options.showIDs and entry.id > 0 and "ID: " .. entry.id or "")
 
         local groups = {}
         local sources = sourceRows(entry.recipe)

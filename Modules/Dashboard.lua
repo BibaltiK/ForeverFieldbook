@@ -560,17 +560,18 @@ function Dashboard.Build(parent)
     zoneTitle:SetTextColor(accent[1], accent[2], accent[3])
 
     local place = CURRENT_PLACE
+    local function choosePlace(id)
+        place = id
+        object:RefreshZone()
+        object.zone:ScrollToTop()
+    end
     local placeSection = {
         title = L["Place"],
         items = placeItems({}, nil),
         getValue = function()
             return place
         end,
-        setValue = function(id)
-            place = id
-            object:RefreshZone()
-            object.zone:ScrollToTop()
-        end,
+        setValue = choosePlace,
     }
     local placeMenu = ns.Widgets.CreateMenuDropdown(zonePanel, {
         showValue = true,
@@ -634,6 +635,11 @@ function Dashboard.Build(parent)
             recent[index]:SetShown(rows[index] ~= nil)
         end
         recentTitle:SetShown(#rows > 0)
+    end
+
+    -- Shows the place with this name, as if chosen from the menu.
+    function object:Reveal(name)
+        choosePlace(name)
     end
 
     object.header = header

@@ -34,23 +34,28 @@ local function catchRows(place)
 end
 
 local function placeFacts(place)
-    local facts = {}
-    local zone = ns.Compat.MapName(place.mapID)
-    if zone then
-        facts[1] = { L["Zone"], zone }
-    end
-
+    local facts = { ns.Widgets.ZoneFact({ place.mapID }) }
     facts[#facts + 1] = { L["Catches"], tostring(place.catches) }
-    facts[#facts + 1] = { L["First catch"], ns.Widgets.RecordText(place.firstSeen, place.firstSeenBy) }
-    facts[#facts + 1] = { L["Last catch"], ns.Widgets.RecordText(place.lastSeen, place.lastSeenBy) }
+
+    return facts
+end
+
+local function skillFacts(place)
+    local facts = { { L["Your fishing skill"], ns.Widgets.SkillText(Enum.Profession.Fishing) } }
     if place.skillMin then
         local range = place.skillMin == place.skillMax and tostring(place.skillMin)
             or ("%d-%d"):format(place.skillMin, place.skillMax)
-        facts[#facts + 1] = { L["Caught with skill"], range }
+        facts[2] = { L["Caught with skill"], range }
     end
-    facts[#facts + 1] = { L["Your fishing skill"], ns.Widgets.SkillText(Enum.Profession.Fishing) }
 
     return facts
+end
+
+local function historyFacts(place)
+    return {
+        { L["First catch"], ns.Widgets.RecordText(place.firstSeen, place.firstSeenBy) },
+        { L["Last catch"], ns.Widgets.RecordText(place.lastSeen, place.lastSeenBy) },
+    }
 end
 
 function FishingDetail.Build(parent)
@@ -60,20 +65,12 @@ function FishingDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    name:SetJustifyH("LEFT")
-    Theme.AddTitleBar(panel, name, 16)
-
-    local facts = ns.Widgets.CreateFactList(panel, 140)
-    facts.frame:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -10)
-    facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Place"], L["Skill"], L["History"] })
 
     local links = ns.Widgets.CreateLinkList(panel, function()
         object:SetPlace(object.placeKey)
     end)
-    links.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -10)
+    links.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
     links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "fishing")
@@ -83,9 +80,7 @@ function FishingDetail.Build(parent)
         local changed = self.placeKey ~= key
         self.placeKey = place and key or nil
         if not place then
-            name:SetText(L["No selection"])
-            name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-            facts:SetFacts({})
+            head:Clear()
             links:SetData({})
             links.scroll:Hide()
             buttons:SetRecord(nil)
@@ -93,9 +88,7 @@ function FishingDetail.Build(parent)
         end
 
         local title = Fishing.Title(place)
-        name:SetText(title)
-        name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
-        facts:SetFacts(placeFacts(place))
+        head:SetRecord(title, Theme.colors.accent, placeFacts(place), skillFacts(place), historyFacts(place))
 
         local spots = {}
         Locations.Append(spots, place, title, "fishing", LootCodec.MostFrequent(place.loot))
@@ -116,7 +109,7 @@ function FishingDetail.Build(parent)
     end
 
     object.panel = panel
-    object.facts = facts
+    object.head = head
     object.links = links
     object.buttons = buttons
     object:SetPlace(nil)

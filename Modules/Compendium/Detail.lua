@@ -247,6 +247,45 @@ local function historyFacts(item)
     return facts
 end
 
+-- `hasSource` tells whether a list below names where the item comes from.
+local function itemFacts(entry, item, questKind, hasSource)
+    local facts = {}
+    if questKind then
+        facts[1] = { L["Kind"], ns.Widgets.QuestMarkLabel(questKind) }
+    end
+    facts[#facts + 1] = { L["Found"], tostring(entry.found or 0) }
+    if item and item.o then
+        facts[#facts + 1] = { L["Gathered from"], item.o }
+    elseif not hasSource then
+        facts[#facts + 1] = { L["Source"], L["Unknown"], Theme.colors.muted }
+    end
+    if item and item.b then
+        facts[#facts + 1] = { L["Starts the quest"], Quests.Title(item.b) }
+    end
+    if ns.db and ns.db.options.showIDs then
+        facts[#facts + 1] = { "ID", tostring(entry.id) }
+    end
+
+    return facts
+end
+
+-- `offers` is sorted by price, cheapest first.
+local function priceFacts(itemID, offers)
+    local facts = {}
+    if #offers > 0 then
+        facts[1] = { L["Merchant"], Vendor.FormatPrice(offers[1].price) }
+    end
+    if ns.db and ns.db.options.showAuctionPrices then
+        local price, source, age, wholeDays = AuctionPrices.Get(itemID)
+        if price then
+            local origin = AuctionPrices.SourceText(source, age, wholeDays)
+            facts[#facts + 1] = { L["Auction house"], ("%s (%s)"):format(Vendor.FormatPrice(price), origin) }
+        end
+    end
+
+    return facts
+end
+
 function CompendiumDetail.Build(parent)
     local object = {}
 
@@ -258,7 +297,6 @@ function CompendiumDetail.Build(parent)
     icon:SetSize(64, 64)
     icon:SetPoint("TOPLEFT", 16, -16)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    Theme.AddTitleBar(panel, icon, 16)
 
     local questMark = panel:CreateTexture(nil, "OVERLAY")
     questMark:Hide()
@@ -270,31 +308,17 @@ function CompendiumDetail.Build(parent)
     local errandButton = ns.Widgets.CreateErrandButton(panel)
     errandButton:SetPoint("TOPRIGHT", -12, -12)
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, -4)
-    name:SetPoint("RIGHT", errandButton, "LEFT", -8, 0)
-    name:SetJustifyH("LEFT")
-
-    local status = Theme.CreateMutedText(panel, "", "details")
-    status:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -6)
-    status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    status:SetJustifyH("LEFT")
-
-    local history = ns.Widgets.CreateFactList(panel, 100)
-    history.frame:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -12)
-    history.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-
-    local body = Theme.CreateText(panel, "GameFontHighlightSmall", "", "details")
-    body:SetPoint("TOPLEFT", history.frame, "BOTTOMLEFT", 0, -8)
-    body:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    body:SetJustifyH("LEFT")
-    body:SetJustifyV("TOP")
+    local head = ns.Widgets.CreateDetailHead(
+        panel,
+        { L["Item"], L["Prices"], L["History"] },
+        { artWidth = 64, artHeight = 64, button = errandButton }
+    )
 
     -- Where the item comes from and what it is used for, one group per kind.
     local sources = ns.Widgets.CreateLinkList(panel, function()
         object:SetEntry(object.entry)
     end)
-    sources.scroll:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -10)
+    sources.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
     sources.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "compendium")
@@ -304,11 +328,7 @@ function CompendiumDetail.Build(parent)
         icon:SetDesaturated(true)
         icon:SetAlpha(0.4)
         questMark:Hide()
-        name:SetText(L["No selection"])
-        name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-        status:SetText("")
-        history:SetFacts({})
-        body:SetText("")
+        head:Clear()
         sources:SetData({})
         sources.scroll:Hide()
         buttons:SetRecord(nil)
@@ -327,48 +347,10 @@ function CompendiumDetail.Build(parent)
         icon:SetAlpha(1)
         icon:SetTexture(ns.Compat.ItemIcon(entry.id) or Constants.icons.item)
 
-        name:SetText(entry.name or (L["Item #%d"]):format(entry.id))
-        if entry.quality then
-            name:SetTextColor(Constants.QualityColor(entry.quality))
-        else
-            name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
-        end
-
-        status:SetText((L["Found in total: %d"]):format(entry.found or 0))
-
-        local lines = {}
-        if ns.db and ns.db.options.showIDs then
-            lines[#lines + 1] = "ID: " .. entry.id
-        end
-
         local offers = sortedOffers(entry.id)
-        if #offers > 0 then
-            lines[#lines + 1] = (L["Vendor price: %s"]):format(Vendor.FormatPrice(offers[1].price))
-        end
-        if ns.db and ns.db.options.showAuctionPrices then
-            local price, source, age, wholeDays = AuctionPrices.Get(entry.id)
-            if price then
-                lines[#lines + 1] = (L["Auction price: %s (%s)"]):format(
-                    Vendor.FormatPrice(price),
-                    AuctionPrices.SourceText(source, age, wholeDays)
-                )
-            end
-        end
-
         local item = Items.Get(entry.id)
-        history:SetFacts(historyFacts(item))
-        if item and item.o then
-            lines[#lines + 1] = (L["Gathered from: %s"]):format(item.o)
-        end
-
         local questKind = QuestItems.Kind(entry.id)
         ns.Widgets.SetQuestMark(questMark, icon, questKind)
-        if questKind then
-            table.insert(lines, 1, ns.Widgets.QuestMarkLabel(questKind))
-        end
-        if item and item.b then
-            lines[#lines + 1] = (L["Starts the quest: %s"]):format(Quests.Title(item.b))
-        end
 
         local displayName = entry.name or (L["Item #%d"]):format(entry.id)
         local gatheredSpots = {}
@@ -412,11 +394,13 @@ function CompendiumDetail.Build(parent)
         LinkRows.AddGroup(groups, "locations", L["Locations: %d"], LinkRows.Locations(gatheredSpots))
         LinkRows.AddGroup(groups, "notes", L["Notes: %d"], LinkRows.Notes("compendium", entry.id))
 
-        if not hasSource and not (item and item.o) then
-            lines[#lines + 1] = L["No known source"]
-        end
-
-        body:SetText(table.concat(lines, "\n"))
+        head:SetRecord(
+            displayName,
+            entry.quality and { Constants.QualityColor(entry.quality) } or Theme.colors.accent,
+            itemFacts(entry, item, questKind, hasSource),
+            priceFacts(entry.id, offers),
+            historyFacts(item)
+        )
 
         local data = {}
         ns.Widgets.AppendGroups(data, groups, "itemsource:")
@@ -449,7 +433,7 @@ function CompendiumDetail.Build(parent)
     end)
 
     object.panel = panel
-    object.history = history
+    object.head = head
     object.sources = sources
     object.buttons = buttons
     showEmpty()

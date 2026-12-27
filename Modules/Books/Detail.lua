@@ -199,6 +199,22 @@ local function originGroups(key, entry)
     return data, mapSpots
 end
 
+local function documentFacts(entry)
+    local facts = {
+        { L["Pages"], tostring(math.max(1, Books.PageCount(entry))) },
+        { L["Read"], ("%dx"):format(entry.reads or 0) },
+    }
+    if entry.partial then
+        facts[#facts + 1] = { L["Status"], L["Partially recorded"] }
+    end
+    local marks = BookMarks.Count(entry)
+    if marks > 0 then
+        facts[#facts + 1] = { L["Marked passages"], tostring(marks) }
+    end
+
+    return facts
+end
+
 local function historyFacts(entry)
     local facts = {}
     if entry.firstRead or entry.firstReadBy then
@@ -239,26 +255,12 @@ function BooksDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
-    local title = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    title:SetPoint("TOPLEFT", 16, -16)
-    title:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    title:SetJustifyH("LEFT")
-
-    local status = Theme.CreateMutedText(panel, "", "details")
-    status:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-    status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    status:SetJustifyH("LEFT")
-    status:SetJustifyV("TOP")
-    Theme.AddTitleBar(panel, status, 16)
-
-    local history = ns.Widgets.CreateFactList(panel, 100)
-    history.frame:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -8)
-    history.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Document"], L["History"] })
 
     local origin = ns.Widgets.CreateLinkList(panel, function()
         object:Refresh()
     end)
-    origin.scroll:SetPoint("TOPLEFT", history.frame, "BOTTOMLEFT", 0, -10)
+    origin.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
     origin.scroll:SetPoint("RIGHT", panel, "RIGHT", -8, 0)
     origin.scroll:SetHeight(1)
 
@@ -280,7 +282,7 @@ function BooksDetail.Build(parent)
     local pages = ns.Widgets.CreatePageView(panel)
     pages.frame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -16, 48)
 
-    -- The pages start below the map button, the origin list, or the history.
+    -- The pages start below the map button, the origin list, or the head.
     local function showOrigin(data, mapSpots)
         object.mapSpots = mapSpots
         origin:SetData(data)
@@ -292,11 +294,11 @@ function BooksDetail.Build(parent)
         pages.frame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -16, 48)
         if mapButton:IsShown() then
             pages.frame:SetPoint("TOP", mapButton, "BOTTOM", 0, -8)
-            pages.frame:SetPoint("LEFT", history.frame, "LEFT", 0, 0)
+            pages.frame:SetPoint("LEFT", head.frame, "LEFT", 0, 0)
         elseif #data > 0 then
             pages.frame:SetPoint("TOPLEFT", origin.scroll, "BOTTOMLEFT", 0, -10)
         else
-            pages.frame:SetPoint("TOPLEFT", history.frame, "BOTTOMLEFT", 0, -10)
+            pages.frame:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -16)
         end
     end
 
@@ -320,10 +322,7 @@ function BooksDetail.Build(parent)
         object.key = nil
         object.entry = nil
 
-        title:SetText(L["No selection"])
-        title:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-        status:SetText("")
-        history:SetFacts({})
+        head:Clear()
         showOrigin({})
         pages:SetPages({})
         pages.frame:Hide()
@@ -339,22 +338,7 @@ function BooksDetail.Build(parent)
             return
         end
 
-        title:SetText(Books.Title(entry))
-        title:SetTextColor(Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3])
-
-        local statusLines = {
-            (L["Pages: %d"]):format(math.max(1, Books.PageCount(entry))),
-            (L["Read %d times"]):format(entry.reads or 0),
-        }
-        if entry.partial then
-            statusLines[#statusLines + 1] = L["Partially recorded"]
-        end
-        local marks = BookMarks.Count(entry)
-        if marks > 0 then
-            statusLines[#statusLines + 1] = (L["Marked passages: %d"]):format(marks)
-        end
-        status:SetText(table.concat(statusLines, "   "))
-        history:SetFacts(historyFacts(entry))
+        head:SetRecord(Books.Title(entry), Theme.colors.accent, documentFacts(entry), historyFacts(entry))
 
         showOrigin(originGroups(object.key, entry))
 
@@ -453,7 +437,7 @@ function BooksDetail.Build(parent)
 
     object.panel = panel
     object.pages = pages
-    object.history = history
+    object.head = head
     object.origin = origin
     showEmpty()
 

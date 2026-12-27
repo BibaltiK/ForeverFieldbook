@@ -60,35 +60,23 @@ function ChronicleDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    name:SetJustifyH("LEFT")
-    Theme.AddTitleBar(panel, name, 16)
-
-    local facts = ns.Widgets.CreateFactList(panel, 180)
-    facts.frame:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -10)
-    facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Events"] })
 
     local events = ns.Widgets.CreateLinkList(panel)
-    events.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -10)
+    events.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -16)
     events.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 16)
 
     function object:SetDay(day)
         local changed = self.dayKey ~= (day and day.key)
         self.dayKey = day and day.key
         if not day then
-            name:SetText(L["No selection"])
-            name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-            facts:SetFacts({})
+            head:Clear()
             events:SetData({})
             events.scroll:Hide()
             return
         end
 
-        name:SetText(ns.Util.FormatDay(day.time))
-        name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
-        facts:SetFacts(countFacts(day))
+        head:SetRecord(ns.Util.FormatDay(day.time), Theme.colors.accent, countFacts(day))
 
         local rows = {}
         for index, event in ipairs(day.events) do
@@ -102,6 +90,7 @@ function ChronicleDetail.Build(parent)
     end
 
     object.panel = panel
+    object.head = head
     object.events = events
     object:SetDay(nil)
 

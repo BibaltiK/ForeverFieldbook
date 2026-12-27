@@ -26,8 +26,16 @@
   leave a gap between the cards.
 - Group headers, detail views, help, the text window and dialogs: a golden bar with a line
   heads them. The newest entries of the overview are tinted by their kind.
-- Tests cover the two columns of the overview, the cards of all lists and both windows, and the
-  reasons of an empty errands list; `DEBUG.md` describes the new behavior.
+- Detail views of all tabs: the head sorts its facts into groups with a golden heading, such as
+  **Creature**, **Yield** and **History** in the bestiary or **Item**, **Prices** and
+  **History** in the compendium. Values stand at the right edge and wrap when they are long, and
+  dates, zones and IDs belong to the groups instead of loose lines below. In a narrow window the
+  groups stand one below the other. Unknown levels say so instead of showing a question mark.
+- Detail views: a click on the **zone** opens the overview with everything recorded there;
+  with several zones a menu asks which one.
+- Tests cover the two columns of the overview, the groups of the detail heads, the cards of
+  all lists and both windows, and the reasons of an empty errands list; `DEBUG.md` describes
+  the new behavior.
 
 ## v1.60.1-0.8.4
 

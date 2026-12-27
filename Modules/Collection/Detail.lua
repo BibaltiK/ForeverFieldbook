@@ -20,6 +20,23 @@ local function kindLabel(kind)
     return L["Item"]
 end
 
+local function entryFacts(entry)
+    local facts = { { L["Kind"], kindLabel(entry.kind) } }
+    if entry.kind == "mount" or entry.kind == "pet" then
+        facts[2] = { L["Status"], entry.collected and L["Collected"] or L["Not collected"] }
+    else
+        facts[2] = { L["Status"], L["Tracked"] }
+        if entry.count and entry.count > 0 then
+            facts[3] = { L["In bags"], tostring(entry.count) }
+        end
+    end
+    if ns.db and ns.db.options.showIDs then
+        facts[#facts + 1] = { "ID", tostring(entry.id) }
+    end
+
+    return facts
+end
+
 function CollectionDetail.Build(parent)
     local object = {}
 
@@ -31,27 +48,12 @@ function CollectionDetail.Build(parent)
     icon:SetSize(64, 64)
     icon:SetPoint("TOPLEFT", 16, -16)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    Theme.AddTitleBar(panel, icon, 16)
 
     local iconButton = CreateFrame("Button", nil, panel)
     iconButton:SetPoint("TOPLEFT", icon)
     iconButton:SetSize(64, 64)
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, -4)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    name:SetJustifyH("LEFT")
-
-    local status = Theme.CreateMutedText(panel, "", "details")
-    status:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -6)
-    status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    status:SetJustifyH("LEFT")
-
-    local body = Theme.CreateText(panel, "GameFontHighlightSmall", "", "details")
-    body:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -18)
-    body:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    body:SetJustifyH("LEFT")
-    body:SetJustifyV("TOP")
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Item"] }, { artWidth = 64, artHeight = 64 })
 
     local untrack = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     untrack:SetSize(140, 22)
@@ -62,10 +64,7 @@ function CollectionDetail.Build(parent)
         icon:SetTexture(Constants.icons.item)
         icon:SetDesaturated(true)
         icon:SetAlpha(0.4)
-        name:SetText(L["No selection"])
-        name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-        status:SetText("")
-        body:SetText("")
+        head:Clear()
         untrack:Hide()
     end
 
@@ -81,32 +80,12 @@ function CollectionDetail.Build(parent)
         icon:SetTexture(entry.icon or Constants.icons.item)
 
         local displayName = entry.name or (L["Item #%d"]):format(entry.id)
-        name:SetText(displayName)
 
+        local color = Theme.colors.accent
         if entry.kind == "item" and entry.quality then
-            name:SetTextColor(Constants.QualityColor(entry.quality))
-        elseif entry.collected then
-            name:SetTextColor(Theme.colors.accent[1], Theme.colors.accent[2], Theme.colors.accent[3])
-        else
-            name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
+            color = { Constants.QualityColor(entry.quality) }
         end
-
-        local lines = { kindLabel(entry.kind) }
-        if entry.kind == "mount" or entry.kind == "pet" then
-            lines[#lines + 1] = entry.collected and L["Collected"] or L["Not collected"]
-        else
-            lines[#lines + 1] = L["Tracked"]
-            if entry.count and entry.count > 0 then
-                lines[#lines + 1] = (L["In bags: %d"]):format(entry.count)
-            end
-        end
-
-        if ns.db and ns.db.options.showIDs then
-            lines[#lines + 1] = "ID: " .. entry.id
-        end
-
-        status:SetText(lines[1])
-        body:SetText(table.concat(lines, "\n", 2))
+        head:SetRecord(displayName, color, entryFacts(entry))
         untrack:SetShown(entry.kind == "item" or entry.kind == "toy")
     end
 

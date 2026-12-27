@@ -75,15 +75,15 @@ local function sourceGroups(place, only)
 end
 
 local function placeFacts(place)
-    local facts = {}
-    local zone = ns.Compat.MapName(place.mapID)
-    if zone then
-        facts[1] = { L["Zone"], zone }
-    end
-
+    local facts = { ns.Widgets.ZoneFact({ place.mapID }) }
     facts[#facts + 1] = { L["Gathered"], tostring(place.gathers) }
-    facts[#facts + 1] = { L["First gathered"], ns.Widgets.RecordText(place.firstSeen, place.firstSeenBy) }
-    facts[#facts + 1] = { L["Last gathered"], ns.Widgets.RecordText(place.lastSeen, place.lastSeenBy) }
+
+    return facts
+end
+
+-- The player's skill in each profession that gathers here.
+local function skillFacts(place)
+    local facts = {}
     for _, kind in ipairs(Gathering.kinds) do
         if Gathering.Count(place, kind.id) > 0 then
             facts[#facts + 1] = { L[kind.label], ns.Widgets.SkillText(kind.profession) }
@@ -93,6 +93,13 @@ local function placeFacts(place)
     return facts
 end
 
+local function historyFacts(place)
+    return {
+        { L["First gathered"], ns.Widgets.RecordText(place.firstSeen, place.firstSeenBy) },
+        { L["Last gathered"], ns.Widgets.RecordText(place.lastSeen, place.lastSeenBy) },
+    }
+end
+
 function GatheringDetail.Build(parent)
     local object = {}
 
@@ -100,20 +107,12 @@ function GatheringDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    name:SetJustifyH("LEFT")
-    Theme.AddTitleBar(panel, name, 16)
-
-    local facts = ns.Widgets.CreateFactList(panel, 140)
-    facts.frame:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -10)
-    facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Place"], L["Skill"], L["History"] })
 
     local links = ns.Widgets.CreateLinkList(panel, function()
         object:SetPlace(object.placeKey, object.sourceKey)
     end)
-    links.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -10)
+    links.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
     links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "gathering")
@@ -126,9 +125,7 @@ function GatheringDetail.Build(parent)
         self.sourceKey = place and sourceKey and place.sources[sourceKey] and sourceKey or nil
         sourceKey = self.sourceKey
         if not place then
-            name:SetText(L["No selection"])
-            name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-            facts:SetFacts({})
+            head:Clear()
             links:SetData({})
             links.scroll:Hide()
             buttons:SetRecord(nil)
@@ -136,9 +133,7 @@ function GatheringDetail.Build(parent)
         end
 
         local title = Gathering.Title(place)
-        name:SetText(title)
-        name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
-        facts:SetFacts(placeFacts(place))
+        head:SetRecord(title, Theme.colors.accent, placeFacts(place), skillFacts(place), historyFacts(place))
 
         local spots = {}
         for sourceID, source in pairs(place.sources) do
@@ -162,7 +157,7 @@ function GatheringDetail.Build(parent)
     end
 
     object.panel = panel
-    object.facts = facts
+    object.head = head
     object.links = links
     object.buttons = buttons
     object:SetPlace(nil)

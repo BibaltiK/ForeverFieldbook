@@ -925,6 +925,24 @@ Ungefährer Ort bei trade, duel, emote, buff.
   (`Constants.kindColors[moduleID or kind]`), Orte in der Farbe der Dienste, sonst Rahmenfarbe.
   Zeilenhöhe 32 px, in den Tab-Listen 44 px, Gruppenköpfe 26 px (goldene Leiste mit
   Linie). Gewählte Karte: goldener Rand. Porträts sind rund, andere Icons eckig.
+- Kopf aller Detailansichten (`Widgets.CreateDetailHead`): Name golden (Gegenstände in der Farbe
+  der Qualität, Spieler in der Klassenfarbe) und bis zu drei Gruppen; leere Gruppen fehlen.
+  Gruppe 1 und 2 nebeneinander, solange jede Spalte mindestens 170 px (+14 je Punkt größerer
+  Schrift) hat, Gruppe 3 darunter; sonst alle untereinander. Lange Werte brechen um, der Kopf
+  wächst mit. IDs nur bei `showIDs`.
+  - Zone (`Widgets.ZoneFact`: Bestiarium, Angeln, Sammeln, Quests, Überlieferung) ist golden und
+    klickbar: öffnet die Übersicht mit diesem Ort im Ortsmenü (`Book:Select("dashboard", name)`,
+    `Reveal`), bei mehreren Zonen erst ein Menü. Ohne Aufzeichnungen dort zeigt die Übersicht den
+    aktuellen Ort. „Zurück“ führt zum Eintrag zurück.
+  - Bestiarium: Kreatur (Kills nur bei Mobs, Sichtungen nach `Bestiary.ShowsSightings`), Ertrag
+    („Zusammen“ nur mit Geld und Beute), Verlauf (Daten, Zonen).
+  - Kompendium: Gegenstand („Quelle: Unbekannt“ ohne Sammelquelle und ohne Liste mit
+    Herkunft), Preise (billigster Händler; Auktionshaus nur bei `showAuctionPrices`), Verlauf.
+  - Quests: Quest, Verlauf. Instanzen: Instanz, Besuche, Verlauf (mit Sperren).
+  - Angeln und Sammeln: Ort, Fertigkeit, Verlauf. Begegnungen: Spieler, Begegnungen, Verlauf.
+  - Rezepte: Rezept. Herstellung: Rezept, Fertigkeit, Verlauf. Sammlung: Gegenstand.
+  - Bücher: Schriftstück, Verlauf. Überlieferung: Handlungsstrang bzw. Begriff, Verlauf (nur
+    Stränge). Chronik: Ereignisse.
 - Kopf von Detailansichten, Zielen, Hilfe, Textfenster und Dialogen: goldene Leiste mit Linie
   (`Theme.AddTitleBar`). Berufeleiste: Karten mit 24 px. „Zuletzt erfasst“ ist nach Art getönt.
   Die Optionsseiten im Einstellungsfenster des Spiels haben keine Karten.

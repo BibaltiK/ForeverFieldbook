@@ -57,15 +57,27 @@ local function playerFacts(entry)
     add(L["Race"], entry.race)
     add(L["Level"], entry.level and tostring(entry.level))
     add(L["Guild"], entry.guild)
-    add(L["First encounter"], ns.Util.FormatRecentTime(entry.firstSeen))
-    add(L["Last encounter"], ("%s (%s)"):format(ns.Util.FormatRecentTime(entry.lastSeen), Encounters.LastKind(entry)))
+
+    return facts
+end
+
+local function countFacts(entry)
+    local facts = {}
     for _, kind in ipairs(Encounters.kinds) do
         if Encounters.Count(entry, kind.id) > 0 then
-            add(L[kind.label], countText(entry, kind.id))
+            facts[#facts + 1] = { L[kind.label], countText(entry, kind.id) }
         end
     end
 
     return facts
+end
+
+local function historyFacts(entry)
+    local last = ("%s (%s)"):format(ns.Util.FormatRecentTime(entry.lastSeen), Encounters.LastKind(entry))
+    return {
+        { L["First encounter"], ns.Util.FormatRecentTime(entry.firstSeen) },
+        { L["Last encounter"], last },
+    }
 end
 
 function EncountersDetail.Build(parent)
@@ -75,20 +87,12 @@ function EncountersDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    name:SetJustifyH("LEFT")
-    Theme.AddTitleBar(panel, name, 16)
-
-    local facts = ns.Widgets.CreateFactList(panel, 140)
-    facts.frame:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -10)
-    facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Player"], L["Encounters"], L["History"] })
 
     local links = ns.Widgets.CreateLinkList(panel, function()
         object:SetPlayer(object.guid)
     end)
-    links.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -28)
+    links.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
     links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
 
     local forget = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -113,9 +117,7 @@ function EncountersDetail.Build(parent)
         self.guid = entry and guid or nil
         forget:SetShown(entry ~= nil)
         if not entry then
-            name:SetText(L["No selection"])
-            name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-            facts:SetFacts({})
+            head:Clear()
             links:SetData({})
             links.scroll:Hide()
             buttons:SetRecord(nil)
@@ -123,9 +125,7 @@ function EncountersDetail.Build(parent)
         end
 
         local color = Encounters.ClassColor(entry) or Theme.colors.text
-        name:SetText(entry.name)
-        name:SetTextColor(color[1], color[2], color[3])
-        facts:SetFacts(playerFacts(entry))
+        head:SetRecord(entry.name, color, playerFacts(entry), countFacts(entry), historyFacts(entry))
 
         local spots = {}
         Locations.Append(spots, entry, entry.name, "encounter")
@@ -147,7 +147,7 @@ function EncountersDetail.Build(parent)
     end
 
     object.panel = panel
-    object.facts = facts
+    object.head = head
     object.links = links
     object.buttons = buttons
     object.forget = forget

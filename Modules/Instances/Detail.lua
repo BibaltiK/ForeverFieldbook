@@ -42,21 +42,33 @@ local function instanceFacts(record, instanceID)
     if instanceID == Instances.CurrentID() then
         facts[#facts + 1] = { L["Status"], L["You are here"] }
     end
-    facts[#facts + 1] = { L["Visits"], tostring(record.visits) }
-    facts[#facts + 1] = { L["First visit"], ns.Widgets.RecordText(record.firstSeen, record.firstSeenBy) }
-    facts[#facts + 1] = { L["Last visit"], ns.Widgets.RecordText(record.lastSeen, record.lastSeenBy) }
-    if record.time > 0 then
-        facts[#facts + 1] = { L["Time inside"], Util.FormatDuration(record.time) }
-    end
     if record.levelMin then
         local range = record.levelMin == record.levelMax and tostring(record.levelMin)
             or ("%d-%d"):format(record.levelMin, record.levelMax)
         facts[#facts + 1] = { L["Your level"], range }
     end
+
+    return facts
+end
+
+local function visitFacts(record)
+    local facts = { { L["Visits"], tostring(record.visits) } }
+    if record.time > 0 then
+        facts[#facts + 1] = { L["Time inside"], Util.FormatDuration(record.time) }
+    end
     facts[#facts + 1] = { L["Deaths"], tostring(record.deaths) }
     if record.money > 0 then
         facts[#facts + 1] = { L["Looted money"], money(record.money) }
     end
+
+    return facts
+end
+
+local function historyFacts(record, instanceID)
+    local facts = {
+        { L["First visit"], ns.Widgets.RecordText(record.firstSeen, record.firstSeenBy) },
+        { L["Last visit"], ns.Widgets.RecordText(record.lastSeen, record.lastSeenBy) },
+    }
     for _, lock in ipairs(Instances.Locks(instanceID)) do
         facts[#facts + 1] = { L["Lock"], lockText(lock) }
     end
@@ -291,20 +303,12 @@ function InstancesDetail.Build(parent)
     panel:SetPoint("TOPLEFT")
     panel:SetPoint("BOTTOMRIGHT")
 
-    local name = Theme.CreateText(panel, "GameFontNormalLarge", "", "details")
-    name:SetPoint("TOPLEFT", 16, -16)
-    name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-    name:SetJustifyH("LEFT")
-    Theme.AddTitleBar(panel, name, 16)
-
-    local facts = ns.Widgets.CreateFactList(panel, 140)
-    facts.frame:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -10)
-    facts.frame:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+    local head = ns.Widgets.CreateDetailHead(panel, { L["Instance"], L["Visits"], L["History"] })
 
     local links = ns.Widgets.CreateLinkList(panel, function()
         object:SetInstance(object.instanceID)
     end)
-    links.scroll:SetPoint("TOPLEFT", facts.frame, "BOTTOMLEFT", 0, -10)
+    links.scroll:SetPoint("TOPLEFT", head.frame, "BOTTOMLEFT", 0, -ns.Widgets.HEAD_LIST_SPACE)
     links.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 46)
 
     local buttons = ns.Widgets.CreateRecordButtons(panel, "instances")
@@ -317,9 +321,7 @@ function InstancesDetail.Build(parent)
         local changed = self.instanceID ~= instanceID
         self.instanceID = record and instanceID or nil
         if not record then
-            name:SetText(L["No selection"])
-            name:SetTextColor(Theme.colors.muted[1], Theme.colors.muted[2], Theme.colors.muted[3])
-            facts:SetFacts({})
+            head:Clear()
             links:SetData({})
             links.scroll:Hide()
             buttons:SetRecord(nil)
@@ -328,9 +330,13 @@ function InstancesDetail.Build(parent)
         end
 
         local title = Instances.Title(record, instanceID)
-        name:SetText(title)
-        name:SetTextColor(Theme.colors.text[1], Theme.colors.text[2], Theme.colors.text[3])
-        facts:SetFacts(instanceFacts(record, instanceID))
+        head:SetRecord(
+            title,
+            Theme.colors.accent,
+            instanceFacts(record, instanceID),
+            visitFacts(record),
+            historyFacts(record, instanceID)
+        )
 
         local spots = {}
         Locations.Append(spots, record, title, "instance")
@@ -357,7 +363,7 @@ function InstancesDetail.Build(parent)
     end
 
     object.panel = panel
-    object.facts = facts
+    object.head = head
     object.links = links
     object.buttons = buttons
     object.speak = speak
