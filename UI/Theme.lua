@@ -57,6 +57,23 @@ local function addLight(panel)
     end
 end
 
+-- A golden bar with a line below it behind the head of a panel. It reaches down
+-- to `last`, the lowest part of the head, which starts `left` pixels from the
+-- edge of the panel.
+function Theme.AddTitleBar(panel, last, left)
+    local border = Theme.colors.border
+    local bar = panel:CreateTexture(nil, "BACKGROUND", nil, 2)
+    bar:SetPoint("TOPRIGHT", -1, -1)
+    bar:SetPoint("BOTTOMLEFT", last, "BOTTOMLEFT", 1 - left, -6)
+    Theme.FadeRight(bar, Theme.colors.accent, 0.12)
+
+    local line = panel:CreateTexture(nil, "BORDER")
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT")
+    line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
+    line:SetColorTexture(border[1], border[2], border[3], 0.5)
+end
+
 -- Fits the light to a panel whose background is see-through or has no border.
 function Theme.SetPanelLight(panel, opacity, bordered)
     panel.sheen:SetAlpha(opacity)

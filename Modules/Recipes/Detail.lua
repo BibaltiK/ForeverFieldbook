@@ -107,6 +107,7 @@ function RecipesDetail.Build(parent)
     status:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -6)
     status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     status:SetJustifyH("LEFT")
+    Theme.AddTitleBar(panel, status, 16)
 
     local body = Theme.CreateText(panel, "GameFontHighlightSmall", "", "details")
     body:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)

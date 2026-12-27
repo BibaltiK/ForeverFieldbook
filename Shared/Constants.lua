@@ -90,9 +90,28 @@ Constants.pins = {
     instance = { color = { 0.85, 0.35, 0.95 }, icon = Constants.icons.instance },
 }
 
+-- Tint of the cards that stand for a record, by the tab that lists it.
+Constants.kindColors = {
+    bestiary = Constants.pins.creature.color,
+    compendium = Constants.pins.item.color,
+    quests = Constants.pins.quest.color,
+    encounters = Constants.pins.encounter.color,
+    instances = Constants.pins.instance.color,
+    fishing = Constants.pins.fishing.color,
+    gathering = Constants.pins.herbalism.color,
+    notes = Constants.pins.note.color,
+    recipes = { 1.0, 0.55, 0.15 },
+    crafting = { 0.85, 0.66, 0.25 },
+    books = { 0.25, 0.6, 1.0 },
+    lore = { 0.5, 0.55, 0.95 },
+    collection = { 0.75, 0.5, 0.85 },
+    chronicle = { 0.85, 0.66, 0.25 },
+}
+
+-- Rows are cards; two pixels of their height are the gap to the next one.
 Constants.layout = {
-    rowHeight = 30,
+    rowHeight = 32,
     -- Two lines of text next to a large icon.
-    browserRowHeight = 40,
+    browserRowHeight = 44,
     listWidth = 380,
 }

@@ -249,6 +249,7 @@ function BooksDetail.Build(parent)
     status:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     status:SetJustifyH("LEFT")
     status:SetJustifyV("TOP")
+    Theme.AddTitleBar(panel, status, 16)
 
     local history = ns.Widgets.CreateFactList(panel, 100)
     history.frame:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -8)

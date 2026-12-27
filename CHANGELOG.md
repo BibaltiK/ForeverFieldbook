@@ -20,8 +20,14 @@
 - Errands window: an empty list no longer always blames the filter. It tells whether the filter,
   quests without crafting or quests not tracked in the quest log are the reason, and has a
   button to show the errands where that helps.
-- Tests cover the two columns of the overview, the cards of both windows and the reasons of an
-  empty errands list; `DEBUG.md` describes the new behavior.
+- All lists, linked records, search, goals, notes and the profession bar: every row is a
+  **card**, tinted by quality, class or rarity, or else in the color of its tab. The selected
+  card has a golden border, creature portraits are round, and rows are slightly higher to
+  leave a gap between the cards.
+- Group headers, detail views, help, the text window and dialogs: a golden bar with a line
+  heads them. The newest entries of the overview are tinted by their kind.
+- Tests cover the two columns of the overview, the cards of all lists and both windows, and the
+  reasons of an empty errands list; `DEBUG.md` describes the new behavior.
 
 ## v1.60.1-0.8.4
 

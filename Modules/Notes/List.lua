@@ -117,6 +117,7 @@ function NotesList.Build(parent, onSelect, onCreate)
 
     local scroll = ns.Widgets.CreateScrollList(panel, {
         rowHeight = Constants.layout.browserRowHeight,
+        kind = "notes",
         selectable = true,
         onSelect = function(entry)
             if entry.header then

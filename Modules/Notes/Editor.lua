@@ -120,6 +120,7 @@ function NotesEditor.Build(parent)
 
     -- The record the note belongs to; a click opens it.
     local link = ns.Widgets.CreateListRow(panel, LINK_HEIGHT)
+    link.cards = true
     link:SetPoint("TOPLEFT", tags, "BOTTOMLEFT", -4, -8)
     link:SetPoint("TOPRIGHT", tags, "BOTTOMRIGHT", -94, -8)
     link:SetScript("OnClick", function(self)
@@ -137,6 +138,7 @@ function NotesEditor.Build(parent)
 
     -- The place of the note: a click shows it on the map, a right-click sets a waypoint.
     local place = ns.Widgets.CreateListRow(panel, LINK_HEIGHT)
+    place.cards = true
     place:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     place:SetScript("OnClick", function(self, button)
         local spot = self.entry and self.entry.spot

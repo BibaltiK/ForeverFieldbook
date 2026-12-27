@@ -3504,6 +3504,48 @@ helpers.test("Lists place lower headers and higher rows without gaps", function(
     host:Hide()
 end)
 
+helpers.test("List rows are cards tinted by color, kind or tab", function()
+    local host = CreateFrame("Frame", nil, frame)
+    local list = ns.Widgets.CreateScrollList(host, { rowHeight = 40, selectable = true, kind = "bestiary" })
+    local blue, red = { 0, 0, 1 }, { 1, 0, 0 }
+    list:SetData({
+        { key = "header", header = true, text = "Group" },
+        { key = "tab", text = "Creature", icon = 1, portrait = 1 },
+        { key = "module", text = "Quest", moduleID = "quests" },
+        { key = "quality", text = "Item", color = blue },
+        { key = "explicit", text = "Card", color = blue, card = red, share = 0.5 },
+    })
+    local kinds = ns.Constants.kindColors
+    local expected = { false, kinds.bestiary, kinds.quests, blue, red }
+    for index, color in ipairs(expected) do
+        local slot = list.slots[index]
+        if color then
+            helpers.assertTrue(slot.card.fill:IsShown() and not slot.divider:IsShown(), "card " .. index)
+            helpers.assertEqual(slot.card.red, color[1], "red " .. index)
+            helpers.assertEqual(slot.card.blue, color[3], "blue " .. index)
+        else
+            helpers.assertFalse(slot.card, "a header is no card")
+        end
+        helpers.assertEqual(slot.headerLine:IsShown(), not color, "header line " .. index)
+    end
+    helpers.assertTrue(list.slots[5].card.share:IsShown(), "share")
+    local portrait = list.slots[2]
+    helpers.assertTrue(portrait.round and rawget(portrait.icon, "mask") ~= nil, "round portrait")
+
+    list:SetData({
+        { key = "header", header = true, text = "Group" },
+        { key = "header2", header = true, text = "Next" },
+    })
+    helpers.assertFalse(portrait.card.fill:IsShown(), "a row reused as header loses its card")
+    list:SetData({ { key = "header", header = true, text = "Group" }, { key = "item", text = "Item", icon = 1 } })
+    helpers.assertTrue(portrait.card.fill:IsShown(), "and gets it back")
+    helpers.assertEqual(rawget(portrait.icon, "mask"), nil, "other icons are square")
+
+    helpers.assertEqual(ns.Widgets.CardColor({ dimmed = true, color = blue }), ns.UI.Theme.colors.dimmed, "dimmed")
+    helpers.assertEqual(ns.Widgets.CardColor({ unknown = true, color = blue }), ns.UI.Theme.colors.border, "unknown")
+    host:Hide()
+end)
+
 helpers.test("Tabs are grouped, fit the smallest window and count new entries", function()
     local tabs = mock.Find(frame, function(widget)
         return rawget(widget, "totalHeight") ~= nil

@@ -79,6 +79,7 @@ function EncountersDetail.Build(parent)
     name:SetPoint("TOPLEFT", 16, -16)
     name:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     name:SetJustifyH("LEFT")
+    Theme.AddTitleBar(panel, name, 16)
 
     local facts = ns.Widgets.CreateFactList(panel, 140)
     facts.frame:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -10)

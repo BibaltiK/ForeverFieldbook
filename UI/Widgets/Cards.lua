@@ -32,8 +32,8 @@ local BAR_ROOM, SHADE_MARGIN = 21, 7
 Widgets.CARD_HEIGHT = CARD_HEIGHT
 
 -- A framed box with the icon, name and description of one entry. It takes the
--- entries of list rows; `edgeColor` marks the kind of the entry at the left
--- edge. A click opens the entry in its tab.
+-- entries of list rows; `edgeColor` or the color of its kind tints the box and
+-- marks its left edge. A click opens the entry in its tab.
 function Widgets.CreateCard(parent)
     local card = Theme.CreatePanel(parent)
     card:SetHeight(CARD_HEIGHT)
@@ -52,12 +52,16 @@ function Widgets.CreateCard(parent)
     edge:SetWidth(3)
     edge:SetPoint("TOPLEFT", 1, -1)
     edge:SetPoint("BOTTOMLEFT", 1, 1)
+    local tint = card:CreateTexture(nil, "BACKGROUND", nil, 2)
+    tint:SetPoint("TOPLEFT", 1, -1)
+    tint:SetPoint("BOTTOMLEFT", 1, 1)
 
     local shown
     local compact = false
     function card:SetEntry(entry)
         shown = entry
-        local color = entry.edgeColor or Theme.colors.border
+        local color = entry.edgeColor or Widgets.CardColor(entry)
+        Theme.FadeRight(tint, color, TINT_ALPHA)
         edge:SetColorTexture(color[1], color[2], color[3], 0.9)
         row:SetEntry(entry)
     end
@@ -65,6 +69,7 @@ function Widgets.CreateCard(parent)
     -- Keeps the name readable on a narrow card.
     function card:FitWidth(width)
         self:SetWidth(width)
+        tint:SetWidth(width * TINT_SHARE)
         local narrow = width < COMPACT_WIDTH
         if narrow == compact then
             return

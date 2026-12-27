@@ -76,6 +76,7 @@ function GoalsPage.Build(parent)
     hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
     hint:SetPoint("RIGHT", panel, "RIGHT", -60, 0)
     hint:SetJustifyH("LEFT")
+    Theme.AddTitleBar(panel, hint, 14)
 
     local results = ns.Widgets.CreateLinkList(panel, function()
         object:Refresh()

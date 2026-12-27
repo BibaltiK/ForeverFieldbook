@@ -236,6 +236,7 @@ function BestiaryDetail.Build(parent)
     model:SetCamDistanceScale(1.7)
     model:SetPortraitZoom(1)
     model:Hide()
+    Theme.AddTitleBar(panel, model, 16)
 
     -- The name, status and facts beside the model must end above its lower edge.
     local function resizeModel()

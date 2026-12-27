@@ -103,6 +103,7 @@ local function buildImportDialog()
         check.set = set
         frame.sets[index] = check
     end
+    Theme.AddTitleBar(frame, frame.source, 16)
 
     local function chooseMode(mode)
         frame.mode = mode

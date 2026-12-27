@@ -199,6 +199,7 @@ function QuestsDetail.Build(parent)
     name:SetPoint("TOPLEFT", 16, -16)
     name:SetPoint("RIGHT", errandButton, "LEFT", -8, 0)
     name:SetJustifyH("LEFT")
+    Theme.AddTitleBar(panel, name, 16)
 
     local facts = ns.Widgets.CreateFactList(panel, 100)
     facts.frame:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -10)

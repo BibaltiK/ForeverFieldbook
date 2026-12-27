@@ -233,8 +233,8 @@ local tileDefinitions = {
     { moduleID = "bestiary", label = "Creatures", color = Constants.pins.creature.color },
     { moduleID = "compendium", label = "Items", color = Constants.pins.item.color },
     { moduleID = "quests", label = "Quests", color = Constants.pins.quest.color },
-    { moduleID = "recipes", label = "Recipes", color = { 1.0, 0.55, 0.15 } },
-    { moduleID = "books", label = "Documents", color = { 0.25, 0.6, 1.0 } },
+    { moduleID = "recipes", label = "Recipes", color = Constants.kindColors.recipes },
+    { moduleID = "books", label = "Documents", color = Constants.kindColors.books },
     { moduleID = "goals", label = "Goals", color = Theme.colors.border, goals = true },
 }
 

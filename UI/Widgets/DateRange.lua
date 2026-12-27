@@ -39,6 +39,7 @@ local function build()
     local fromTitle, from = createField(frame, L["From"], heading)
     local toTitle, to = createField(frame, L["To"], fromTitle)
     toTitle:SetPoint("TOPLEFT", fromTitle, "BOTTOMLEFT", 0, -18)
+    Theme.AddTitleBar(frame, heading, 16)
 
     local hint = Theme.CreateMutedText(frame, "")
     hint:SetPoint("TOPLEFT", toTitle, "BOTTOMLEFT", 0, -16)

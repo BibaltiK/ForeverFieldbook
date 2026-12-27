@@ -10,7 +10,8 @@ local Theme = ns.UI.Theme
 local ProfessionBar = {}
 ns.Modules.CraftingProfessionBar = ProfessionBar
 
-local LINE_HEIGHT = 22
+-- Lines are cards; two pixels of their height are the gap to the next one.
+local LINE_HEIGHT = 24
 local ICON_SIZE = 16
 local SKILL_BAR_WIDTH = 70
 local SKILL_BAR_HEIGHT = 6
@@ -40,6 +41,7 @@ local function createLine(bar, onClick)
     local accent = Theme.colors.accent
     local line = CreateFrame("Button", nil, bar)
     line:SetHeight(LINE_HEIGHT)
+    line.card = false
 
     line.selected = line:CreateTexture(nil, "BACKGROUND")
     line.selected:SetAllPoints()
@@ -95,6 +97,7 @@ local function showProfession(line, profession, selected)
     line.fill:SetWidth(math.max(1, share * SKILL_BAR_WIDTH))
     line.selected:SetShown(selected)
     line:Show()
+    ns.Widgets.DrawCard(line, ns.Constants.kindColors.crafting, 0, 0)
 end
 
 -- `onClick(name)` receives the name of a clicked profession. The caller anchors

@@ -5,6 +5,7 @@ local Theme = ns.UI.Theme
 local Portraits = ns.UI.Portraits
 local MapCrops = ns.UI.MapCrops
 local Services = ns.Services
+local Constants = ns.Constants
 
 local HEADER_HEIGHT = 26
 local BAR_WIDTH, BAR_HEIGHT = 80, 6
@@ -27,6 +28,7 @@ local LINE_OFFSET = 8
 local ASIDE_SHARE = 0.4
 -- Share of a card that its color tints, and the corners its edges run between.
 local CARD_TINT_SHARE = 0.55
+local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local CARD_EDGES = {
     { "TOPLEFT", "TOPRIGHT" },
     { "BOTTOMLEFT", "BOTTOMRIGHT" },
@@ -38,7 +40,7 @@ local function setTextColor(label, color)
     label:SetTextColor(color[1], color[2], color[3])
 end
 
--- Group headers use the art of the category headers in the professions window.
+-- Group headers are a golden bar with a line below it, and a plus or a minus.
 local function setHeader(row, entry)
     local indent = entry.indent or 0
     row.headerBar:SetPoint("TOPLEFT", indent, -1)
@@ -105,6 +107,35 @@ local function iconSizeOf(row, entry)
     return entry.iconSize or row.iconSize
 end
 
+-- Portraits are round like on the overview, all other icons square.
+local function setRound(row, round)
+    if row.round == round then
+        return
+    end
+
+    row.round = round
+    if not row.iconMasks then
+        row.iconMasks = {}
+        for index, texture in ipairs({ row.iconBorder, row.iconBack, row.icon }) do
+            local mask = row:CreateMaskTexture()
+            mask:SetAllPoints(texture)
+            mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            row.iconMasks[index] = { texture = texture, mask = mask }
+        end
+    end
+    for _, part in ipairs(row.iconMasks) do
+        if round then
+            part.texture:AddMaskTexture(part.mask)
+        else
+            part.texture:RemoveMaskTexture(part.mask)
+        end
+    end
+    -- A round border needs two pixels to show as a ring.
+    local edge = round and 2 or 1
+    row.iconBack:SetPoint("TOPLEFT", row.iconBorder, "TOPLEFT", edge, -edge)
+    row.iconBack:SetPoint("BOTTOMRIGHT", row.iconBorder, "BOTTOMRIGHT", -edge, edge)
+end
+
 local function setIcon(row, entry)
     local shown = entry.icon ~= nil or entry.iconAtlas ~= nil
     row.hasPortrait = entry.portrait ~= nil
@@ -121,13 +152,17 @@ local function setIcon(row, entry)
     local frameSize = iconSizeOf(row, entry)
     local size = frameSize - 2 * (entry.iconInset or 0)
     row.icon:SetSize(size, size)
-    row.iconBorder:SetSize(frameSize + 2, frameSize + 2)
-    row.iconBorder:SetPoint("LEFT", 4 + (entry.indent or 0) + foldWidth(entry), 0)
+    setRound(row, row.hasPortrait)
+    local edge = row.round and 2 or 1
+    row.iconBorder:SetSize(frameSize + 2 * edge, frameSize + 2 * edge)
+    row.iconBorder:SetPoint("LEFT", 5 - edge + (entry.indent or 0) + foldWidth(entry), 0)
 
     -- A plain icon stands alone, without the border and the dark square.
     local plain = entry.iconPlain == true
     row.iconBack:SetShown(not plain)
-    local border = not (entry.unknown or entry.dimmed) and (entry.borderColor or entry.color) or Theme.colors.border
+    local border = not (entry.unknown or entry.dimmed)
+            and (entry.borderColor or entry.color or row.round and Widgets.CardColor(entry, row.kind))
+        or Theme.colors.border
     row.iconBorder:SetColorTexture(border[1], border[2], border[3], plain and 0 or 1)
 end
 
@@ -173,7 +208,7 @@ end
 -- The parts of a card are only made for rows that show one.
 local function createCard(row)
     local border = Theme.colors.border
-    local card = { edges = {} }
+    local card = { edges = {}, red = false, green = false, blue = false }
 
     card.fill = row:CreateTexture(nil, "BACKGROUND", nil, -3)
     card.fill:SetPoint("BOTTOMRIGHT", 0, 1)
@@ -201,8 +236,27 @@ local function createCard(row)
     return card
 end
 
-local function setCard(row, entry)
-    local color = entry.card
+-- The tint of a card: its own color, else that of its rarity, quality or class,
+-- else that of the tab `kind` or of the one the entry opens.
+function Widgets.CardColor(entry, kind)
+    if entry.dimmed then
+        return Theme.colors.dimmed
+    elseif entry.card then
+        return entry.card
+    elseif entry.unknown then
+        return Theme.colors.border
+    end
+
+    return entry.borderColor
+        or entry.color
+        or Constants.kindColors[entry.moduleID or kind]
+        or entry.spot and Constants.pins.service.color
+        or Theme.colors.border
+end
+
+-- Draws `row` as a card tinted in `color`, or without a card for nil. `share`
+-- from 0 to 1 is the length of a bar at its lower edge.
+function Widgets.DrawCard(row, color, share, indent)
     if not color and not row.card then
         return
     end
@@ -215,20 +269,23 @@ local function setCard(row, entry)
     for _, edge in ipairs(card.edges) do
         edge:SetShown(shown)
     end
-    local share = shown and entry.share and ns.Util.Clamp(entry.share, 0, 1) or 0
+    share = shown and share and ns.Util.Clamp(share, 0, 1) or 0
     card.share:SetShown(share > 0)
     if not shown then
         return
     end
 
-    row.divider:Hide()
-    local indent = entry.indent or 0
     local width = math.max(1, row:GetWidth() - indent)
     card.fill:SetPoint("TOPLEFT", indent, -1)
     card.tint:SetWidth(width * CARD_TINT_SHARE)
-    Theme.FadeRight(card.tint, color, 0.28)
     card.share:SetWidth(math.max(1, share * (width - 2)))
-    card.share:SetColorTexture(color[1], color[2], color[3], 0.85)
+    -- Rows are drawn again while a list scrolls, mostly in the same color.
+    local red, green, blue = color[1], color[2], color[3]
+    if card.red ~= red or card.green ~= green or card.blue ~= blue then
+        card.red, card.green, card.blue = red, green, blue
+        Theme.FadeRight(card.tint, color, 0.28)
+        card.share:SetColorTexture(red, green, blue, 0.85)
+    end
 end
 
 local function setEntry(row, entry)
@@ -236,10 +293,12 @@ local function setEntry(row, entry)
     row.entry = entry
     row.highlight:SetShown(header or row.selectable or entry.target ~= nil or entry.spot ~= nil or entry.onClick ~= nil)
     row.headerBar:SetShown(header)
+    row.headerLine:SetShown(header)
     row.headerIcon:SetShown(header)
-    row.divider:SetShown(not header)
     row.band:SetShown(entry.band == true)
-    setCard(row, entry)
+    local card = not header and (row.cards and Widgets.CardColor(entry, row.kind) or entry.card) or nil
+    row.divider:SetShown(not header and not card)
+    Widgets.DrawCard(row, card, entry.share, entry.indent or 0)
 
     local dimmed = entry.dimmed == true
     row.dimmedTexture:SetShown(dimmed)
@@ -371,7 +430,8 @@ end
 -- text, subtitle (second line), aside (a note on the line of the text, right
 -- before the value), value and valueColor (right side), color, icon or
 -- iconAtlas, iconSize (instead of the list's), iconPlain (without border),
--- band (a background band), card (a color: the row is a card tinted in it) with
+-- band (a background band), card (a color: the row is a card tinted in it, see
+-- Widgets.CardColor for rows without one) with
 -- share (from 0 to 1, a bar at the lower edge of the card),
 -- portrait (creature id, shown instead of the icon), mapSpot (a place whose piece of the map is shown instead of the icon),
 -- iconInset, borderColor, unknown (greyed out; a colour of its own keeps the
@@ -397,6 +457,12 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     row.selectable = false
     row.hasPortrait = false
     row.card = false
+    -- Whether rows without a color of their own are cards too, and the tab
+    -- whose tint they take.
+    row.cards = false
+    row.kind = false
+    row.round = false
+    row.iconMasks = false
     -- Key and position of the entry a list drew on the row, false before.
     row.shownKey = false
     row.y = false
@@ -445,8 +511,14 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
 
     row.headerBar = row:CreateTexture(nil, "BACKGROUND")
     row.headerBar:SetPoint("BOTTOMRIGHT", 0, 1)
-    row.headerBar:SetAtlas("common-button-list-collapseExpand")
+    Theme.FadeRight(row.headerBar, accent, 0.16)
     row.headerBar:Hide()
+    row.headerLine = row:CreateTexture(nil, "BORDER")
+    row.headerLine:SetHeight(1)
+    row.headerLine:SetPoint("BOTTOMLEFT", row.headerBar, "BOTTOMLEFT")
+    row.headerLine:SetPoint("BOTTOMRIGHT", row.headerBar, "BOTTOMRIGHT")
+    row.headerLine:SetColorTexture(border[1], border[2], border[3], 0.7)
+    row.headerLine:Hide()
 
     row.headerIcon = row:CreateTexture(nil, "ARTWORK")
     row.headerIcon:SetPoint("CENTER", row, "RIGHT", -16, 0)
@@ -507,6 +579,12 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     function row:SetSelected(selected)
         self.selectedTexture:SetShown(selected)
         self.selectedEdge:SetShown(selected)
+        if self.card then
+            local color = selected and accent or border
+            for _, edge in ipairs(self.card.edges) do
+                edge:SetColorTexture(color[1], color[2], color[3], selected and 0.9 or 0.7)
+            end
+        end
     end
 
     row:SetScript("OnEnter", Widgets.ShowEntryTooltip)
@@ -522,6 +600,7 @@ end
 -- the arrow of rows that fold. With `selectable`, every row reacts to the mouse, not
 -- only those that open another entry. With `noScrollBar` the rows take the
 -- whole width and the list does not scroll: its owner fits its height to them.
+-- Rows are cards; `kind` is the tab whose tint those without another color take.
 -- With `hideScrollBar` the bar only shows while there is something to scroll.
 function Widgets.CreateScrollList(parent, options)
     local rowHeight = options.rowHeight or 30
@@ -568,6 +647,8 @@ function Widgets.CreateScrollList(parent, options)
             local row = Widgets.CreateListRow(content, rowHeight, options.iconSize)
             row.selectable = options.selectable == true
             row.foldSigns = options.foldSigns == true
+            row.cards = true
+            row.kind = options.kind or false
             row:Hide()
             row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             row:SetScript("OnClick", function(self, button)

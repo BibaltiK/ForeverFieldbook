@@ -918,6 +918,16 @@ Ungefährer Ort bei trade, duel, emote, buff.
   bei Kreaturen (Kills), Rohstoffen (Funde) und Angelorten (Fänge). Kacheln unter 150 px
   haben ein kleineres Icon, „Zuletzt erfasst“ unter 170 px eine kleinere Schrift; Kacheln
   mit 0 sind ausgegraut.
+- Alle Listen (`CreateScrollList`, `CreateLinkList`) und die Verknüpfungszeilen im
+  Notizeditor: jede Zeile außer Gruppenköpfen ist eine Karte. Farbton
+  (`Widgets.CardColor`), erste zutreffende Regel: `dimmed` grau, `card`, `unknown` Rahmenfarbe,
+  `borderColor` (Seltenheit), `color` (Qualität/Klasse), Tab der Zeile
+  (`Constants.kindColors[moduleID or kind]`), Orte in der Farbe der Dienste, sonst Rahmenfarbe.
+  Zeilenhöhe 32 px, in den Tab-Listen 44 px, Gruppenköpfe 26 px (goldene Leiste mit
+  Linie). Gewählte Karte: goldener Rand. Porträts sind rund, andere Icons eckig.
+- Kopf von Detailansichten, Zielen, Hilfe, Textfenster und Dialogen: goldene Leiste mit Linie
+  (`Theme.AddTitleBar`). Berufeleiste: Karten mit 24 px. „Zuletzt erfasst“ ist nach Art getönt.
+  Die Optionsseiten im Einstellungsfenster des Spiels haben keine Karten.
 - Flächen (`Theme.CreatePanel`) haben oben ein Licht (`sheen`, `edgeLights`); bei schwebenden
   Fenstern folgt es Deckkraft und Rahmen (`Theme.SetPanelLight`).
 - Rohstoff-Karte der Übersicht: Ziel `Gathering.SourceTarget(placeKey, sourceKey)` =

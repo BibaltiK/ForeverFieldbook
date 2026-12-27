@@ -31,6 +31,7 @@ function CollectionDetail.Build(parent)
     icon:SetSize(64, 64)
     icon:SetPoint("TOPLEFT", 16, -16)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    Theme.AddTitleBar(panel, icon, 16)
 
     local iconButton = CreateFrame("Button", nil, panel)
     iconButton:SetPoint("TOPLEFT", icon)

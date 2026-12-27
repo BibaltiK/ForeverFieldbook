@@ -111,6 +111,7 @@ function FishingBrowser.Build(parent)
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
         rowHeight = Constants.layout.browserRowHeight,
+        kind = "fishing",
         selectable = true,
         onSelect = function(entry)
             if entry.header then

@@ -35,6 +35,7 @@ local function build()
     box:SetMaxLetters(0)
     box:SetWidth(500)
     box.Instructions:SetText("")
+    Theme.AddTitleBar(frame, title, 16)
 
     local hint = Theme.CreateMutedText(frame, "")
     hint:SetPoint("TOPLEFT", scroll, "BOTTOMLEFT", -4, -10)

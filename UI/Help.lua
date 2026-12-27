@@ -253,6 +253,7 @@ local function buildPanel(frame, area)
     close:SetScript("OnClick", function()
         panel:Hide()
     end)
+    Theme.AddTitleBar(panel, title, PADDING)
 
     topicList = ns.Widgets.CreateScrollList(panel, {
         rowHeight = TOPIC_ROW_HEIGHT,

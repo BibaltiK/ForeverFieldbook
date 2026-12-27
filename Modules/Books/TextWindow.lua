@@ -277,6 +277,7 @@ local function build()
     frame.title:SetPoint("RIGHT", frame.wholeButton, "LEFT", -12, 0)
     frame.title:SetJustifyH("LEFT")
     frame.title:SetWordWrap(false)
+    Theme.AddTitleBar(frame, frame.title, 16)
 
     local scroll = CreateFrame("ScrollFrame", nil, frame, "InputScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 20, -50)

@@ -99,7 +99,13 @@ function Widget:CreateMaskTexture()
     return newWidget("MaskTexture", nil, self)
 end
 
-function Widget:AddMaskTexture() end
+function Widget:AddMaskTexture(mask)
+    self.mask = mask
+end
+
+function Widget:RemoveMaskTexture()
+    self.mask = nil
+end
 
 function Widget:IsEnabled()
     return rawget(self, "__enabled") ~= false

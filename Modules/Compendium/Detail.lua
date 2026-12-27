@@ -258,6 +258,7 @@ function CompendiumDetail.Build(parent)
     icon:SetSize(64, 64)
     icon:SetPoint("TOPLEFT", 16, -16)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    Theme.AddTitleBar(panel, icon, 16)
 
     local questMark = panel:CreateTexture(nil, "OVERLAY")
     questMark:Hide()

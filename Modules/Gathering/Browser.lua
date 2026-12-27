@@ -131,6 +131,7 @@ function GatheringBrowser.Build(parent)
     local scroll
     scroll = ns.Widgets.CreateScrollList(listPanel, {
         rowHeight = Constants.layout.browserRowHeight,
+        kind = "gathering",
         selectable = true,
         onSelect = function(entry)
             if entry.header then

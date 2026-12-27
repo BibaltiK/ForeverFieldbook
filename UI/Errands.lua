@@ -61,11 +61,11 @@ local KIND_ICONS = {
 }
 -- Tint of the cards by the same keys; done ones are green.
 local KIND_COLORS = {
-    craft = { 0.85, 0.66, 0.25 },
+    craft = Constants.kindColors.crafting,
     buy = Constants.pins.item.color,
     gather = Constants.pins.herbalism.color,
     loot = Constants.pins.creature.color,
-    learn = { 0.25, 0.6, 1.0 },
+    learn = Constants.kindColors.books,
     unseen = Theme.colors.border,
     unknown = Theme.colors.border,
 }

@@ -344,6 +344,7 @@ function LoreDetail.Build(parent)
     title:SetPoint("TOPLEFT", 16, -16)
     title:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
     title:SetJustifyH("LEFT")
+    Theme.AddTitleBar(panel, title, 16)
 
     local facts = ns.Widgets.CreateFactList(panel, 110)
     facts.frame:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
