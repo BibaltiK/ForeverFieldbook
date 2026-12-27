@@ -22,8 +22,52 @@ local function applyColor(frame, color)
     frame:SetBackdropColor(color[1], color[2], color[3], color[4])
 end
 
-function Theme.CreatePanel(parent)
-    local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+-- Fades from `color` with `alpha` at the left edge to nothing at the right one.
+function Theme.FadeRight(texture, color, alpha)
+    texture:SetColorTexture(1, 1, 1, 1)
+    texture:SetGradient(
+        "HORIZONTAL",
+        CreateColor(color[1], color[2], color[3], alpha),
+        CreateColor(color[1], color[2], color[3], 0)
+    )
+end
+
+-- The light of a panel: brighter wood towards the top and a golden line below
+-- the upper border that fades out to both sides.
+local function addLight(panel)
+    local accent = Theme.colors.accent
+    local sheen = panel:CreateTexture(nil, "BACKGROUND", nil, 1)
+    sheen:SetPoint("TOPLEFT", 1, -1)
+    sheen:SetPoint("BOTTOMRIGHT", -1, 1)
+    sheen:SetColorTexture(1, 1, 1, 1)
+    sheen:SetGradient("VERTICAL", CreateColor(1, 0.8, 0.55, 0), CreateColor(1, 0.8, 0.55, 0.07))
+    panel.sheen = sheen
+
+    local clear = CreateColor(accent[1], accent[2], accent[3], 0)
+    local bright = CreateColor(accent[1], accent[2], accent[3], 0.4)
+    panel.edgeLights = {}
+    for index = 1, 2 do
+        local light = panel:CreateTexture(nil, "BORDER", nil, 1)
+        light:SetHeight(1)
+        light:SetPoint(index == 1 and "TOPLEFT" or "TOPRIGHT", index == 1 and 1 or -1, -1)
+        light:SetPoint(index == 1 and "TOPRIGHT" or "TOPLEFT", panel, "TOP", 0, -1)
+        light:SetColorTexture(1, 1, 1, 1)
+        light:SetGradient("HORIZONTAL", index == 1 and clear or bright, index == 1 and bright or clear)
+        panel.edgeLights[index] = light
+    end
+end
+
+-- Fits the light to a panel whose background is see-through or has no border.
+function Theme.SetPanelLight(panel, opacity, bordered)
+    panel.sheen:SetAlpha(opacity)
+    for index = 1, #panel.edgeLights do
+        panel.edgeLights[index]:SetShown(bordered)
+    end
+end
+
+-- `frameType` is "Frame" unless the panel itself is clicked.
+function Theme.CreatePanel(parent, frameType)
+    local panel = CreateFrame(frameType or "Frame", nil, parent, "BackdropTemplate")
     panel:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
@@ -31,6 +75,7 @@ function Theme.CreatePanel(parent)
     })
     applyColor(panel, Theme.colors.panel)
     panel:SetBackdropBorderColor(Theme.colors.border[1], Theme.colors.border[2], Theme.colors.border[3], 1)
+    addLight(panel)
 
     return panel
 end

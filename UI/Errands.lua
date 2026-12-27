@@ -2,6 +2,7 @@ local _, ns = ...
 
 local L = ns.L
 local Theme = ns.UI.Theme
+local Constants = ns.Constants
 local Crafting = ns.Services.Crafting
 local Items = ns.Services.Items
 local Errands = ns.Services.Errands
@@ -32,11 +33,15 @@ local AUTO_MAX_HEIGHT = 600
 local PADDING = 10
 -- Room at the bottom for the lock and the grip.
 local FOOTER_HEIGHT = 22
-local ROW_HEIGHT = 22
+-- Rows are cards; two pixels of their height are the gap to the next one.
+local ROW_HEIGHT = 26
 local ICON_SIZE = 16
--- Quests and groups head their trees with a taller row without an icon, a band
--- and a short bar of their progress.
-local HEAD_HEIGHT = 28
+-- Quests and groups head their trees with a taller row without an icon and a
+-- short bar of their progress.
+local HEAD_HEIGHT = 30
+-- Height of the explanation of an empty list.
+local EMPTY_HEIGHT = 80
+local EMPTY_ICON_SIZE = 32
 local HEAD_BAR_WIDTH = 40
 local INDENT = 18
 -- Red only marks what blocks an errand: an item never seen or without a source.
@@ -53,6 +58,16 @@ local KIND_ICONS = {
     learn = "Interface\\Icons\\INV_Misc_Book_09",
     unseen = UNKNOWN_ICON,
     unknown = UNKNOWN_ICON,
+}
+-- Tint of the cards by the same keys; done ones are green.
+local KIND_COLORS = {
+    craft = { 0.85, 0.66, 0.25 },
+    buy = Constants.pins.item.color,
+    gather = Constants.pins.herbalism.color,
+    loot = Constants.pins.creature.color,
+    learn = { 0.25, 0.6, 1.0 },
+    unseen = Theme.colors.border,
+    unknown = Theme.colors.border,
 }
 local FOLD_BUTTON_SIZE = 16
 local FOLD_BUTTON_GAP = 4
@@ -241,12 +256,11 @@ local function kindOf(node)
     return node.source or "unknown"
 end
 
--- The head of a quest or group: a taller row on a band, the title in gold and
--- a short bar of the errands done.
+-- The head of a quest or group: a taller card, the title in gold and a short bar of the errands done.
 local function setHead(row, node)
     row.height = HEAD_HEIGHT
     row.icon = nil
-    row.band = true
+    row.card = node.quest and Constants.pins.quest.color or Constants.pins.note.color
     row.color = node.missing == 0 and Theme.colors.muted or Theme.colors.accent
     row.bar = node.need > 0 and node.have / node.need or 0
     row.barWidth = HEAD_BAR_WIDTH
@@ -302,6 +316,8 @@ local function addRows(rows, foldKeys, node, key, dimmed, children)
             row.icon = node.missing == 0 and DONE_ICON or KIND_ICONS[kindOf(node)]
             row.iconAtlas, row.portrait, row.iconPlain = nil, nil, true
             row.aside = asideOf(node)
+            row.card = node.missing == 0 and Theme.colors.positive or KIND_COLORS[kindOf(node)]
+            row.share = node.need > 0 and node.have / node.need or 0
             row.note, row.noteColor = noteOf(node), Theme.colors.muted
         end
         -- A hidden errand shown because it can be obtained in this zone is marked.
@@ -309,6 +325,7 @@ local function addRows(rows, foldKeys, node, key, dimmed, children)
             row.aside = row.aside and L["Obtainable here"] .. "  ·  " .. row.aside or L["Obtainable here"]
         end
         row.dimmed = dimmed
+        row.card = dimmed and Theme.colors.dimmed or row.card
         row.valueColor = valueColor(node, dimmed)
         rows[#rows + 1] = row
     end
@@ -519,6 +536,43 @@ local function resetFilters()
     end)
 end
 
+-- Every filter on, also the one for hidden errands.
+local ALL_FILTERS = {}
+for _, section in ipairs(FILTER_SECTIONS) do
+    for _, item in ipairs(section.items) do
+        ALL_FILTERS[item[1]] = true
+    end
+end
+
+local function showEveryErrand()
+    changeFilters(function(filters)
+        for key in pairs(ALL_FILTERS) do
+            filters[key] = true
+        end
+    end)
+end
+
+local function showEveryQuest()
+    ns.db.options.errandsAllQuests = true
+    ErrandsWindow.Refresh()
+end
+
+-- Why the list is empty although there are errands, with the text and the
+-- action of the button that helps, if one does.
+local function emptyReason(roots, hidden)
+    if hidden == 0 then
+        return L["The errands belong to quests without crafting, which are not listed."],
+            L["Show all quests"],
+            showEveryQuest
+    end
+
+    local sections = filterRoots(roots, ALL_FILTERS, nearbyZone())
+    if #sections.quests + #sections.own + #sections.hidden > 0 then
+        return L["The filter hides every errand."], L["Show all errands"], showEveryErrand
+    end
+    return L["Only quests tracked in the quest log show their errands."]
+end
+
 local function buildFilterMenu(_, rootDescription)
     for _, section in ipairs(FILTER_SECTIONS) do
         rootDescription:CreateTitle(L[section.title])
@@ -632,6 +686,22 @@ end
 local function showAll()
     settings().showAll = true
     ErrandsWindow.Refresh()
+end
+
+-- The number of errands that are not done yet.
+local function openText(roots)
+    local open = 0
+    for _, root in ipairs(roots) do
+        if not (root.quest or root.group) then
+            open = open + (root.missing > 0 and 1 or 0)
+        else
+            for _, child in ipairs(root.children) do
+                open = open + (child.missing > 0 and 1 or 0)
+            end
+        end
+    end
+
+    return L["%d open"]:format(open)
 end
 
 local function totalsText(totals)
@@ -785,7 +855,7 @@ end
 local function build()
     window = ns.Widgets.CreateFloatingWindow(WIDTH, settings, closeWindow, ErrandsWindow.Refresh)
 
-    window.title = Theme.CreateText(window, "GameFontNormal", L["Errands"], "details")
+    window.title = window:CreateHeader(Constants.icons.item, L["Errands"])
     -- Like the quest tracker: the big button minimizes the whole window.
     window.minimize =
         createButton(window, MINIMIZE_BUTTON_SIZE, "ui-questtrackerbutton-collapse-all", L["Minimize"], toggleMinimized)
@@ -795,14 +865,15 @@ local function build()
     window.filter:SetPoint("RIGHT", window.minimize, "LEFT", -4, 0)
     window.filter:SetupMenu(buildFilterMenu)
 
-    window.title:SetPoint("TOPLEFT", PADDING, -PADDING)
-    window.title:SetPoint("RIGHT", window.filter, "LEFT", -4, 0)
-    window.title:SetJustifyH("LEFT")
-    window.title:SetWordWrap(false)
+    window.open = Theme.CreateMutedText(window, "", "details")
+    window.open:SetPoint("LEFT", window.title, "RIGHT", 8, 0)
+    window.open:SetPoint("RIGHT", window.filter, "LEFT", -4, 0)
+    window.open:SetJustifyH("LEFT")
+    window.open:SetWordWrap(false)
     window.foldKeys = {}
 
     window.status = Theme.CreateMutedText(window, "", "details")
-    window.status:SetPoint("TOPLEFT", window.title, "BOTTOMLEFT", 0, -3)
+    window.status:SetPoint("TOPLEFT", PADDING, -(window.headerHeight + 6))
     -- The status ends where the two buttons that fold all begin; they end where
     -- the rows of the list end.
     window.status:SetPoint("RIGHT", window, "RIGHT", -(ROWS_RIGHT_INSET + 2 * (FOLD_BUTTON_SIZE + FOLD_BUTTON_GAP)), 0)
@@ -837,11 +908,28 @@ local function build()
         rowHeight = ROW_HEIGHT,
         iconSize = ICON_SIZE,
         foldSigns = true,
+        hideScrollBar = true,
         onSelect = selectRow,
         onRightClick = openMenu,
     })
     window.list.scroll:SetPoint("TOPLEFT", window.status, "BOTTOMLEFT", -4, -6)
     window.list.scroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -SCROLL_RIGHT_INSET, FOOTER_HEIGHT + 4)
+
+    -- An empty list says why, with a button that shows the errands again.
+    window.emptyIcon = Theme.CreateCircle(window.list.content, "ARTWORK", 0)
+    window.emptyIcon:SetSize(EMPTY_ICON_SIZE, EMPTY_ICON_SIZE)
+    window.emptyIcon:SetPoint("TOPLEFT", 6, -8)
+    window.emptyIcon:SetTexture(Constants.icons.item)
+    window.emptyIcon:SetAlpha(0.7)
+    local emptyLabel = window.list.emptyLabel
+    emptyLabel:ClearAllPoints()
+    emptyLabel:SetPoint("TOPLEFT", EMPTY_ICON_SIZE + 16, -8)
+    emptyLabel:SetPoint("TOPRIGHT", 0, -8)
+    emptyLabel:SetJustifyH("LEFT")
+    emptyLabel:SetWordWrap(true)
+    window.emptyButton = CreateFrame("Button", nil, window.list.content, "UIPanelButtonTemplate")
+    window.emptyButton:SetSize(170, 20)
+    window.emptyButton:SetPoint("TOPLEFT", emptyLabel, "BOTTOMLEFT", 0, -6)
 
     -- Only an empty list explains the window; the lock and the grip sit right of it.
     window.hint = Theme.CreateMutedText(window, "", "details")
@@ -863,11 +951,8 @@ local function buildTracker()
         createButton(tracker, MINIMIZE_BUTTON_SIZE, "ui-questtrackerbutton-expand-all", L["Show all errands"], showAll)
     tracker.showAll:SetPoint("TOPRIGHT", -PADDING + 4, -PADDING + 4)
 
-    tracker.title = Theme.CreateText(tracker, "GameFontNormal", L["Tracked errands"], "details")
-    tracker.title:SetPoint("TOPLEFT", PADDING, -PADDING)
+    tracker.title = tracker:CreateHeader(Constants.icons.item, L["Tracked errands"])
     tracker.title:SetPoint("RIGHT", tracker.showAll, "LEFT", -4, 0)
-    tracker.title:SetJustifyH("LEFT")
-    tracker.title:SetWordWrap(false)
 
     tracker.list = ns.Widgets.CreateScrollList(tracker, {
         rowHeight = ROW_HEIGHT,
@@ -877,7 +962,7 @@ local function buildTracker()
         onSelect = selectRow,
         onRightClick = openMenu,
     })
-    tracker.list.scroll:SetPoint("TOPLEFT", tracker.title, "BOTTOMLEFT", -4, -6)
+    tracker.list.scroll:SetPoint("TOPLEFT", PADDING - 4, -(tracker.headerHeight + 5))
     tracker.list.scroll:SetPoint("BOTTOMRIGHT", tracker, "BOTTOMRIGHT", -PADDING, FOOTER_HEIGHT + 4)
 end
 
@@ -890,8 +975,9 @@ local function fitHeight()
         return
     end
 
-    local top = PADDING + window.title:GetStringHeight() + 3 + window.status:GetStringHeight() + 6
-    local wanted = math.ceil(top + math.max(window.list.totalHeight, ROW_HEIGHT) + FOOTER_HEIGHT + 4)
+    local top = window.headerHeight + 6 + window.status:GetStringHeight() + 6
+    local rowsHeight = #window.list.data > 0 and window.list.totalHeight or EMPTY_HEIGHT
+    local wanted = math.ceil(top + rowsHeight + FOOTER_HEIGHT + 4)
     local limit = position.sized and position.height or AUTO_MAX_HEIGHT
     window:SetContentHeight(math.max(MIN_HEIGHT, math.min(limit, wanted)))
 end
@@ -906,6 +992,7 @@ local function applyMinimized(minimized, hasTracked)
         window.minimize,
         minimized and "ui-questtrackerbutton-expand-all" or "ui-questtrackerbutton-collapse-all"
     )
+    window.headerLine:SetShown(not minimized)
     window.hasTracked = hasTracked
     window.minimize.tooltip = hasTracked and L["Show tracked errands only"]
         or minimized and L["Restore"]
@@ -955,7 +1042,7 @@ local function refreshTracker(roots)
         addRows(rows, trackerFoldKeys, root, TRACKED_PREFIX .. nodeKey(root), false, root.tracked)
     end
     tracker.list:SetData(rows)
-    local top = PADDING + tracker.title:GetStringHeight() + 6
+    local top = tracker.headerHeight + 5
     local wanted = math.ceil(top + math.max(tracker.list.totalHeight, ROW_HEIGHT) + FOOTER_HEIGHT + 4)
     tracker:SetContentHeight(wanted)
     tracker:Show()
@@ -973,6 +1060,7 @@ local function refreshList(roots, totals, hasTracked)
 
     local minimized = not hasTracked and settings().minimized == true
     applyMinimized(minimized, hasTracked)
+    window.open:SetText(#roots > 0 and openText(roots) or "")
     if minimized then
         window:Show()
         window:ApplyClickThrough()
@@ -998,10 +1086,17 @@ local function refreshList(roots, totals, hasTracked)
     window.status:SetText(status)
     window.hint:SetShown(#roots == 0)
     window.hint:SetText(settings().locked and L["Right-click to close."] or L["Drag to move. Right-click to close."])
-    window.list:SetEmptyText(
-        #roots == 0 and L["Add items from the items, recipes or professions tab."]
-            or L["The filter hides every errand."]
-    )
+    local empty, label, action = "", nil, nil
+    if #roots == 0 then
+        empty = L["Add items from the items, recipes or professions tab."]
+    elseif #rows == 0 then
+        empty, label, action = emptyReason(roots, hidden)
+    end
+    window.list:SetEmptyText(empty)
+    window.emptyIcon:SetShown(#rows == 0)
+    window.emptyButton:SetShown(action ~= nil)
+    window.emptyButton:SetText(label or "")
+    window.emptyButton:SetScript("OnClick", action)
     window.list:SetData(rows)
     fitHeight()
     window:Show()

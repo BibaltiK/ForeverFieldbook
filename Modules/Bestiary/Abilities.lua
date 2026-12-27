@@ -36,6 +36,19 @@ local function kindText(ability)
     return text
 end
 
+---@param ability table<string, any>
+-- What an ability does as the id of its kind; "cast" only without any other.
+local function mainKind(ability)
+    local main
+    for _, kind in ipairs(KINDS) do
+        if ability[kind.id] then
+            main = kind.id
+        end
+    end
+
+    return main
+end
+
 local function effectText(effects)
     local text
     for _, group in ipairs(SpellEffects.groups) do
@@ -73,6 +86,7 @@ function BestiaryAbilities.AbilityRows(entry)
     for spellID, ability in pairs(entry.abilities or {}) do
         local row = LinkRows.Spell(spellID)
         row.kinds = kindText(ability)
+        row.kind = mainKind(ability)
         row.effects = effectText(SpellEffects.Collect({}, spellID, ability))
         row.value = row.effects or row.kinds
         rows[#rows + 1] = row

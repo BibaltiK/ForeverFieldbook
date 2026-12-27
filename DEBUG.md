@@ -892,6 +892,17 @@ Ungefährer Ort bei trade, duel, emote, buff.
   (NPCs nie) und `showTargetInfo` an ist; bei `targetInfo.shown` (Standard `true`) bleibt es
   auch ohne Ziel offen und zeigt das Ziel dann unabhängig von `showTargetInfo`. Max. 6 Zeilen;
   Rechtsklick schließt das offen gehaltene Fenster (`shown = false`).
+- Beide schwebenden Fenster: Kopfleiste mit rundem Symbol und goldenem Titel
+  (`window:CreateHeader`, 30 px); im Fähigkeitenfenster das Porträt des Ziels, ohne Ziel das
+  Zielsymbol und „Wähle eine erfasste Kreatur als Ziel.“. Zeilen sind Karten (`card` = Farbton):
+  Besorgungen nach Bezugsart (Herstellen gold, Händler grau, Sammeln und erledigt grün, Beute
+  rot, Rezept blau, unbekannt braun, Quest gelb, Gruppe orange), der Balken (`share`) = vorhanden /
+  benötigt; Fähigkeiten nach Wirkung (Schaden, Heilung, Schwächung, Stärkung, Zauber).
+- Besorgungsfenster, leer: „n offen“ neben dem Titel zählt alle unerledigten Besorgungen, auch
+  nicht gelistete und eingeklappt. Drei Fälle: 0 ausgeblendet → nur Quests ohne Herstellung,
+  Knopf „Alle Quests zeigen“ schaltet die Option `errandsAllQuests` an; Filter blendet aus →
+  „Alle Besorgungen zeigen“ schaltet alle Filter an, auch `hidden`; nur Quests, die das Questlog
+  nicht verfolgt → Hinweis ohne Knopf. Scrollleiste nur, wenn es etwas zu scrollen gibt.
 - Besorgungsfenster: Standard sichtbar; im Kampf ausgeblendet (`hideInCombat`) bzw.
   durchklickbar (`clickThroughInCombat`).
 - Unit-Tooltip: Abschnitt „Fieldbook“ nur bei `showKillTooltip`, nur im `GameTooltip`,
@@ -899,6 +910,16 @@ Ungefährer Ort bei trade, duel, emote, buff.
 - Klick auf eine Fundort-Zeile zeigt alle Orte der Gruppe und hebt den geklickten hervor;
   im Sammel-Tab (`LinkRows.Locations(spots, true)`) nur die Orte mit derselben Beschriftung
   (Quelle). „Auf Karte zeigen“ zeigt alle Quellen der Detailansicht.
+- Übersicht, Ortsbereich (`Widgets.CreateCardDeck`): jeder Eintrag ist eine Karte im Farbton
+  seiner Art (`edgeColor` = Pin-Farbe). Hauptspalte links: Kreaturen, Rohstoffe, Angeln, Dienste;
+  Seitenspalte rechts (`side`, 31 %, 240–350 px): Quests, Seltene, Händler. Hat nur
+  eine Spalte Gruppen, nimmt sie die ganze Breite. Karten je Zeile: Breite / (215 + 14 je
+  Punkt größerer Schrift). Der Balken unten (`share`) = Wert / höchster Wert der Gruppe, nur
+  bei Kreaturen (Kills), Rohstoffen (Funde) und Angelorten (Fänge). Kacheln unter 150 px
+  haben ein kleineres Icon, „Zuletzt erfasst“ unter 170 px eine kleinere Schrift; Kacheln
+  mit 0 sind ausgegraut.
+- Flächen (`Theme.CreatePanel`) haben oben ein Licht (`sheen`, `edgeLights`); bei schwebenden
+  Fenstern folgt es Deckkraft und Rahmen (`Theme.SetPanelLight`).
 - Rohstoff-Karte der Übersicht: Ziel `Gathering.SourceTarget(placeKey, sourceKey)` =
   `"<placeKey>#<sourceKey>"` (Ort mit den meisten Funden dieser Quelle in der Zone). Der
   Sammel-Tab zerlegt es per `Gathering.ParseTarget` und zeigt nur Gruppe, Fundorte und

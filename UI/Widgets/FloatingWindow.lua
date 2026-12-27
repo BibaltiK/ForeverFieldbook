@@ -16,6 +16,8 @@ local Widgets = ns.Widgets
 
 local LOCK_SIZE = 16
 local GRIP_SIZE = 16
+local HEADER_HEIGHT = 30
+local HEADER_ICON_SIZE = 20
 local LOCKED_TEXTURE = "Interface\\Buttons\\LockButton-Locked-Up"
 local UNLOCKED_TEXTURE = "Interface\\Buttons\\LockButton-Unlocked-Up"
 -- The two padlocks look much alike at this size: an open one is grey and faint.
@@ -37,6 +39,7 @@ local function applyStyle(window)
     local panel, border = Theme.colors.panel, Theme.colors.border
     window:SetBackdropColor(panel[1], panel[2], panel[3], style.opacity / 100)
     window:SetBackdropBorderColor(border[1], border[2], border[3], style.border and 1 or 0)
+    Theme.SetPanelLight(window, style.opacity / 100, style.border == true)
 end
 
 -- Applies the style options to every floating window.
@@ -146,6 +149,38 @@ function Widgets.CreateFloatingWindow(width, settings, onRightClick, refresh)
         end
     end
 
+    -- The bar at the top with a round icon and a golden title, which is
+    -- returned. The caller limits its width.
+    function window:CreateHeader(icon, text)
+        local accent, border = Theme.colors.accent, Theme.colors.border
+        local bar = self:CreateTexture(nil, "BACKGROUND", nil, 2)
+        bar:SetPoint("TOPLEFT", 1, -1)
+        bar:SetPoint("TOPRIGHT", -1, -1)
+        bar:SetHeight(HEADER_HEIGHT - 1)
+        Theme.FadeRight(bar, accent, 0.14)
+        self.headerLine = self:CreateTexture(nil, "ARTWORK")
+        self.headerLine:SetHeight(1)
+        self.headerLine:SetPoint("TOPLEFT", bar, "BOTTOMLEFT")
+        self.headerLine:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
+        self.headerLine:SetColorTexture(border[1], border[2], border[3], 0.5)
+
+        local ring = Theme.CreateCircle(self, "ARTWORK", 1)
+        ring:SetSize(HEADER_ICON_SIZE + 2, HEADER_ICON_SIZE + 2)
+        ring:SetPoint("CENTER", self, "TOPLEFT", 20, -HEADER_HEIGHT / 2)
+        ring:SetColorTexture(border[1], border[2], border[3], 1)
+        self.headerIcon = Theme.CreateCircle(self, "ARTWORK", 2)
+        self.headerIcon:SetSize(HEADER_ICON_SIZE, HEADER_ICON_SIZE)
+        self.headerIcon:SetPoint("CENTER", ring, "CENTER", 0, 0)
+        Widgets.SetEntryIcon(self.headerIcon, { icon = icon })
+
+        local title = Theme.CreateText(self, "GameFontNormal", text, "details")
+        title:SetPoint("LEFT", self, "TOPLEFT", 37, -HEADER_HEIGHT / 2)
+        title:SetJustifyH("LEFT")
+        title:SetWordWrap(false)
+        title:SetTextColor(accent[1], accent[2], accent[3])
+        return title
+    end
+
     -- Rows that cover most of the window would otherwise swallow the drag.
     function window:MakeDraggable(frame)
         frame:EnableMouse(true)
@@ -237,6 +272,7 @@ function Widgets.CreateFloatingWindow(width, settings, onRightClick, refresh)
     lock:SetScript("OnLeave", hideTooltip)
     window.lock = lock
     window.lockSize = LOCK_SIZE
+    window.headerHeight = HEADER_HEIGHT
     updateLock()
 
     -- The size is kept in settings() and the lock moves left of the grip.

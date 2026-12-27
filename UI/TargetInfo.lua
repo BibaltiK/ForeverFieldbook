@@ -2,7 +2,9 @@ local _, ns = ...
 
 local L = ns.L
 local Theme = ns.UI.Theme
+local Constants = ns.Constants
 local Compat = ns.Compat
+local Widgets = ns.Widgets
 local Bestiary = ns.Services.Bestiary
 local BestiaryDetail = ns.Modules.BestiaryDetail
 local BestiaryAbilities = ns.Modules.BestiaryAbilities
@@ -16,8 +18,18 @@ ns.UI.TargetInfo = TargetInfo
 local WIDTH = 270
 local PADDING = 10
 local INNER_WIDTH = WIDTH - 2 * PADDING
-local ROW_HEIGHT = 34
+-- Rows are cards; two pixels of their height are the gap to the next one.
+local ROW_HEIGHT = 36
+local ROW_ICON_SIZE = 24
 local MAX_ROWS = 6
+-- Tint of the cards by what the ability does.
+local KIND_COLORS = {
+    damage = Constants.pins.creature.color,
+    heal = Constants.pins.herbalism.color,
+    debuff = Constants.pins.encounter.color,
+    buff = Constants.pins.note.color,
+    cast = Constants.pins.fishing.color,
+}
 local window
 
 local function settings()
@@ -31,27 +43,24 @@ local function closeKeptOpen()
 end
 
 local function build()
-    window = ns.Widgets.CreateFloatingWindow(WIDTH, settings, closeKeptOpen, TargetInfo.Refresh)
+    window = Widgets.CreateFloatingWindow(WIDTH, settings, closeKeptOpen, TargetInfo.Refresh)
 
-    window.name = Theme.CreateText(window, "GameFontNormal", "", "details")
-    window.name:SetPoint("TOPLEFT", PADDING, -PADDING)
-    window.name:SetWidth(INNER_WIDTH)
-    window.name:SetJustifyH("LEFT")
-    window.name:SetWordWrap(false)
+    window.name = window:CreateHeader(Constants.icons.goals, "")
+    window.name:SetPoint("RIGHT", window, "TOPRIGHT", -PADDING, -window.headerHeight / 2)
 
     window.status = Theme.CreateMutedText(window, "", "details")
-    window.status:SetPoint("TOPLEFT", window.name, "BOTTOMLEFT", 0, -3)
+    window.status:SetPoint("TOPLEFT", PADDING, -(window.headerHeight + 6))
     window.status:SetWidth(INNER_WIDTH)
     window.status:SetJustifyH("LEFT")
     window.status:SetWordWrap(false)
 
-    window.facts = ns.Widgets.CreateFactList(window, 70)
+    window.facts = Widgets.CreateFactList(window, 70)
     window.facts.frame:SetPoint("TOPLEFT", window.status, "BOTTOMLEFT", 0, -6)
     window.facts.frame:SetWidth(INNER_WIDTH)
 
     window.rows = {}
     for index = 1, MAX_ROWS do
-        local row = ns.Widgets.CreateListRow(window, ROW_HEIGHT, nil, "details")
+        local row = Widgets.CreateListRow(window, ROW_HEIGHT, ROW_ICON_SIZE, "details")
         row:SetPoint("TOPLEFT", window.facts.frame, "BOTTOMLEFT", -4, -4 - (index - 1) * ROW_HEIGHT)
         row:SetWidth(INNER_WIDTH + 8)
         window:MakeDraggable(row)
@@ -65,7 +74,7 @@ local function build()
     window.hint:SetJustifyH("LEFT")
 end
 
--- The record of the target, or nil unless it is a known mob.
+-- The record of the target and its creature id, or nil unless it is a known mob.
 local function targetEntry()
     if not ns.db.options.showTargetInfo and not ns.db.targetInfo.shown then
         return nil
@@ -73,7 +82,7 @@ local function targetEntry()
 
     local guid = Compat.UnitIdentity("target")
     local creatureID = guid and Compat.CreatureIDFromGUID(guid)
-    return creatureID and Bestiary.Get("mob", creatureID)
+    return creatureID and Bestiary.Get("mob", creatureID), creatureID
 end
 
 local function rowsFor(entry)
@@ -86,6 +95,9 @@ local function rowsFor(entry)
     for _, row in ipairs(BestiaryAbilities.CastRows(entry)) do
         rows[#rows + 1] = row
     end
+    for _, row in ipairs(rows) do
+        row.card = KIND_COLORS[row.kind] or Theme.colors.border
+    end
 
     return rows
 end
@@ -96,7 +108,7 @@ function TargetInfo.Refresh()
     end
 
     local shown = ns.db.targetInfo.shown
-    local entry = targetEntry()
+    local entry, creatureID = targetEntry()
     if not entry and not shown then
         if window then
             window:Hide()
@@ -114,11 +126,13 @@ function TargetInfo.Refresh()
     local level = BestiaryDetail.LevelText(entry)
     window.name:SetText(entry.name or L["Creature"])
     window.status:SetText(
-        ns.Util.JoinParts(
-            level and L["Level %s"]:format(level),
-            BestiaryDetail.RarityText(entry),
-            BestiaryDetail.TypeText(entry)
-        ) or ""
+        not hasTarget and L["Target a creature you have recorded."]
+            or ns.Util.JoinParts(
+                level and L["Level %s"]:format(level),
+                BestiaryDetail.RarityText(entry),
+                BestiaryDetail.TypeText(entry)
+            )
+            or ""
     )
     window.facts:SetFacts(BestiaryAbilities.Facts(entry))
 
@@ -142,11 +156,16 @@ function TargetInfo.Refresh()
     window.hint:SetText(hint)
 
     local offset = Theme.FontOffset("details")
-    local height = 2 * PADDING + 36 + 2 * offset + window.facts.frame:GetHeight()
+    local height = window.headerHeight + 6 + 12 + offset + 6 + window.facts.frame:GetHeight() + 4 + PADDING
     -- The footer line with the hint and the lock is always there.
     height = height + math.min(#rows, MAX_ROWS) * ROW_HEIGHT + 18 + offset
     window:SetHeight(height)
     window:Show()
+    -- Portraits are only drawn on visible textures.
+    Widgets.SetEntryIcon(
+        window.headerIcon,
+        hasTarget and { portrait = creatureID, icon = Constants.icons.bestiary } or { icon = Constants.icons.goals }
+    )
 end
 
 -- Keeps the window open without a target, or closes it again.

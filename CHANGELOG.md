@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- Overview: every record of a place is now a **card** in the color of its kind, with room for
+  longer names. Creatures, resources, fishing places and services stand at the left; quests,
+  rare creatures and merchants in a column at the right. A bar at the lower edge compares
+  kills, gathers and catches within the group.
+- Overview: a bar heads the place, the portrait has a golden ring, tiles carry the color of
+  their kind, and tiles without records are grey. In a small window the tiles and the newest
+  entries use smaller icons or texts, so their names stay readable.
+- All tabs and windows: panels have a soft light at the top; on floating windows it follows
+  the opacity and border options.
+- Errands and target abilities windows: a bar with a round icon and a golden title at the top,
+  and every row as a **card** tinted by how an errand is obtained or what an ability does. A
+  bar on the card shows how much of an errand is done, and the target window shows the
+  portrait of the target.
+- Errands window: the number of open errands stands beside the title, also while minimized. The
+  scroll bar only shows when there is something to scroll.
+- Errands window: an empty list no longer always blames the filter. It tells whether the filter,
+  quests without crafting or quests not tracked in the quest log are the reason, and has a
+  button to show the errands where that helps.
+- Tests cover the two columns of the overview, the cards of both windows and the reasons of an
+  empty errands list; `DEBUG.md` describes the new behavior.
+
 ## v1.60.1-0.8.4
 
 - Item lists: items the character cannot use (class, armor or weapon type, level) show a

@@ -272,6 +272,7 @@ ns.Locales.deDE = {
 
     -- Bestiary: abilities
     ["Abilities of the target"] = "Fähigkeiten des Ziels",
+    ["Target a creature you have recorded."] = "Wähle eine erfasste Kreatur als Ziel.",
     ["Absorb"] = "Absorption",
     ["Banish"] = "Verbannung",
     ["Buff"] = "Stärkung",
@@ -591,6 +592,10 @@ ns.Locales.deDE = {
     ["Show hidden errands where they can be obtained"] = "Ausgeblendete Besorgungen am Bezugsort zeigen",
     ["A hidden errand shows again while you are in a zone where a recorded merchant sells, a gathering place yields or a creature drops something it still needs."] = "Eine ausgeblendete Besorgung erscheint wieder, solange du in einer Zone bist, in der ein erfasster Händler, ein Sammelort oder eine Kreatur etwas liefert, das ihr noch fehlt.",
     ["%d hidden"] = "%d ausgeblendet",
+    ["%d open"] = "%d offen",
+    ["The errands belong to quests without crafting, which are not listed."] = "Die Besorgungen gehören zu Quests ohne Herstellung, die hier nicht gelistet sind.",
+    ["Show all quests"] = "Alle Quests zeigen",
+    ["Only quests tracked in the quest log show their errands."] = "Nur im Questlog verfolgte Quests zeigen ihre Besorgungen.",
     ["%d folded in"] = "%d eingeklappt",
     ["Move to group"] = "In Gruppe verschieben",
     ["No group"] = "Keine Gruppe",

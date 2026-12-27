@@ -156,7 +156,7 @@ function Widgets.CreateTabs(parent, entries, onSelect)
         local entry = entries[index]
         if entry.section ~= section then
             section = entry.section
-            local heading = Widgets.CreateHeading(bar, L[section], "tabs")
+            local heading = Widgets.CreateHeading(bar, L[section], "tabs", "GameFontNormalSmall")
             heading:SetPoint("TOPLEFT", 4, -(y + 4))
             heading:SetPoint("TOPRIGHT", 0, -(y + 4))
             y = y + SECTION_HEIGHT

@@ -25,6 +25,14 @@ local FOLD_SIGN_SCALE = 0.75
 local LINE_OFFSET = 8
 -- The least share of the room between text and value an aside keeps.
 local ASIDE_SHARE = 0.4
+-- Share of a card that its color tints, and the corners its edges run between.
+local CARD_TINT_SHARE = 0.55
+local CARD_EDGES = {
+    { "TOPLEFT", "TOPRIGHT" },
+    { "BOTTOMLEFT", "BOTTOMRIGHT" },
+    { "TOPLEFT", "BOTTOMLEFT" },
+    { "TOPRIGHT", "BOTTOMRIGHT" },
+}
 
 local function setTextColor(label, color)
     label:SetTextColor(color[1], color[2], color[3])
@@ -162,6 +170,67 @@ local function setAside(row, left, rightOf, rightPoint)
     row.aside:SetWidth(math.max(1, width))
 end
 
+-- The parts of a card are only made for rows that show one.
+local function createCard(row)
+    local border = Theme.colors.border
+    local card = { edges = {} }
+
+    card.fill = row:CreateTexture(nil, "BACKGROUND", nil, -3)
+    card.fill:SetPoint("BOTTOMRIGHT", 0, 1)
+    card.fill:SetColorTexture(0.11, 0.085, 0.06, 0.55)
+    card.tint = row:CreateTexture(nil, "BACKGROUND", nil, -2)
+    card.tint:SetPoint("TOPLEFT", card.fill, "TOPLEFT")
+    card.tint:SetPoint("BOTTOMLEFT", card.fill, "BOTTOMLEFT")
+    card.share = row:CreateTexture(nil, "ARTWORK")
+    card.share:SetHeight(2)
+    card.share:SetPoint("BOTTOMLEFT", card.fill, "BOTTOMLEFT", 1, 1)
+
+    for index, corners in ipairs(CARD_EDGES) do
+        local edge = row:CreateTexture(nil, "BORDER", nil, -1)
+        edge:SetColorTexture(border[1], border[2], border[3], 0.7)
+        edge:SetPoint(corners[1], card.fill, corners[1])
+        edge:SetPoint(corners[2], card.fill, corners[2])
+        if index <= 2 then
+            edge:SetHeight(1)
+        else
+            edge:SetWidth(1)
+        end
+        card.edges[index] = edge
+    end
+
+    return card
+end
+
+local function setCard(row, entry)
+    local color = entry.card
+    if not color and not row.card then
+        return
+    end
+
+    row.card = row.card or createCard(row)
+    local card = row.card
+    local shown = color ~= nil
+    card.fill:SetShown(shown)
+    card.tint:SetShown(shown)
+    for _, edge in ipairs(card.edges) do
+        edge:SetShown(shown)
+    end
+    local share = shown and entry.share and ns.Util.Clamp(entry.share, 0, 1) or 0
+    card.share:SetShown(share > 0)
+    if not shown then
+        return
+    end
+
+    row.divider:Hide()
+    local indent = entry.indent or 0
+    local width = math.max(1, row:GetWidth() - indent)
+    card.fill:SetPoint("TOPLEFT", indent, -1)
+    card.tint:SetWidth(width * CARD_TINT_SHARE)
+    Theme.FadeRight(card.tint, color, 0.28)
+    card.share:SetWidth(math.max(1, share * (width - 2)))
+    card.share:SetColorTexture(color[1], color[2], color[3], 0.85)
+end
+
 local function setEntry(row, entry)
     local header = entry.header == true
     row.entry = entry
@@ -170,6 +239,7 @@ local function setEntry(row, entry)
     row.headerIcon:SetShown(header)
     row.divider:SetShown(not header)
     row.band:SetShown(entry.band == true)
+    setCard(row, entry)
 
     local dimmed = entry.dimmed == true
     row.dimmedTexture:SetShown(dimmed)
@@ -301,7 +371,8 @@ end
 -- text, subtitle (second line), aside (a note on the line of the text, right
 -- before the value), value and valueColor (right side), color, icon or
 -- iconAtlas, iconSize (instead of the list's), iconPlain (without border),
--- band (a background band),
+-- band (a background band), card (a color: the row is a card tinted in it) with
+-- share (from 0 to 1, a bar at the lower edge of the card),
 -- portrait (creature id, shown instead of the icon), mapSpot (a place whose piece of the map is shown instead of the icon),
 -- iconInset, borderColor, unknown (greyed out; a colour of its own keeps the
 -- text coloured), markUnusable (with itemID: a red icon while the player
@@ -325,6 +396,7 @@ function Widgets.CreateListRow(parent, rowHeight, iconSize, fontGroup)
     row.fontGroup = fontGroup
     row.selectable = false
     row.hasPortrait = false
+    row.card = false
     -- Key and position of the entry a list drew on the row, false before.
     row.shownKey = false
     row.y = false
@@ -450,6 +522,7 @@ end
 -- the arrow of rows that fold. With `selectable`, every row reacts to the mouse, not
 -- only those that open another entry. With `noScrollBar` the rows take the
 -- whole width and the list does not scroll: its owner fits its height to them.
+-- With `hideScrollBar` the bar only shows while there is something to scroll.
 function Widgets.CreateScrollList(parent, options)
     local rowHeight = options.rowHeight or 30
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
@@ -460,6 +533,10 @@ function Widgets.CreateScrollList(parent, options)
         barWidth = 0
         -- The template shows its bar again whenever the scroll range changes.
         bar:HookScript("OnShow", bar.Hide)
+        bar:Hide()
+    elseif options.hideScrollBar and bar then
+        -- Read by the template.
+        scroll.scrollBarHideable = true
         bar:Hide()
     end
     local content = CreateFrame("Frame", nil, scroll)

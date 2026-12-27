@@ -21,7 +21,11 @@ local RECENT_COUNT = 5
 local RECENT_PER_KIND = 2
 local GAP = 8
 local HEADER_HEIGHT = 48
+local PORTRAIT_SIZE = 40
 local TILE_HEIGHT = 56
+-- Narrower tiles get a smaller icon, so their label keeps its room.
+local COMPACT_TILE_WIDTH = 150
+local PLACE_BAR_HEIGHT = 38
 local TITLE_HEIGHT = 20
 local PLACE_MENU_HEIGHT = 400
 -- Open goals named in the tooltip of the goals tile.
@@ -112,13 +116,18 @@ local function levelOf(level)
 end
 
 -- Everything worth opening at a place, one group per kind. The ring color is
--- that of the map pins. `details` is only shown in the tooltip.
+-- that of the map pins. `details` is only shown in the tooltip. Groups with
+-- `side` stand in the narrow column at the right.
 local function zoneGroups(zone)
     local groups = {}
     local entries
-    local function startGroup(title)
+    local function startGroup(title, side)
         entries = {}
-        groups[#groups + 1] = { title = L[title], entries = entries }
+        groups[#groups + 1] = { title = L[title], entries = entries, side = side }
+    end
+    -- Length of the bar compared with the first entry, which has the highest score.
+    local function shareOf(top, ranking)
+        return top.score / ranking[1].score
     end
     local function add(entry, pin, description, details)
         entry.subtitle = description
@@ -128,7 +137,7 @@ local function zoneGroups(zone)
         entries[#entries + 1] = entry
     end
 
-    startGroup("Quests")
+    startGroup("Quests", true)
     for _, open in ipairs(zone.openQuests) do
         local entry = LinkRows.Quest(open.id)
         local level = open.quest.l
@@ -146,10 +155,11 @@ local function zoneGroups(zone)
         entry.borderColor = Constants.rarityColors[creature.classification]
         entry.badge = creature.levelMax and tostring(creature.levelMax)
         local details = JoinParts(levelOf(BestiaryDetail.LevelText(creature)), BestiaryDetail.RarityText(creature))
+        entry.share = shareOf(top, zone.topCreatures)
         add(entry, "creature", L["%d |4kill:kills;"]:format(top.score), details)
     end
 
-    startGroup("Rare creatures")
+    startGroup("Rare creatures", true)
     for _, top in ipairs(zone.topRares) do
         local creature = top.record
         local entry = LinkRows.Creature(top.id)
@@ -171,21 +181,25 @@ local function zoneGroups(zone)
         -- The entry stands for the resource, not for its place.
         entry.mapSpot = nil
         entry.borderColor = nil
+        entry.share = shareOf(top, zone.topResources)
         add(entry, pin, L["%d |4gather:gathers;"]:format(top.score))
     end
 
     startGroup("Fishing")
     for _, top in ipairs(zone.topFishing) do
-        add(LinkRows.Fishing(top.id), "fishing", L["%d |4catch:catches;"]:format(top.score))
+        local entry = LinkRows.Fishing(top.id)
+        entry.share = shareOf(top, zone.topFishing)
+        add(entry, "fishing", L["%d |4catch:catches;"]:format(top.score))
     end
 
-    startGroup("Merchants")
+    startGroup("Merchants", true)
     for _, top in ipairs(zone.topVendors) do
         local entry = LinkRows.Creature(top.id)
         entry.icon = Constants.icons.vendor
         add(entry, "item", Services.Vendor.ClassName(top.record.vendor.class) or L["General merchant"])
     end
 
+    -- A capital has dozens of them, which need the wide column.
     startGroup("Services")
     for _, top in ipairs(zone.topServices) do
         local entry = LinkRows.Creature(top.id)
@@ -216,12 +230,12 @@ local function zoneSummary(zone)
 end
 
 local tileDefinitions = {
-    { moduleID = "bestiary", label = "Creatures" },
-    { moduleID = "compendium", label = "Items" },
-    { moduleID = "quests", label = "Quests" },
-    { moduleID = "recipes", label = "Recipes" },
-    { moduleID = "books", label = "Documents" },
-    { moduleID = "goals", label = "Goals", goals = true },
+    { moduleID = "bestiary", label = "Creatures", color = Constants.pins.creature.color },
+    { moduleID = "compendium", label = "Items", color = Constants.pins.item.color },
+    { moduleID = "quests", label = "Quests", color = Constants.pins.quest.color },
+    { moduleID = "recipes", label = "Recipes", color = { 1.0, 0.55, 0.15 } },
+    { moduleID = "books", label = "Documents", color = { 0.25, 0.6, 1.0 } },
+    { moduleID = "goals", label = "Goals", color = Theme.colors.border, goals = true },
 }
 
 -- Lists the open goals with their progress and counts the reached ones.
@@ -275,16 +289,26 @@ local function createHeader(parent)
     header:SetPoint("TOPRIGHT")
     header:SetHeight(HEADER_HEIGHT)
 
+    -- The portrait in a golden ring that is lighter at the top.
+    local ring = Theme.CreateCircle(header, "BACKGROUND", 0)
+    ring:SetSize(PORTRAIT_SIZE + 6, PORTRAIT_SIZE + 6)
+    ring:SetPoint("LEFT", 1, 0)
+    ring:SetColorTexture(1, 1, 1, 1)
+    ring:SetGradient("VERTICAL", CreateColor(0.43, 0.3, 0.11, 1), CreateColor(0.94, 0.78, 0.38, 1))
+    local back = Theme.CreateCircle(header, "BACKGROUND", 1)
+    back:SetSize(PORTRAIT_SIZE + 2, PORTRAIT_SIZE + 2)
+    back:SetPoint("CENTER", ring, "CENTER", 0, 0)
+    back:SetColorTexture(0.04, 0.03, 0.02, 1)
     local portrait = header:CreateTexture(nil, "ARTWORK")
-    portrait:SetSize(HEADER_HEIGHT - 4, HEADER_HEIGHT - 4)
-    portrait:SetPoint("LEFT", 2, 0)
+    portrait:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
+    portrait:SetPoint("CENTER", ring, "CENTER", 0, 0)
 
     local name = Theme.CreateText(header, "GameFontNormalLarge", "", "overview")
-    name:SetPoint("LEFT", portrait, "RIGHT", 10, 9)
+    name:SetPoint("LEFT", ring, "RIGHT", 10, 9)
     local guild = Theme.CreateMutedText(header, "", "overview")
     guild:SetPoint("LEFT", name, "RIGHT", 8, 0)
     local description = Theme.CreateMutedText(header, "", "overview")
-    description:SetPoint("LEFT", portrait, "RIGHT", 10, -10)
+    description:SetPoint("LEFT", ring, "RIGHT", 10, -10)
 
     local today = Theme.CreateText(header, "GameFontHighlight", "", "overview")
     today:SetPoint("RIGHT", -4, 0)
@@ -322,6 +346,7 @@ end
 -- if any were added today.
 local function createTile(parent, definition)
     local accent = Theme.colors.accent
+    local muted = Theme.colors.muted
     local positive = Theme.colors.positive
 
     local addedToday = 0
@@ -339,18 +364,20 @@ local function createTile(parent, definition)
     highlight:SetAllPoints()
     highlight:SetColorTexture(accent[1], accent[2], accent[3], 0.08)
 
+    local color = definition.color
+    local edge = button:CreateTexture(nil, "ARTWORK")
+    edge:SetHeight(2)
+    edge:SetPoint("BOTTOMLEFT", 1, 1)
+    edge:SetPoint("BOTTOMRIGHT", -1, 1)
+    edge:SetColorTexture(color[1], color[2], color[3], 0.85)
+
     local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(34, 34)
-    icon:SetPoint("LEFT", 10, 0)
     icon:SetTexture(ns.moduleByID[definition.moduleID].icon)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     local total = Theme.CreateText(button, "GameFontHighlightLarge", "", "overview")
-    total:SetPoint("LEFT", icon, "RIGHT", 10, 9)
-    total:SetTextColor(accent[1], accent[2], accent[3])
 
     local label = Theme.CreateMutedText(button, L[definition.label], "overview")
-    label:SetPoint("LEFT", icon, "RIGHT", 10, -10)
     label:SetPoint("RIGHT", button, "RIGHT", -4, -10)
     label:SetJustifyH("LEFT")
     label:SetWordWrap(false)
@@ -358,6 +385,25 @@ local function createTile(parent, definition)
     local added = Theme.CreateText(button, "GameFontHighlightSmall", "", "overview")
     added:SetPoint("LEFT", total, "RIGHT", 6, 0)
     added:SetTextColor(positive[1], positive[2], positive[3])
+
+    -- A tile without records steps back.
+    local function setTotal(count)
+        local totalColor = count > 0 and accent or muted
+        total:SetText(tostring(count))
+        total:SetTextColor(totalColor[1], totalColor[2], totalColor[3])
+        icon:SetDesaturated(count == 0)
+        icon:SetAlpha(count == 0 and 0.5 or 1)
+    end
+
+    function tile:FitWidth(width)
+        local compact = width < COMPACT_TILE_WIDTH
+        local size, gap = compact and 28 or 34, compact and 6 or 10
+        self:SetWidth(width)
+        icon:SetSize(size, size)
+        icon:SetPoint("LEFT", gap, 0)
+        total:SetPoint("LEFT", icon, "RIGHT", gap, 9)
+        label:SetPoint("LEFT", icon, "RIGHT", gap, -10)
+    end
 
     -- The goals tile counts open goals and names the newest one with its progress.
     local openGoals = {}
@@ -375,7 +421,7 @@ local function createTile(parent, definition)
         local first = openGoals[1]
         local row = first and LinkRows.ForLink(first.key)
         addedToday = 0
-        total:SetText(tostring(#openGoals))
+        setTotal(#openGoals)
         label:SetText(row and ("%s: %s"):format(row.text, first.value) or L[definition.label])
         return 0
     end
@@ -399,7 +445,7 @@ local function createTile(parent, definition)
 
         local count, new = Overview.CountTab(definition.moduleID, since)
         addedToday = new
-        total:SetText(tostring(count))
+        setTotal(count)
         added:SetText(new > 0 and ("+%d"):format(new) or "")
         return new
     end
@@ -424,7 +470,7 @@ end
 local function resizeLine(frames, width)
     local frameWidth = math.max(1, (width - (#frames - 1) * GAP) / #frames)
     for index = 1, #frames do
-        frames[index]:SetWidth(frameWidth)
+        frames[index]:FitWidth(frameWidth)
     end
 end
 
@@ -498,6 +544,17 @@ function Dashboard.Build(parent)
     zonePanel:SetPoint("TOPLEFT", 0, -(HEADER_HEIGHT + TILE_HEIGHT + 2 * GAP))
     zonePanel:SetPoint("BOTTOMRIGHT", 0, ns.Widgets.CARD_HEIGHT + TITLE_HEIGHT + 2 * GAP)
 
+    local placeBar = zonePanel:CreateTexture(nil, "BACKGROUND", nil, 2)
+    placeBar:SetPoint("TOPLEFT", 1, -1)
+    placeBar:SetPoint("TOPRIGHT", -1, -1)
+    placeBar:SetHeight(PLACE_BAR_HEIGHT)
+    Theme.FadeRight(placeBar, accent, 0.1)
+    local placeLine = zonePanel:CreateTexture(nil, "ARTWORK")
+    placeLine:SetHeight(1)
+    placeLine:SetPoint("TOPLEFT", placeBar, "BOTTOMLEFT")
+    placeLine:SetPoint("TOPRIGHT", placeBar, "BOTTOMRIGHT")
+    placeLine:SetColorTexture(Theme.colors.border[1], Theme.colors.border[2], Theme.colors.border[3], 0.5)
+
     local zoneTitle = Theme.CreateText(zonePanel, "GameFontNormalLarge", L["Here in"], "overview")
     zoneTitle:SetPoint("LEFT", zonePanel, "TOPLEFT", 12, -20)
     zoneTitle:SetTextColor(accent[1], accent[2], accent[3])
@@ -529,8 +586,8 @@ function Dashboard.Build(parent)
     summary:SetJustifyH("RIGHT")
     summary:SetWordWrap(false)
 
-    local zone = ns.Widgets.CreateMedallionFlow(zonePanel)
-    zone.scroll:SetPoint("TOPLEFT", 10, -40)
+    local zone = ns.Widgets.CreateCardDeck(zonePanel)
+    zone.scroll:SetPoint("TOPLEFT", 10, -(PLACE_BAR_HEIGHT + 8))
     zone.scroll:SetPoint("BOTTOMRIGHT", -22, 8)
 
     local function resize()

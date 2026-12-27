@@ -1726,6 +1726,8 @@ helpers.test("The overview shows cards for the current place and any other recor
         "1:B#herbalism:5",
         "opens the best place with only this source"
     )
+    helpers.assertEqual(cards["creature:8901"].share, 1, "full bar of the most killed creature")
+    helpers.assertTrue(view.zone.groups[1].side and not view.zone.groups[2].side, "quests at the side")
     helpers.assertEqual(cards["resource:mining:6"], nil, "resource of another place")
     helpers.assertEqual(cards["fishing:1:See"].subtitle, "4 |4Fang:Fänge;", "fishing place")
     local summary = view.zoneSummary:GetText()
@@ -3531,34 +3533,55 @@ helpers.test("Tabs are grouped, fit the smallest window and count new entries", 
     mobs[8951] = nil
 end)
 
-helpers.test("Small groups of medallions share a line and large ones wrap", function()
-    local flow = ns.Widgets.CreateMedallionFlow(CreateFrame("Frame", nil, frame))
-    local function group(title, count)
+helpers.test("Card groups stand in two columns, and a lone column takes the whole width", function()
+    local deck = ns.Widgets.CreateCardDeck(CreateFrame("Frame", nil, frame))
+    local function group(title, count, side)
         local entries = {}
         for index = 1, count do
-            entries[index] = { key = title .. index, text = title, icon = 1 }
+            entries[index] = { key = title .. index, text = title, icon = 1, share = 1 / index }
         end
-        return { title = title, entries = entries }
+        return { title = title, entries = entries, side = side }
     end
     local function topOf(widget)
         local _, _, _, x, y = widget:GetPoint(1)
         return x, -y
     end
 
-    -- Three columns of 120 pixels.
-    flow.scroll:SetSize(360, 200)
-    flow:SetGroups({ group("A", 1), group("B", 2), group("C", 4) })
-    local x, y = topOf(flow.headings[2])
-    helpers.assertTrue(x == 120 and y == 0, "second group next to the first")
-    local lineHeight = flow.medallions[1]:GetHeight() + 26
-    x, y = topOf(flow.headings[3])
-    helpers.assertTrue(x == 0 and y == lineHeight + 12, "third group below")
-    x, y = topOf(flow.medallions[7])
-    helpers.assertTrue(x == 0 and y > lineHeight * 2, "its last entry wraps")
-    helpers.assertEqual(flow.content:GetHeight(), y + flow.medallions[7]:GetHeight(), "content height")
+    -- The side column takes 240 of 700 pixels, the main one fits two cards.
+    deck.scroll:SetSize(700, 200)
+    deck:SetGroups({ group("A", 1, true), group("B", 3), group("C", 2, true), group("D", 1) })
+    helpers.assertTrue(deck.shade:IsShown(), "two columns")
+    local x, y = topOf(deck.headings[1])
+    helpers.assertTrue(x == 460 and y == 0, "side group at the right")
+    x, y = topOf(deck.headings[2])
+    helpers.assertTrue(x == 0 and y == 0, "main group at the left")
+    local _, firstLine = topOf(deck.cards[2])
+    x, y = topOf(deck.cards[3])
+    helpers.assertTrue(x > 0 and y == firstLine, "second card next to the first")
+    x, y = topOf(deck.cards[4])
+    helpers.assertTrue(x == 0 and y > firstLine, "third card wraps")
+    x = topOf(deck.headings[3])
+    helpers.assertEqual(x, 460, "the side column goes on below")
+    local _, sideFirst = topOf(deck.cards[5])
+    local _, sideSecond = topOf(deck.cards[6])
+    helpers.assertTrue(sideSecond > sideFirst, "one card per line at the side")
+    x, y = topOf(deck.cards[7])
+    helpers.assertEqual(deck.content:GetHeight(), y + deck.cards[7]:GetHeight(), "height of the longer column")
+    helpers.assertTrue(
+        math.abs(deck.cards[3].bar:GetWidth() * 2 - deck.cards[2].bar:GetWidth()) < 0.01,
+        "the bar shows the share"
+    )
 
-    flow:SetGroups({ group("D", 1) })
-    helpers.assertTrue(not flow.medallions[2]:IsShown() and not flow.headings[2]:IsShown(), "unused parts are hidden")
+    deck:SetGroups({ group("E", 3, true) })
+    helpers.assertTrue(not deck.shade:IsShown(), "one column")
+    x = topOf(deck.headings[1])
+    helpers.assertEqual(x, 0, "a lone side group starts at the left")
+    x = topOf(deck.cards[3])
+    helpers.assertTrue(x > 460, "three cards share the line")
+    helpers.assertTrue(not deck.cards[4]:IsShown() and not deck.headings[2]:IsShown(), "unused parts are hidden")
+
+    deck:SetGroups({})
+    helpers.assertEqual(deck.content:GetHeight(), 1, "empty")
 end)
 
 helpers.test("Creatures show their portrait once the client knows it", function()
@@ -3734,11 +3757,11 @@ helpers.test("Font sizes can be set per group of texts", function()
     helpers.assertEqual(facts.frame:GetHeight(), 40, "rows grow with their texts")
     helpers.assertEqual(facts.rows[1].label:GetWidth(), 140, "labels get more room")
 
-    local flow = ns.Widgets.CreateMedallionFlow(CreateFrame("Frame", nil, frame))
-    flow:SetGroups({ { title = "A", entries = { { key = "a", text = "A", icon = 1 } } } })
-    local height = flow.medallions[1]:GetHeight()
+    local deck = ns.Widgets.CreateCardDeck(CreateFrame("Frame", nil, frame))
+    deck:SetGroups({ { title = "A", entries = { { key = "a", text = "A", icon = 1 } } } })
+    local height = deck.cards[1]:GetHeight()
     sliders[2]:SetValue(2)
-    helpers.assertEqual(flow.medallions[1]:GetHeight(), height + 4, "medallions grow")
+    helpers.assertEqual(deck.cards[1]:GetHeight(), height + 4, "cards grow")
 
     mock.FindButtonByText(panel, "Standardgrößen").__scripts.OnClick()
     for group, offset in pairs(ns.db.options.fontSizes) do
@@ -4294,6 +4317,7 @@ helpers.test("The target window and the detail view show the abilities", functio
     ns.db.options.showTargetInfo = true
     TargetInfo.Refresh()
     helpers.assertTrue(panel:IsShown(), "shown again")
+    helpers.assertTrue(findRow(502).entry.card ~= findRow(504).entry.card, "cards tinted by what the ability does")
 
     local detail = ns.Modules.BestiaryDetail.Build(CreateFrame("Frame", nil, frame))
     detail:SetEntry({ kind = "mob", id = 1234, name = mob.name, abilities = mob.abilities, casts = mob.casts })
@@ -5846,7 +5870,7 @@ helpers.test("Errands can be grouped, hidden and filtered", function()
     helpers.assertEqual(shownErrandRow(key).entry.text, "Rüstungsset", "a row for the group")
     helpers.assertEqual(shownErrandRow(key).entry.value, "0/1", "none of its errands done")
     helpers.assertEqual(shownErrandRow(key .. ">888").entry.indent, 18, "the errand below its group")
-    helpers.assertTrue(shownErrandRow(key).entry.band, "the group heads its tree")
+    helpers.assertTrue(shownErrandRow(key).entry.card, "the group heads its tree")
     helpers.assertEqual(shownErrandRow(key).entry.bar, 0, "with a bar of its progress")
 
     -- The same item moved into the group adds up there.
@@ -6113,9 +6137,30 @@ helpers.test("Accepted quests add their errands and take them along when they en
     ns.db.options.errandsFollowTracker = true
     mock.Fire("QUEST_WATCH_LIST_CHANGED", 9400, false)
     helpers.assertEqual(shownErrandRow("errand:quest:9400"), nil, "hidden while not tracked")
+    local window = errandsWindow()
+    local function emptyText()
+        return window.list.emptyLabel:GetText()
+    end
+    helpers.assertEqual(window.open:GetText(), "1 offen", "counted beside the title")
+    helpers.assertTrue(emptyText():find("verfolgte Quests", 1, true) ~= nil, "says why")
+    helpers.assertFalse(window.emptyButton:IsShown(), "no filter brings it back")
     mock.watchedQuests[9400] = 1
     mock.Fire("QUEST_WATCH_LIST_CHANGED", 9400, true)
     helpers.assertTrue(shownErrandRow("errand:quest:9400") ~= nil, "shown while tracked")
+    helpers.assertFalse(window.emptyIcon:IsShown() or window.emptyButton:IsShown(), "no longer empty")
+
+    -- An empty list offers what shows the errands again.
+    ns.db.options.errandsAllQuests = false
+    ns.UI.Errands.Refresh()
+    helpers.assertTrue(emptyText():find("ohne Herstellung", 1, true) ~= nil, "a quest without crafting")
+    window.emptyButton:GetScript("OnClick")(window.emptyButton)
+    helpers.assertTrue(shownErrandRow("errand:quest:9400") ~= nil, "all quests are listed")
+    ns.db.errands.filters.quest = false
+    ns.UI.Errands.Refresh()
+    helpers.assertTrue(emptyText():find("Filter", 1, true) ~= nil, "the filter hides it")
+    window.emptyButton:GetScript("OnClick")(window.emptyButton)
+    helpers.assertTrue(shownErrandRow("errand:quest:9400") ~= nil, "all filters are on")
+    ns.db.errands.filters.hidden = false
 
     mock.Fire("QUEST_REMOVED", 9400, false)
     helpers.assertFalse(Errands.HasQuest(9400), "a quest turned in or abandoned takes its errands along")
@@ -6267,7 +6312,7 @@ helpers.test("The errands window fits its height to the content", function()
     local window = errandsWindow()
     local one = window:GetHeight()
     Errands.Add(889, 1)
-    helpers.assertEqual(window:GetHeight(), one + 22, "one row more, the window grows by it")
+    helpers.assertEqual(window:GetHeight(), one + 26, "one row more, the window grows by it")
     Errands.Remove(Errands.Entries()[2])
     helpers.assertEqual(window:GetHeight(), one, "and shrinks again")
 
