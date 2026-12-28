@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.60.1-0.8.5
 
 - Overview: every record of a place is now a **card** in the color of its kind, with room for
   longer names. Creatures, resources, fishing places and services stand at the left; quests,
