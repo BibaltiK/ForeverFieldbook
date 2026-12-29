@@ -211,9 +211,34 @@ local function addSources(resources, placeKey, place)
             resource.placeKey = placeKey
             resource.name = source.name
             resource.kind = sourceKey:match("^(%a+):")
-            resource.itemID = commonItem(source.loot)
+            resource.itemID = commonItem(source.loot) or resource.itemID
         end
     end
+end
+
+-- Joins the sources that yield the same item, such as the creatures skinned for
+-- one leather. The record of an item is the richest source with the count of
+-- all; `sources` holds their names.
+local function resourcesByItem(resources)
+    local merged = {}
+    for sourceKey, source in pairs(resources) do
+        local key = source.itemID and (source.kind or "") .. ":item:" .. source.itemID or sourceKey
+        local item = merged[key]
+        if not item then
+            item = { count = 0, best = 0, sourceKey = sourceKey, placeKey = source.placeKey, sources = {} }
+            merged[key] = item
+        end
+        item.count = item.count + source.count
+        item.sources[#item.sources + 1] = source.name or ns.L["Unknown source"]
+        if source.count > item.best or (source.count == item.best and sourceKey < item.sourceKey) then
+            item.best = source.count
+            item.sourceKey = sourceKey
+            item.placeKey = source.placeKey
+            item.name, item.kind, item.itemID = source.name, source.kind, source.itemID
+        end
+    end
+
+    return merged
 end
 
 local function isIn(creature, maps)
@@ -277,7 +302,7 @@ function Overview.Zone(maps)
     zone.topVendors = ns.Util.CollectTop({}, vendors, MAX_VENDORS, sightingsOf)
     zone.topRares = ns.Util.CollectTop({}, rares, MAX_RARES, lastSeenOf)
     zone.topServices = ns.Util.CollectTop({}, services, MAX_SERVICES, serviceScoreOf)
-    zone.topResources = ns.Util.CollectTop({}, resources, MAX_RESOURCES, scoreOf)
+    zone.topResources = ns.Util.CollectTop({}, resourcesByItem(resources), MAX_RESOURCES, scoreOf)
     zone.topFishing = ns.Util.CollectTop({}, waters, MAX_FISHING, scoreOf)
     return zone
 end

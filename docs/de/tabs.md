@@ -589,7 +589,9 @@ Rohstoffe erfassen jeden Ort, an dem du Kräuter geerntet, Erz abgebaut oder Tie
 gehäutet hast, nach Zone und Unterzone: jedes Kraut, jeden Ader und jede Kreatur mit
 der Zahl der Ernten, den Chancen ihrer Gegenstände, deiner Fertigkeit beim Sammeln und
 den Positionen der Funde (bis zu 30 pro Quelle und Ort; nah beieinander liegende Funde
-werden zusammengefasst). Die Liste lässt sich nach Beruf filtern. Ein Klick auf einen
+werden zusammengefasst). Jeder Rohstoff eines Ortes steht nur einmal da, darunter seine
+Quellen. Die Liste lässt sich nach Beruf filtern und nach Zone, Rohstoff oder Beruf
+gruppieren; nach Rohstoff gruppiert zeigt sie alle Orte eines Gegenstands zusammen. Ein Klick auf einen
 Fundort zeigt auf der Karte nur die Funde derselben Quelle, etwa nur die Zinnvorkommen.
 
 Eine Ernte zählt, wenn ihr Zauber ein Plünderfenster öffnet, also jede einzelne

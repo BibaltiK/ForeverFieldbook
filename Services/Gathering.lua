@@ -93,6 +93,42 @@ function Gathering.MainSource(place, kind)
     return main
 end
 
+local function moreGathers(left, right)
+    if left.count ~= right.count then
+        return left.count > right.count
+    end
+
+    return left.id < right.id
+end
+
+-- The items gathered at a place as { id, count, sources }, most gathered first;
+-- `sources` holds { id, count, source } for each source that yields the item. A
+-- profession or a source key limits them.
+function Gathering.ItemsOf(place, kind, sourceKey)
+    local items, byID = {}, {}
+    for key, source in pairs(place.sources) do
+        if (kind == "all" or source.kind == kind) and (not sourceKey or key == sourceKey) then
+            for itemID, count in pairs(LootCodec.Decode(source.loot)) do
+                local item = byID[itemID]
+                if not item then
+                    item = { id = itemID, count = 0, sources = {} }
+                    byID[itemID] = item
+                    items[#items + 1] = item
+                end
+                item.count = item.count + count
+                item.sources[#item.sources + 1] = { id = key, count = count, source = source }
+            end
+        end
+    end
+
+    table.sort(items, moreGathers)
+    for _, item in ipairs(items) do
+        table.sort(item.sources, moreGathers)
+    end
+
+    return items
+end
+
 -- Returns the last gathering spell once, so a loot window that is opened again
 -- does not count twice.
 function Gathering.TakePending()

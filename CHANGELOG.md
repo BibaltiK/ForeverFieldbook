@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Overview, resources: a card is named after the item it yields, as its icon shows, and its
+  second line tells the source. Sources of the same item, such as several creatures skinned
+  for one leather, share a card; its tooltip lists them.
+- Resources tab: a place lists each resource once, with the creatures, herbs and veins that
+  yield it below, their chance and your skill. Skinned creatures open in the bestiary, the
+  resources in the items tab.
+- Resources tab: the list names the resources of each place, and the grouping menu has
+  **Resource**, which lists all places of an item together.
+
 ## v1.60.1-0.8.5
 
 - Overview: every record of a place is now a **card** in the color of its kind, with room for

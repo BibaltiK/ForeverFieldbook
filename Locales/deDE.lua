@@ -28,6 +28,9 @@ ns.Locales.deDE = {
     ["Quests"] = "Quests",
     ["Recipes"] = "Rezepte",
     ["Resources"] = "Rohstoffe",
+    ["Resources: %d"] = "Rohstoffe: %d",
+    ["Resource"] = "Rohstoff",
+    ["Skill %s"] = "Fertigkeit %s",
     ["Search"] = "Suche",
 
     -- Common labels
@@ -136,6 +139,7 @@ ns.Locales.deDE = {
     ["Fishing place"] = "Angelplatz",
     ["%d |4fishing place:fishing places;"] = "%d |4Angelplatz:Angelplätze;",
     ["Gathering place"] = "Sammelort",
+    ["%d sources"] = "%d Quellen",
     ["%d |4gathering place:gathering places;"] = "%d |4Sammelort:Sammelorte;",
     ["Here in"] = "Hier in",
     ["%d mobs"] = "%d Mobs",
@@ -664,7 +668,6 @@ ns.Locales.deDE = {
     ["Your fishing skill"] = "Eigene Fertigkeit",
 
     -- Gathering
-    ["%s: %d (skill %s)"] = "%s: %d (Fertigkeit %s)",
     ["First gathered"] = "Erster Fund",
     ["%d |4gather:gathers;"] = "%d |4Fund:Funde;",
     ["Gathered"] = "Gesammelt",

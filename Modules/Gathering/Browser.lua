@@ -5,6 +5,7 @@ local Theme = ns.UI.Theme
 local Constants = ns.Constants
 local Grouping = ns.Grouping
 local Facets = ns.Widgets.Facets
+local Items = ns.Services.Items
 local Search = ns.Services.Search
 local Goals = ns.Services.Goals
 local dates = ns.Services.DataSets.Get("gathering")
@@ -23,6 +24,7 @@ local sortDefinitions = {
 
 local groupDefinitions = {
     { id = "zone", label = "Zone" },
+    { id = "resource", label = "Resource" },
     { id = "profession", label = "Profession" },
     { id = "none", label = "No grouping" },
 }
@@ -142,6 +144,7 @@ function GatheringBrowser.Build(parent)
 
             object.selectedKey = entry.placeKey
             object.sourceKey = nil
+            object.rowKey = entry.key
             scroll:SetSelected(entry.key)
             detail:SetPlace(entry.placeKey)
         end,
@@ -150,21 +153,57 @@ function GatheringBrowser.Build(parent)
     scroll.scroll:SetPoint("BOTTOMRIGHT", listPanel, "BOTTOMRIGHT", -8, 8)
     bar:AttachList(scroll)
 
-    -- The professions used at a place and the most frequent one, or the filtered one.
-    local function describe(place)
-        local names = {}
+    -- The most frequent profession of a place, or the filtered one.
+    local function mainKindOf(place)
+        if kindID ~= "all" then
+            return kindID
+        end
+
         local topID, topCount = nil, 0
         for _, kind in ipairs(Gathering.kinds) do
             local count = Gathering.Count(place, kind.id)
-            if count > 0 then
-                names[#names + 1] = L[kind.label]
-            end
             if count > topCount then
                 topID, topCount = kind.id, count
             end
         end
 
-        return table.concat(names, ", "), kindID ~= "all" and kindID or topID
+        return topID
+    end
+
+    local function itemName(item)
+        return Items.Name(item.id) or L["Item #%d"]:format(item.id)
+    end
+
+    local function itemNames(items)
+        local names = {}
+        for index, item in ipairs(items) do
+            names[index] = itemName(item)
+        end
+
+        return table.concat(names, ", ")
+    end
+
+    -- Copies `row` once per item of its place, so the place is listed under each. A
+    -- search for an item leaves the other items of the place out.
+    local function addPerItem(rows, row, items, needle)
+        local found = {}
+        for _, item in ipairs(items) do
+            if needle ~= "" and Search.Matches(itemName(item), needle) then
+                found[#found + 1] = item
+            end
+        end
+        for index, item in ipairs(#found > 0 and found or items) do
+            local copy = {}
+            for field, value in pairs(row) do
+                copy[field] = value
+            end
+            -- The first keeps the key of the place, by which it is selected.
+            copy.key = index == 1 and row.key or row.key .. ":" .. item.id
+            copy.item = item
+            copy.count = item.count
+            copy.value = L["%d |4gather:gathers;"]:format(item.count)
+            rows[#rows + 1] = copy
+        end
     end
 
     local function matchingRows(query)
@@ -179,15 +218,20 @@ function GatheringBrowser.Build(parent)
             then
                 local title = Gathering.Title(place)
                 local zone = ns.Compat.MapName(place.mapID)
-                local professions, mainKind = describe(place)
+                local mainKind = mainKindOf(place)
+                local items = Gathering.ItemsOf(place, kindID)
                 local source = Gathering.MainSource(place, kindID)
-                rows[#rows + 1] = {
+                local row = {
                     key = "gathering:" .. key,
                     goal = Goals.Has("gathering", key),
                     placeKey = key,
                     place = place,
                     text = title,
-                    subtitle = ns.Util.JoinParts(zone ~= title and zone, professions),
+                    -- The header of the group names the zone or the item already.
+                    subtitle = ns.Util.JoinParts(
+                        grouping ~= "zone" and zone ~= title and zone,
+                        grouping ~= "resource" and itemNames(items)
+                    ),
                     icon = mainKind and Constants.pins[mainKind].icon or Constants.icons.gathering,
                     mainKind = mainKind,
                     mapSpot = source and ns.Services.Locations.First(source),
@@ -195,6 +239,11 @@ function GatheringBrowser.Build(parent)
                     count = count,
                     value = L["%d |4gather:gathers;"]:format(count),
                 }
+                if grouping == "resource" and #items > 0 then
+                    addPerItem(rows, row, items, query.text)
+                else
+                    rows[#rows + 1] = row
+                end
             end
         end
 
@@ -218,6 +267,9 @@ function GatheringBrowser.Build(parent)
         if grouping == "profession" then
             local title = L[professionLabels[row.mainKind]]
             return row.mainKind, title, title
+        elseif grouping == "resource" then
+            local title = row.item and itemName(row.item) or L["Unknown"]
+            return row.item and tostring(row.item.id) or "none", title, row.item and title or "~"
         end
 
         local key, title = Grouping.ZoneGroup({ [row.place.mapID] = true })
@@ -259,7 +311,9 @@ function GatheringBrowser.Build(parent)
         end
         scroll:SetEmptyText(bar:EmptyText())
         scroll:SetData(data)
-        scroll:SetSelected(self.selectedKey and ("gathering:" .. self.selectedKey))
+        -- Grouped by resource, a place has several rows; the clicked one stays selected.
+        local rowKey = grouping == "resource" and self.rowKey
+        scroll:SetSelected(self.selectedKey and (rowKey or "gathering:" .. self.selectedKey))
         detail:SetPlace(self.selectedKey, self.sourceKey)
     end
 
@@ -271,6 +325,7 @@ function GatheringBrowser.Build(parent)
     -- `target` is a place key, or a place and source from Gathering.SourceTarget.
     function object:Reveal(target)
         self.selectedKey, self.sourceKey = Gathering.ParseTarget(target)
+        self.rowKey = nil
         self:Rebuild()
     end
 

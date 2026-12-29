@@ -1696,11 +1696,17 @@ helpers.test("The overview shows cards for the current place and any other recor
         ["1:B"] = {
             mapID = 1,
             subzone = "B",
-            sources = { ["herbalism:5"] = { name = "Kraut", count = 3, loot = "765:3" } },
+            sources = {
+                ["herbalism:5"] = { name = "Kraut", count = 3, loot = "765:3" },
+                ["skinning:7"] = { name = "Eber", count = 2, loot = "8921:2" },
+                ["skinning:8"] = { name = "Bock", count = 1, loot = "8921:1" },
+            },
         },
         ["2:C"] = { mapID = 2, subzone = "C", sources = { ["mining:6"] = { name = "Erz", count = 9 } } },
     }
     mock.activeQuests[8911] = true
+    ns.itemsDB.items[765] = { n = "Silberblatt" }
+    ns.itemsDB.items[8921] = { n = "Lederrest" }
 
     local view = refreshOverview()
     local cards
@@ -1720,7 +1726,14 @@ helpers.test("The overview shows cards for the current place and any other recor
     helpers.assertEqual(view.zone.groups[2].title, "Kreaturen", "title of the group")
     helpers.assertEqual(cards["creature:8902"], nil, "other place")
     helpers.assertEqual(cards["creature:8903"].subtitle, "Allgemeiner Händler", "merchant")
-    helpers.assertEqual(cards["resource:herbalism:5"].subtitle, "5 |4Fund:Funde;", "gathers of all places")
+    helpers.assertEqual(cards["resource:herbalism:5"].subtitle, "5 |4Fund:Funde;  ·  Kraut", "gathers and source")
+    helpers.assertEqual(cards["resource:herbalism:5"].text, "Silberblatt", "named after the item")
+    local leather = cards["resource:skinning:7"]
+    helpers.assertEqual(leather.text, "Lederrest", "one card per item")
+    helpers.assertEqual(leather.subtitle, "3 |4Fund:Funde;  ·  2 Quellen", "gathers of all sources")
+    helpers.assertTrue(leather.note:find("Bock\nEber", 1, true) ~= nil, "the tooltip names the sources")
+    helpers.assertEqual(leather.target, "1:B", "several sources open the place unfiltered")
+    helpers.assertEqual(cards["resource:skinning:8"], nil, "no second card")
     helpers.assertEqual(
         cards["resource:herbalism:5"].target,
         "1:B#herbalism:5",
@@ -1750,6 +1763,7 @@ helpers.test("The overview shows cards for the current place and any other recor
     mock.mapNames[2] = nil
     mobs[8903] = nil
     mock.activeQuests[8911] = nil
+    ns.itemsDB.items[765], ns.itemsDB.items[8921] = nil, nil
     mobs[8901], mobs[8902] = nil, nil
     charDB.quests, charDB.fishing, charDB.gathering = quests, fishing, gathering
 end)
@@ -3151,7 +3165,10 @@ helpers.test("Gathering records places with positions and links them everywhere"
     local view = ns.Modules.GatheringBrowser.Build(host)
     view:Reveal("1:Kristallsee")
     local links = view.detail.links
-    helpers.assertEqual(rowIn(links, "group:gatheringdetail:herbalism:1617").text, "Friedensblume: 2 (Fertigkeit 1)")
+    helpers.assertEqual(rowIn(links, "group:gatheringdetail:resources").text, "Rohstoffe: 4", "items gathered")
+    helpers.assertEqual(rowIn(links, "item:6202").value, "2 |4Fund:Funde;", "gathers of the item")
+    local herbRow = rowIn(links, "herbalism:1617:6202")
+    helpers.assertEqual(herbRow.text .. ", " .. herbRow.aside, "Friedensblume, Fertigkeit 1", "source of the item")
     helpers.assertEqual(rowIn(links, "herbalism:1617:6203").value, "50.0%", "chance per source")
     local named = {}
     for _, row in ipairs(links.data) do
@@ -3168,11 +3185,11 @@ helpers.test("Gathering records places with positions and links them everywhere"
     -- A resource card of the overview opens the place with only that source.
     view:Reveal(ns.Services.Gathering.SourceTarget("1:Kristallsee", "mining:1731"))
     helpers.assertEqual(view.selectedKey, "1:Kristallsee", "place of the source")
-    helpers.assertTrue(rowIn(links, "group:gatheringdetail:mining:1731") ~= nil, "the chosen source")
-    helpers.assertEqual(rowIn(links, "group:gatheringdetail:herbalism:1617"), nil, "no other source")
+    helpers.assertTrue(rowIn(links, "mining:1731:6205") ~= nil, "the chosen source")
+    helpers.assertEqual(rowIn(links, "herbalism:1617:6202"), nil, "no other source")
     helpers.assertEqual(rowIn(links, "group:gatheringdetail:locations").text, "Fundorte: 1", "only its locations")
     view.scroll.onSelect(rowIn(view.scroll, "gathering:1:Kristallsee"))
-    helpers.assertTrue(rowIn(links, "group:gatheringdetail:herbalism:1617") ~= nil, "a click shows all sources")
+    helpers.assertTrue(rowIn(links, "herbalism:1617:6202") ~= nil, "a click shows all sources")
     view.search:SetText("kupfer")
     view:Rebuild()
     helpers.assertEqual(#view.scroll.data, 2, "zone header and one place")
@@ -3188,6 +3205,16 @@ helpers.test("Gathering records places with positions and links them everywhere"
     )
     ns.db.filters.gatheringKind = "all"
 
+    ns.db.filters.gatheringGroup = "resource"
+    local grouped = ns.Modules.GatheringBrowser.Build(host)
+    grouped:Refresh()
+    helpers.assertEqual(#grouped.scroll.data, 8, "the place below each of its four items")
+    helpers.assertTrue(rowIn(grouped.scroll, "group:gathering:resource:6204") ~= nil, "header of an item")
+    grouped.search:SetText(ns.Services.Items.Name(6205))
+    grouped:Rebuild()
+    helpers.assertEqual(#grouped.scroll.data, 2, "a search for an item lists only that item")
+    ns.db.filters.gatheringGroup = "zone"
+
     local item = ns.Modules.CompendiumDetail.Build(host)
     item:SetEntry({ id = 6203, name = "Fund 6203", found = 1 })
     helpers.assertEqual(rowIn(item.sources, "gathering:1:Kristallsee").value, "50.0%", "items tab")
@@ -3199,7 +3226,7 @@ helpers.test("Gathering records places with positions and links them everywhere"
     local function showsHerb()
         return mock.Find(frame, function(widget)
             local entry = rawget(widget, "entry")
-            if entry == nil or entry.key ~= "group:gatheringdetail:herbalism:1617" then
+            if entry == nil or entry.key ~= "herbalism:1617:6202" then
                 return false
             end
 

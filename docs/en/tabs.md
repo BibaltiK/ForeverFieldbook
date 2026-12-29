@@ -533,8 +533,9 @@ of fish are not told apart from open water.
 Resources record every place where you gathered herbs, mined or skinned, by zone and
 subzone: each herb, vein and creature with the number of gathers, the chance of its
 items, your skill at the gathers, and the position of the finds (up to 30 per source
-and place; finds close to each other are merged). The list can be filtered by
-profession. A click on a location shows only the finds of the same source on the map,
+and place; finds close to each other are merged). Each resource of a place is listed once,
+with its sources below. The list can be filtered by profession and grouped by zone,
+resource or profession; grouped by resource, it shows all places of an item together. A click on a location shows only the finds of the same source on the map,
 such as only the tin veins.
 
 A gather counts when its spell opens a loot window, so each tap of a vein counts.

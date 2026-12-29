@@ -6,72 +6,78 @@ local Gathering = ns.Services.Gathering
 local Locations = ns.Services.Locations
 local LootCodec = ns.Services.LootCodec
 local LinkRows = ns.Widgets.LinkRows
+local Constants = ns.Constants
+local Bestiary = ns.Services.Bestiary
+local QuestItems = ns.Services.QuestItems
 
 local GatheringDetail = {}
 ns.Modules.GatheringDetail = GatheringDetail
+
+local SOURCE_INDENT = 18
 
 local function sourceName(source)
     return source.name or L["Unknown source"]
 end
 
--- Items of one source, highest chance first. Several sources can contain the
--- same item, so the row keys include the source.
-local function itemRows(sourceKey, source)
+-- One source with the skill it was gathered at. A skinned creature that is known
+-- opens in the bestiary.
+local function sourceRow(sourceKey, source)
+    local creatureID = source.kind == "skinning" and tonumber(sourceKey:match(":(%d+)$"))
+    local row = creatureID and Bestiary.Find(creatureID) and LinkRows.Creature(creatureID)
+        or { icon = Constants.pins[source.kind].icon }
+    row.key = sourceKey
+    row.text = sourceName(source)
+    row.card = Constants.pins[source.kind].color
+    if source.skillMin then
+        local range = source.skillMin == source.skillMax and tostring(source.skillMin)
+            or ("%d-%d"):format(source.skillMin, source.skillMax)
+        row.aside = L["Skill %s"]:format(range)
+    end
+
+    return row
+end
+
+-- Every item gathered here, with the sources that yield it below. With `only`
+-- just those of one source. Also returns the number of resources.
+local function resourceRows(place, only)
     local rows = {}
-    for itemID, count in pairs(LootCodec.Decode(source.loot)) do
-        local row = LinkRows.Item(itemID)
-        ns.Widgets.SetDropChance(row, count, source.count, row.questKind == "item", L["%d of %d gathers"])
-        row.key = sourceKey .. ":" .. itemID
-        row.count = count
-        rows[#rows + 1] = row
-    end
-
-    table.sort(rows, function(left, right)
-        if left.count ~= right.count then
-            return left.count > right.count
-        elseif left.text ~= right.text then
-            return left.text < right.text
+    local items = Gathering.ItemsOf(place, "all", only)
+    for _, item in ipairs(items) do
+        rows[#rows + 1] = LinkRows.Item(item.id, L["%d |4gather:gathers;"]:format(item.count))
+        for _, part in ipairs(item.sources) do
+            local row = sourceRow(part.id, part.source)
+            row.key = part.id .. ":" .. item.id
+            row.indent = SOURCE_INDENT
+            ns.Widgets.SetDropChance(
+                row,
+                part.count,
+                part.source.count,
+                QuestItems.Kind(item.id) == "item",
+                L["%d of %d gathers"]
+            )
+            rows[#rows + 1] = row
         end
-
-        return left.itemID < right.itemID
-    end)
-
-    return rows
-end
-
-local function sourceTitle(source)
-    if not source.skillMin then
-        return ("%s: %d"):format(sourceName(source), source.count)
     end
 
-    local range = source.skillMin == source.skillMax and tostring(source.skillMin)
-        or ("%d-%d"):format(source.skillMin, source.skillMax)
-    return L["%s: %d (skill %s)"]:format(sourceName(source), source.count, range)
-end
-
--- One group per source, most gathered first; with `only` just that source.
-local function sourceGroups(place, only)
-    local groups = {}
+    -- Sources without a recorded item stand alone at the end.
+    local count = #items
+    local empty = {}
     for key, source in pairs(place.sources) do
-        if not only or key == only then
-            groups[#groups + 1] = {
-                key = key,
-                title = sourceTitle(source),
-                count = source.count,
-                rows = itemRows(key, source),
-            }
+        if (not only or key == only) and not next(LootCodec.Decode(source.loot)) then
+            local row = sourceRow(key, source)
+            row.value = L["%d |4gather:gathers;"]:format(source.count)
+            empty[#empty + 1] = row
         end
     end
-
-    table.sort(groups, function(left, right)
-        if left.count ~= right.count then
-            return left.count > right.count
-        end
-
+    table.sort(empty, function(left, right)
         return left.key < right.key
     end)
+    for _, row in ipairs(empty) do
+        rows[#rows + 1] = row
+        count = count + 1
+    end
 
-    return groups
+    return rows, count
 end
 
 local function placeFacts(place)
@@ -143,7 +149,9 @@ function GatheringDetail.Build(parent)
         end
         buttons:SetRecord(key, title, spots)
 
-        local groups = sourceGroups(place, sourceKey)
+        local groups = {}
+        local resources, count = resourceRows(place, sourceKey)
+        LinkRows.AddGroup(groups, "resources", L["Resources: %d"], resources, count)
         LinkRows.AddGroup(groups, "locations", L["Locations: %d"], LinkRows.Locations(spots, true))
         LinkRows.AddGroup(groups, "notes", L["Notes: %d"], LinkRows.Notes("gathering", key))
 

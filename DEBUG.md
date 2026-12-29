@@ -948,7 +948,17 @@ Ungefährer Ort bei trade, duel, emote, buff.
   Die Optionsseiten im Einstellungsfenster des Spiels haben keine Karten.
 - Flächen (`Theme.CreatePanel`) haben oben ein Licht (`sheen`, `edgeLights`); bei schwebenden
   Fenstern folgt es Deckkraft und Rahmen (`Theme.SetPanelLight`).
-- Rohstoff-Karte der Übersicht: Ziel `Gathering.SourceTarget(placeKey, sourceKey)` =
+- Sammel-Tab, Detailansicht: Gruppe „Rohstoffe: n“ mit einer Zeile je Gegenstand (Funde aller
+  Quellen, meiste zuerst), darunter eingerückt die Quellen mit Fertigkeit und Chance;
+  gehäutete, bekannte Kreaturen öffnen das Bestiarium. Quellen ohne Gegenstand stehen am Ende.
+  Liste: zweite Zeile = Zone (nicht bei Gruppierung nach Zone) und Gegenstände. Gruppierung
+  „Rohstoff“ (`gatheringGroup = "resource"`, Standard bleibt `zone`): ein Ort steht unter jedem
+  seiner Gegenstände mit dessen Funden; trifft die Suche Gegenstände, nur unter diesen.
+- Rohstoff-Karten der Übersicht: eine je Gegenstand (häufigster Fund der Quelle, je Beruf), Name
+  = Gegenstand, zweite Zeile „n Funde · Quelle“ bzw. „n Funde · m Quellen“ (Namen im
+  Tooltip). Ohne bekannten Gegenstandsnamen steht die Quelle als Name.
+- Rohstoff-Karte der Übersicht mit genau einer Quelle (bei mehreren: Ort der ergiebigsten
+  Quelle, ungefiltert): Ziel `Gathering.SourceTarget(placeKey, sourceKey)` =
   `"<placeKey>#<sourceKey>"` (Ort mit den meisten Funden dieser Quelle in der Zone). Der
   Sammel-Tab zerlegt es per `Gathering.ParseTarget` und zeigt nur Gruppe, Fundorte und
   Kartenpins dieser Quelle (Fakten bleiben die des Ortes). Unbekannte Quelle → ungefiltert.
